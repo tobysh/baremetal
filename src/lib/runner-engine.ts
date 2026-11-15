@@ -221,7 +221,7 @@ const DENIED_SYSCALLS = [
   155, 161, // pivot_root, chroot
   167, 168, 169, // swapon, swapoff, reboot
   175, 176, 313, // init_module, delete_module, finit_module
-  179, // quotactl
+  179, 443, // quotactl, quotactl_fd
   212, // lookup_dcookie
   227, // clock_settime
   246, 320, // kexec_load, kexec_file_load
@@ -239,7 +239,7 @@ const DENIED_SYSCALLS = [
   305, 447, // clock_adjtime, memfd_secret
 ];
 
-/** A classic-BPF seccomp program: x86-64 only, the syscalls above return EPERM, everything else is allowed. */
+/** x86-64 only: restrict socket families, deny privileged syscalls, allow the remaining calls. */
 function seccompFilter(): Buffer {
   const n = DENIED_SYSCALLS.length;
   const ins: [number, number, number, number][] = [
@@ -247,6 +247,13 @@ function seccompFilter(): Buffer {
     [0x15, 1, 0, 0xc000003e], // jeq x86_64 -> skip kill
     [0x06, 0, 0, 0x80000000], // ret KILL_PROCESS
     [0x20, 0, 0, 0], // ld syscall nr
+    [0x15, 0, 6, 41], // socket: inspect domain; other syscalls skip this block
+    [0x20, 0, 0, 16], // ld args[0] (domain)
+    [0x15, 3, 0, 1], // AF_UNIX -> allow
+    [0x15, 2, 0, 2], // AF_INET -> allow (sandbox loopback)
+    [0x15, 1, 0, 10], // AF_INET6 -> allow
+    [0x06, 0, 0, 0x00050061], // ret ERRNO(EAFNOSUPPORT=97)
+    [0x06, 0, 0, 0x7fff0000], // ret ALLOW
     [0x35, n + 1, 0, 0x40000000], // jge x32 range -> deny
     ...DENIED_SYSCALLS.map((nr, i): [number, number, number, number] => [0x15, n - i, 0, nr]), // jeq nr -> deny
     [0x06, 0, 0, 0x7fff0000], // ret ALLOW
@@ -266,6 +273,7 @@ const SECCOMP = seccompFilter();
 function sandboxArgs(work: string, extraEnv: Record<string, string> = {}, opts: { run?: boolean; tmpMb?: number; artifact?: string; goCache?: "overlay" | "seed" } = {}): string[] {
   const args = [
     "--unshare-all",
+    "--hostname", "sandbox",
     "--unshare-user",
     "--disable-userns",
     "--seccomp", "3",
@@ -721,7 +729,7 @@ async function compile(dir: string, language: Language, source: string, opts: { 
   return exec(dir, args, { timeoutMs: COMPILE_TIMEOUT_MS, limits: compileLimits(), artifact: "prog" });
 }
 
-const runEnv = { UBSAN_OPTIONS: "print_stacktrace=0", RUST_BACKTRACE: "0" };
+const runEnv = { GOMAXPROCS: "4", UBSAN_OPTIONS: "print_stacktrace=0", RUST_BACKTRACE: "0" };
 
 function undefinedBehaviour(stderr: string): string | null {
   const line = stderr.split("\n").find((l) => l.includes("runtime error:"));

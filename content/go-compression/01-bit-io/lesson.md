@@ -11,7 +11,7 @@ Compression formats do not respect byte boundaries. A Huffman code might be 3 bi
 
 ## The bit order
 
-This track packs **most significant bit first**: the first bit written becomes the `0x80` bit of the first byte. Writing `101`, then `1`, then `11111111`, then `00` gives the bits `101 1 11111111 00`, grouped into bytes as `1011 1111 | 1111 00` plus two padding zeros: `bf fc`. (DEFLATE uses the opposite order, least significant bit first. Both are fine as long as the writer and reader agree; always check which one a format specifies.)
+This track packs **most significant bit first**: the first bit written becomes the `0x80` bit of the first byte. Writing `101`, then `1`, then `11111111`, then `00` gives the bits `101 1 11111111 00`, grouped into bytes as `1011 1111 | 1111 00` plus two padding zeros: `bf f0`. (DEFLATE uses the opposite order, least significant bit first. Both are fine as long as the writer and reader agree; always check which one a format specifies.)
 
 ```go
 var w BitWriter

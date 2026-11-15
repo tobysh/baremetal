@@ -118,7 +118,7 @@ const ASM_COMPILE: Rule[] = [
     id: "asm-directive",
     test: (t) => /unknown pseudo-op|junk at end of line|expected comma/.test(t),
     title: "A directive or line is malformed",
-    body: "Directives start with a dot (`.text`, `.globl`). Comments start with `#` or `;`. Operands are separated by commas, e.g. `add rax, rsi`.",
+    body: "Directives start with a dot (`.text`, `.globl`). Comments start with `#`; a `;` separates statements on one line. Operands are separated by commas, e.g. `add rax, rsi`.",
   },
 ];
 

@@ -1,6 +1,7 @@
 /** Settings that have unsafe or placeholder fallbacks and so must be explicit in production. */
 export function productionConfigProblems(env: NodeJS.ProcessEnv): string[] {
   const problems: string[] = [];
+  if (env.BM_INSECURE_COOKIES === "1") problems.push("BM_INSECURE_COOKIES must not be enabled in production");
   if (!env.NEXT_PUBLIC_SITE_URL?.startsWith("https://")) problems.push("NEXT_PUBLIC_SITE_URL must be set to the public https:// URL (it is inlined at build time, and emailed links use it)");
   for (const name of ["LEGAL_ENTITY_NAME", "LEGAL_ADDRESS", "LEGAL_CONTACT_EMAIL", "SMTP_URL", "EMAIL_FROM"]) {
     if (!env[name]?.trim()) problems.push(`${name} is not set`);

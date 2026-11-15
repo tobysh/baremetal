@@ -66,7 +66,7 @@ Then whatever your change touches:
 | Anything user-visible end to end | `npm run test:regressions` (builds an isolated production copy with its own scratch DB; needs MongoDB) |
 | Dependencies | `npm audit --omit=dev` |
 
-CI (`.github/workflows/ci.yml`) runs typecheck, lint, id/theme/learning/curriculum guards, a build, the full content verification (with real toolchains), the forgery and cancellation fixtures, the runner transport suite, and the isolated regression and browser suite. The full set is what must pass to merge. There is no unit-test framework: checks are scripts under `scripts/` that exit non-zero on failure. To run one check on its own, edit the script or run it directly with `npx tsx`.
+CI (`.github/workflows/ci.yml`) runs typecheck, lint, id/theme/learning/curriculum guards, a build, the full content verification (with real toolchains), the forgery and cancellation fixtures, the runner transport suite, and the isolated regression and browser suite. The full set is what must pass to merge. Pure helper tests use `node:test` under `tests/unit/`; run them with `npm run test:unit`, or select a file with `node --conditions=react-server --import tsx --test tests/unit/<name>.test.mts`. Additional integration checks are scripts under `scripts/` that exit non-zero on failure; run one directly with `npx tsx`.
 
 Scratch scripts that import `mongodb` or repo code only resolve from inside `scripts/`; delete them afterwards.
 

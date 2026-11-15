@@ -24,6 +24,7 @@ Docs describe how the system works **now**. Decisions that are finished and plan
 
 | Page | Read it to… |
 |---|---|
+| [production.md](production.md) | Follow the start-to-finish production runbook: topology, release, provisioning, verification, operations, backups, incidents, Docker and Kubernetes |
 | [deployment-hardening.md](deployment-hardening.md) | Work through the pre-launch checklist: proxy, HTTPS, secrets, MongoDB auth, the runner service and cgroups, email worker, backups |
 | [capacity.md](capacity.md) | See measured throughput of one runner host |
 | [interactive-shell-isolation.md](interactive-shell-isolation.md) | Understand the microVM shell design, trust boundaries and findings |

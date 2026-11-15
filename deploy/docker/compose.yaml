@@ -1,0 +1,120 @@
+# Single-host stack: MongoDB, runner, web, nginx. Run from deploy/docker:
+#   cp env.example .env && $EDITOR .env      # secrets; chmod 600
+#   docker compose up -d
+# The runner service needs relaxed container security (see docs/production.md, "Containers").
+# That is unverified on a real host: validate with scripts/runner/host-checks.mts before going public.
+name: baremetal
+
+x-web-env: &web-env
+  NODE_ENV: production
+  NEXT_PUBLIC_SITE_URL: ${SITE_URL}
+  TRUSTED_PROXY_HOPS: "1"
+  MONGODB_URI: mongodb://baremetal:${MONGO_APP_PASSWORD}@mongo:27017/baremetal?authSource=baremetal
+  MONGODB_DB: baremetal
+  AUTH_SECRET: ${AUTH_SECRET}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  SMTP_URL: ${SMTP_URL}
+  EMAIL_FROM: ${EMAIL_FROM}
+  LEGAL_ENTITY_NAME: ${LEGAL_ENTITY_NAME}
+  LEGAL_ADDRESS: ${LEGAL_ADDRESS}
+  LEGAL_CONTACT_EMAIL: ${LEGAL_CONTACT_EMAIL}
+  RUNNER_SOCKET: /run/baremetal-runner/runner.sock
+
+services:
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    command: ["mongod", "--auth", "--bind_ip_all"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD}
+    volumes:
+      - mongo-data:/data/db
+      - ./mongo-init.js:/docker-entrypoint-initdb.d/10-app-user.js:ro
+    networks: [db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  runner:
+    image: baremetal-runner:${RELEASE}
+    restart: unless-stopped
+    # bubblewrap needs user namespaces and the entrypoint needs a writable cgroup subtree.
+    # These settings weaken the container boundary: keep this host dedicated to Baremetal.
+    security_opt:
+      - seccomp=unconfined
+      - apparmor=unconfined
+      - systempaths=unconfined
+    cgroup: private
+    volumes:
+      - runner-socket:/run/baremetal-runner
+      - type: tmpfs
+        target: /tmp
+        tmpfs: { size: 2147483648 }
+    # Docker mounts /sys/fs/cgroup read-only; remount it read-write for the entrypoint.
+    # (Needs CAP_SYS_ADMIN; the entrypoint drops everything before running learner code.)
+    cap_add: [SYS_ADMIN]
+    network_mode: none
+    mem_limit: 6g
+    memswap_limit: 6g
+    pids_limit: 2048
+    cpus: 4
+    # Provisional: remount cgroup rw, then run the normal entrypoint.
+    entrypoint: ["/bin/sh", "-c", "mount -o remount,rw /sys/fs/cgroup && exec /usr/bin/tini -- /usr/local/bin/runner-entrypoint"]
+
+  web:
+    image: baremetal-web:${RELEASE}
+    restart: unless-stopped
+    depends_on:
+      mongo: { condition: service_healthy }
+      runner: { condition: service_started }
+    environment: *web-env
+    group_add: ["10003"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:mode=1777
+    volumes:
+      - runner-socket:/run/baremetal-runner
+    networks: [db, edge]
+    mem_limit: 2g
+    pids_limit: 256
+
+  email:
+    # Drains the encrypted email queue every minute (the systemd timer's equivalent).
+    image: baremetal-web:${RELEASE}
+    restart: unless-stopped
+    depends_on:
+      mongo: { condition: service_healthy }
+    environment: *web-env
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    networks: [db, edge]
+    entrypoint: ["/bin/sh", "-c", "while true; do node --import tsx --conditions=react-server scripts/deliver-email.mts || true; sleep 60; done"]
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on: [web]
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /var/www/certbot:/var/www/certbot:ro
+    networks: [edge, public]
+
+networks:
+  db: { internal: true }
+  edge: {}
+  public: {}
+
+volumes:
+  mongo-data:
+  runner-socket:

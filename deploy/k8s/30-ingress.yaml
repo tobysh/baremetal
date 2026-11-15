@@ -1,0 +1,64 @@
+# Assumes ingress-nginx. Its default (use-forwarded-headers: "false") OVERWRITES X-Forwarded-For with
+# the peer address, which matches TRUSTED_PROXY_HOPS=1. That only holds if the peer is the real client:
+# with a cloud load balancer in front, either enable PROXY protocol on both ends or use
+# externalTrafficPolicy: Local on the ingress Service; otherwise every visitor shares one IP.
+# Requires a dedicated ingress controller with snippet annotations explicitly enabled and
+# trusted administrators only; validate the rendered nginx configuration before exposure.
+# Do not add a Content-Security-Policy annotation and do not enable response caching: pages carry a nonce.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: baremetal
+  namespace: baremetal
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+    nginx.ingress.kubernetes.io/proxy-body-size: 256k
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+    nginx.ingress.kubernetes.io/limit-rps: "30"
+    nginx.ingress.kubernetes.io/limit-connections: "40"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      more_set_headers "Strict-Transport-Security: max-age=31536000; includeSubDomains";
+      proxy_set_header X-Forwarded-Host "";
+      proxy_set_header X-Real-IP "";
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [example.com]
+      secretName: baremetal-tls
+  rules:
+    - host: example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: baremetal, port: { name: http } } }
+---
+# Tutor answers stream as server-sent events: turn buffering off for that path only.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: baremetal-tutor
+  namespace: baremetal
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 256k
+    nginx.ingress.kubernetes.io/limit-rps: "30"
+    nginx.ingress.kubernetes.io/limit-connections: "40"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      proxy_set_header X-Forwarded-Host "";
+      proxy_set_header X-Real-IP "";
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [example.com]
+      secretName: baremetal-tls
+  rules:
+    - host: example.com
+      http:
+        paths:
+          - path: /api/tutor
+            pathType: Prefix
+            backend: { service: { name: baremetal, port: { name: http } } }

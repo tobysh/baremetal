@@ -1,0 +1,41 @@
+# syntax=docker/dockerfile:1
+# Runner image: compilers, bubblewrap, QEMU and the runner service. Build from the repository root:
+#   docker build -f deploy/docker/Dockerfile.runner -t baremetal-runner:$(git rev-parse --short HEAD) .
+#
+# NOT VERIFIED on a real host. The runner needs unprivileged user namespaces (bubblewrap) and a
+# writable delegated cgroup-v2 subtree. Containers block both by default, so this image only works
+# with the relaxed runtime settings in docs/production.md ("Containers"). Run
+# scripts/runner/host-checks.mts and `npm run test:runner` against the deployed container before
+# exposing it. Deploy it from the same commit as the web image.
+
+ARG GO_VERSION=1.24
+FROM golang:${GO_VERSION}-bookworm AS go
+
+FROM node:22-trixie
+ENV NODE_ENV=production DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      gcc libc6-dev binutils make bubblewrap qemu-system-x86 rustc util-linux tini \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=go /usr/local/go /usr/local/go
+ENV GO_TOOLCHAIN_DIR=/usr/local/go RUST_TOOLCHAIN_DIR=/usr
+
+# gid 10003 (baremetal-exec) is shared with the web container so it can reach the socket, as in the systemd layout.
+RUN groupadd --gid 10003 baremetal-exec && useradd --uid 10002 --gid 10003 --no-create-home --shell /usr/sbin/nologin baremetal-runner
+WORKDIR /opt/baremetal-runner
+# Only what the runner needs (docs/deployment-hardening.md, "Separate runner service"): no .env, no app code.
+COPY package.json package-lock.json tsconfig.json ./
+RUN npm ci --include=dev
+COPY content ./content
+COPY scripts/runner-service.mts scripts/runner-host.mts ./scripts/
+COPY src/lib/runner-engine.ts src/lib/runner-types.ts src/lib/runner-protocol.ts src/lib/runner-resources.ts \
+     src/lib/gamification.ts src/lib/learning.ts src/lib/verdict.ts ./src/lib/
+COPY src/lib/curriculum ./src/lib/curriculum
+COPY src/lib/kernel ./src/lib/kernel
+# The entry must at least load its imports; a file missing from the lists above fails the build here.
+# Keep these lists in step with the runner subset in deploy/prod.sh.
+RUN node --import tsx -e "await import('./scripts/runner-service.mts')"
+COPY deploy/docker/runner-entrypoint.sh /usr/local/bin/runner-entrypoint
+RUN chmod 0755 /usr/local/bin/runner-entrypoint && chown -R root:root /opt/baremetal-runner
+
+ENV RUNNER_SOCKET=/run/baremetal-runner/runner.sock
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/runner-entrypoint"]

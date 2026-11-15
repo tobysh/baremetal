@@ -24,11 +24,13 @@ export async function ensureIndexes(db: Db) {
     db.collection("sessions").createIndex({ userId: 1 }),
     db.collection("progress").createIndex({ userId: 1, exerciseId: 1 }, { unique: true }),
     db.collection("progress").createIndex({ exerciseId: 1, userId: 1, trackSlug: 1 }),
+    db.collection("progress").createIndex({ status: 1, passedAt: 1 }, { partialFilterExpression: { xpPending: true } }),
     db.collection("xp_events").createIndex({ userId: 1, source: 1, ref: 1 }, { unique: true }),
     db.collection("xp_events").createIndex({ at: 1, userId: 1 }),
     db.collection("achievements").createIndex({ userId: 1, id: 1 }, { unique: true }),
     db.collection("reviews").createIndex({ userId: 1, exerciseId: 1 }, { unique: true }),
     db.collection("reviews").createIndex({ userId: 1, dueAt: 1 }),
+    db.collection("reviews").createIndex({ pendingEvent: 1 }, { partialFilterExpression: { pendingEvent: { $exists: true } } }),
     db.collection("review_events").createIndex({ userId: 1, at: 1 }),
     db.collection("review_events").createIndex({ retryOf: 1 }, { unique: true, partialFilterExpression: { retryOf: { $type: "objectId" } } }),
     db.collection("tutor_threads").createIndex({ userId: 1, lessonId: 1 }, { unique: true }),
@@ -99,6 +101,7 @@ export function getDb(): Promise<Db> {
     // Let the next request retry if the first connection attempt fails.
     db.catch(() => {
       globalForMongo.__mongo = undefined;
+      void client.close().catch(() => {});
     });
   }
   return globalForMongo.__mongo.db;

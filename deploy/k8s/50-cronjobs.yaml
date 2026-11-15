@@ -1,0 +1,80 @@
+# Email queue drain: every minute, one at a time (also guarded by a database lease).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: baremetal-email
+  namespace: baremetal
+spec:
+  schedule: "* * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 600
+      template:
+        metadata:
+          labels: { app: baremetal-jobs }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+          containers:
+            - name: email
+              image: registry.example.com/baremetal-web:RELEASE
+              command: ["node", "--import", "tsx", "--conditions=react-server", "scripts/deliver-email.mts"]
+              envFrom:
+                - configMapRef: { name: baremetal-config }
+                - secretRef: { name: baremetal-secrets }
+              securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+              volumeMounts: [{ name: tmp, mountPath: /tmp }]
+          volumes: [{ name: tmp, emptyDir: {} }]
+---
+# Nightly logical backup with verification, to a PersistentVolume. Copy it off the cluster afterwards
+# (see docs/production.md "Backups"): a backup on the cluster's own storage is not a disaster-recovery copy.
+# Use a separate MongoDB credential with read on the source database and
+# restore/drop rights on verification scratch databases (see docs/production.md).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: baremetal-backup
+  namespace: baremetal
+spec:
+  schedule: "15 3 * * *"
+  concurrencyPolicy: Forbid
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels: { app: baremetal-jobs }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+          containers:
+            - name: backup
+              image: registry.example.com/baremetal-web:RELEASE
+              command: ["node", "--import", "tsx", "scripts/backup-db.mts", "--verify"]
+              env:
+                - { name: BACKUP_DIR, value: /backups }
+                - { name: MONGODB_DB, value: baremetal }
+                - name: MONGODB_URI
+                  valueFrom: { secretKeyRef: { name: baremetal-backup-secret, key: MONGODB_URI } }
+              securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+              volumeMounts:
+                - { name: backups, mountPath: /backups }
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - { name: backups, persistentVolumeClaim: { claimName: baremetal-backups } }
+            - { name: tmp, emptyDir: {} }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: baremetal-backups
+  namespace: baremetal
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 20Gi } }

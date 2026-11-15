@@ -125,9 +125,11 @@ async function CourseFilters({ searchParams, tracks, counts }: { searchParams: P
   const level = LEVEL_FILTERS.find((l) => l === one(params.level)) ?? null;
   const type = parseTypeFilter(params.type);
   const shown = tracks.filter((t) => (!lang || matchesLang(t, lang)) && (!level || t.level === level) && (!type || trackTypeCounts(t)[type] > 0));
+  const visiblePaths = groupByPath(tracks).filter((g) => g.tracks.some((t) => shown.includes(t)));
   const css = !lang && !level && !type ? "" : [
     ...tracks.filter((t) => !shown.includes(t)).map((t) => `[data-track="${t.slug}"]{display:none}`),
     ...groupByPath(tracks).filter((g) => !g.tracks.some((t) => shown.includes(t))).map((g) => `#path-${g.id},[data-path-link="${g.id}"]{display:none}`),
+    ...(visiblePaths.length === 1 ? ['nav[aria-label="Learning paths"]{display:none}'] : []),
   ].join("");
   return (
     <>

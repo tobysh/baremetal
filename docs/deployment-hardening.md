@@ -232,7 +232,7 @@ its `.next/cache` directory writable by the web user. For the runner release,
 copy only `package.json`, `package-lock.json`, `tsconfig.json`, `content/`,
 `scripts/runner-service.mts`, `scripts/runner-host.mts`, and these library files:
 `runner-engine.ts`, `runner-types.ts`, `runner-protocol.ts`, `runner-resources.ts`,
-`gamification.ts`, `learning.ts`, plus the `curriculum/` directory. Run `npm ci`
+`gamification.ts`, `learning.ts`, `verdict.ts`, plus the `curriculum/` directory and the `kernel/` directory (the osdev support files, read at runtime from `src/lib/kernel`). `deploy/prod.sh` copies exactly this set and checks that the runner entry point still loads. Run `npm ci`
 there as the release installer, not the service user. The runner uses the `tsx`
 runtime, so retain development dependencies. Keep both releases root-owned and
 unwritable by service users. Do not copy the web working directory wholesale.

@@ -1,0 +1,116 @@
+# Web + runner in ONE pod: they talk over a Unix socket on a shared emptyDir, and the runner's
+# admission queues are per process, so scale by adding whole pods, not by splitting them.
+# The runner container is UNVERIFIED on Kubernetes. Read docs/production.md ("Kubernetes") first,
+# schedule it on a dedicated node pool behind a VM-isolating RuntimeClass, and run
+# scripts/runner/host-checks.mts there.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: baremetal
+  namespace: baremetal
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: baremetal }
+  template:
+    metadata:
+      labels: { app: baremetal }
+    spec:
+      # runtimeClassName: kata          # recommended: a VM boundary around learner code
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      nodeSelector:
+        baremetal/pool: runner          # dedicated, tainted pool
+      tolerations:
+        - { key: baremetal/runner, operator: Exists, effect: NoSchedule }
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        supplementalGroups: [10003]     # baremetal-exec: lets web connect to the runner socket
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app: baremetal } }
+      containers:
+        - name: web
+          image: registry.example.com/baremetal-web:RELEASE   # pin by digest in real use
+          ports: [{ name: http, containerPort: 3000 }]
+          envFrom:
+            - configMapRef: { name: baremetal-config }
+            - secretRef: { name: baremetal-secrets }
+          readinessProbe:
+            httpGet: { path: /robots.txt, port: http }
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /robots.txt, port: http }
+            periodSeconds: 20
+            failureThreshold: 3
+          startupProbe:
+            httpGet: { path: /robots.txt, port: http }
+            periodSeconds: 3
+            failureThreshold: 30
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { memory: 2Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: runner-socket, mountPath: /run/baremetal-runner }
+            - { name: next-cache, mountPath: /app/.next/cache }
+            - { name: tmp, mountPath: /tmp }
+        - name: runner
+          image: registry.example.com/baremetal-runner:RELEASE
+          env:
+            - { name: NODE_ENV, value: production }
+            - { name: RUNNER_SOCKET, value: /run/baremetal-runner/runner.sock }
+          # No envFrom: the runner must never see the web secrets.
+          # Starts as root only so the entrypoint can delegate its cgroup, then drops to uid 10002.
+          securityContext:
+            runAsUser: 0
+            runAsNonRoot: false
+            allowPrivilegeEscalation: true
+            seccompProfile: { type: Unconfined }    # bubblewrap needs unshare(CLONE_NEWUSER)
+            capabilities: { drop: [ALL], add: [SYS_ADMIN, CHOWN, SETUID, SETGID, DAC_OVERRIDE] }
+          resources:
+            requests: { cpu: "1", memory: 3Gi }
+            limits: { cpu: "4", memory: 6Gi }       # see "Runner slots and memory"
+          readinessProbe:
+            exec:
+              command: ["node", "-e", "require('http').get({socketPath:process.env.RUNNER_SOCKET,path:'/health'},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+            periodSeconds: 5
+          volumeMounts:
+            - { name: runner-socket, mountPath: /run/baremetal-runner }
+            - { name: runner-tmp, mountPath: /tmp }
+      volumes:
+        - { name: runner-socket, emptyDir: { medium: Memory, sizeLimit: 1Mi } }
+        - { name: next-cache, emptyDir: { sizeLimit: 1Gi } }
+        - { name: tmp, emptyDir: { sizeLimit: 256Mi } }
+        - { name: runner-tmp, emptyDir: { medium: Memory, sizeLimit: 2Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: baremetal
+  namespace: baremetal
+spec:
+  selector: { app: baremetal }
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: baremetal
+  namespace: baremetal
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: baremetal }

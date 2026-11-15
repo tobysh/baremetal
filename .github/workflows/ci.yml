@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -12,10 +13,11 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   checks:
+    timeout-minutes: 15
     name: Typecheck, lint, guards, build
     runs-on: ubuntu-latest
     steps:
@@ -34,6 +36,8 @@ jobs:
         run: npm run check:ids
       - name: Theme guard (no hex colours, no left accent stripes)
         run: npm run check:theme
+      - name: Uninstall prompt regression (dry-run fixtures)
+        run: python3 tests/deploy/uninstall.py
       - name: Unit tests (node:test)
         run: npm run test:unit
       - name: Legal pages match stored data and browser storage keys
@@ -50,6 +54,7 @@ jobs:
           RUNNER_SOCKET: /tmp/bm-build.sock
 
   supply-chain:
+    timeout-minutes: 10
     name: Dependency audit and secret scan
     runs-on: ubuntu-latest
     steps:
@@ -74,6 +79,7 @@ jobs:
           ./gitleaks detect --source . --config .gitleaks.toml --redact --no-banner --exit-code 1
 
   verify-content:
+    timeout-minutes: 35
     name: Verify lesson content (${{ matrix.shard }})
     runs-on: ubuntu-24.04
     # Go compiles dominate (about 90% of the time) because ubuntu-24.04's bubblewrap has no --tmp-overlay, so the Go

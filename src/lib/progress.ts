@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { ObjectId } from "mongodb";
 
 import { getDb } from "./db";
@@ -236,10 +237,10 @@ export async function getProgress(userId: string, exerciseId: string) {
 }
 
 /** exerciseId -> status, for track and dashboard views. */
-export async function getProgressMap(userId: string): Promise<Map<string, ProgressDoc>> {
-  const docs = await (await col()).find({ userId: new ObjectId(userId) }, { projection: { code: 0 } }).toArray();
+export const getProgressMap = cache(async (userId: string): Promise<Map<string, ProgressDoc>> => {
+  const docs = await (await col()).find({ userId: new ObjectId(userId) }, { projection: { code: 0, previousCode: 0 } }).toArray();
   return new Map(docs.map((d) => [d.exerciseId, d]));
-}
+});
 
 export async function getTutorThread(userId: string, lessonId: string) {
   const db = await getDb();

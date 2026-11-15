@@ -1,0 +1,31 @@
+# syntax=docker/dockerfile:1
+# Web application image. Build from the repository root:
+#   docker build -f deploy/docker/Dockerfile.web \
+#     --build-arg NEXT_PUBLIC_SITE_URL=https://example.com -t baremetal-web:$(git rev-parse --short HEAD) .
+# NEXT_PUBLIC_SITE_URL is inlined at build time, so one image serves one origin.
+# No compilers, no sandbox: the web process never runs learner code (see Dockerfile.runner).
+
+FROM node:22-bookworm-slim AS build
+WORKDIR /app
+ARG NEXT_PUBLIC_SITE_URL
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL NEXT_TELEMETRY_DISABLED=1
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN test -n "$NEXT_PUBLIC_SITE_URL" || (echo "set --build-arg NEXT_PUBLIC_SITE_URL" >&2; exit 1)
+RUN npm run build
+
+FROM node:22-bookworm-slim
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+WORKDIR /app
+RUN groupadd --gid 10001 baremetal && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin baremetal
+# The whole tree, including devDependencies: `next start` needs .next and next, and the
+# email and backup jobs run scripts/*.mts through tsx.
+COPY --from=build --chown=root:root /app /app
+RUN mkdir -p /app/.next/cache && chown baremetal:baremetal /app/.next/cache
+USER 10001:10001
+EXPOSE 3000
+# /robots.txt is static and needs neither the database nor the runner.
+HEALTHCHECK --interval=15s --timeout=3s --start-period=20s \
+  CMD node -e "fetch('http://127.0.0.1:3000/robots.txt').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+CMD ["node", "node_modules/next/dist/bin/next", "start", "-p", "3000", "-H", "0.0.0.0"]

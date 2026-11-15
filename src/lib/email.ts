@@ -50,19 +50,22 @@ const DRAIN_LEASE_MS = 15 * 60_000;
 export async function drainEmailQueue() {
   if (draining) return;
   draining = true;
-  const db = await getDb();
-  const lock = db.collection<{ _id: string; until: Date }>("locks");
-  const now0 = new Date();
-  const got = await lock.findOneAndUpdate(
-    { _id: "email-drain", until: { $lte: now0 } },
-    { $set: { until: new Date(now0.getTime() + DRAIN_LEASE_MS) } },
-    { returnDocument: "after" },
-  ).catch(() => null) ?? await lock.insertOne({ _id: "email-drain", until: new Date(now0.getTime() + DRAIN_LEASE_MS) }).then(() => true, () => null);
-  if (!got) { draining = false; return; }
   try {
-    await drainLocked();
+    const db = await getDb();
+    const lock = db.collection<{ _id: string; until: Date }>("locks");
+    const now0 = new Date();
+    const got = await lock.findOneAndUpdate(
+      { _id: "email-drain", until: { $lte: now0 } },
+      { $set: { until: new Date(now0.getTime() + DRAIN_LEASE_MS) } },
+      { returnDocument: "after" },
+    ).catch(() => null) ?? await lock.insertOne({ _id: "email-drain", until: new Date(now0.getTime() + DRAIN_LEASE_MS) }).then(() => true, () => null);
+    if (!got) return;
+    try {
+      await drainLocked();
+    } finally {
+      await lock.updateOne({ _id: "email-drain" }, { $set: { until: new Date(0) } }).catch(() => {});
+    }
   } finally {
-    await lock.updateOne({ _id: "email-drain" }, { $set: { until: new Date(0) } }).catch(() => {});
     draining = false;
   }
 }

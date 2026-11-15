@@ -25,6 +25,11 @@ const connectProbe = (ip: string, port: number) =>
 
 const cases: Case[] = [
   {
+    name: "socket families are restricted and hostname is private", lang: "c",
+    code: C(`int main(void){int domains[]={16,17,38,40};for(int i=0;i<4;i++){errno=0;int s=socket(domains[i],SOCK_DGRAM,0);if(s>=0||errno!=EAFNOSUPPORT)return 1;}int allowed[]={AF_UNIX,AF_INET,AF_INET6};for(int i=0;i<3;i++){int s=socket(allowed[i],SOCK_STREAM,0);if(s<0)return 2;close(s);}char h[256];if(gethostname(h,sizeof h)||strcmp(h,"sandbox"))return 3;puts("ISOLATED");return 0;}`),
+    ok: (r) => r.ok && r.stdout.trim() === "ISOLATED" ? null : `socket/hostname isolation failed: ${text(r)}`,
+  },
+  {
     name: "fork bomb is bounded", lang: "c", ok: (r) => (r.timedOut || r.exitCode !== null ? null : "fork bomb neither finished nor timed out"),
     code: C(`int main(void){for(int i=0;i<100000;i++){pid_t p=fork();if(p==0){for(;;)pause();}if(p<0){puts("FORK_LIMIT");break;}}return 0;}`),
   },

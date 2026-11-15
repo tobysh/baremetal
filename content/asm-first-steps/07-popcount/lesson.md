@@ -21,7 +21,7 @@ Registers are 64 bits wide, and assembly gives you direct tools for working on t
 | `shr a, n` | `a >>= n` | shift right, filling with zeros (unsigned) |
 | `sar a, n` | `a >>= n` | shift right, copying the sign bit (signed) |
 
-All of them set `ZF` if the result is zero, so you can `jz` straight after.
+`and`, `or` and `xor` set `ZF` if the result is zero. `not` leaves all flags unchanged. Shifts update `ZF` only when the effective shift count is nonzero; a zero count leaves the flags unchanged.
 
 The shift count is an immediate or the register `cl`: `shr rax, cl`.
 
@@ -50,7 +50,7 @@ xor rax, 0x10        # toggle bit 4
 test rax, 0x10       # is bit 4 set? ZF = 0 if yes
 ```
 
-There is a catch with big constants. Most instructions only accept a **32-bit** immediate, and for 64-bit operations it is *sign-extended*. So `and rax, 0x80000000` does not mean what it looks like: the constant becomes `0xFFFFFFFF80000000`. For a full 64-bit constant, load it into a register first with `mov rcx, 0x8000000000000000` and use that register.
+There is a catch with big constants. Most instructions only accept a **32-bit** immediate, and for 64-bit operations it is *sign-extended*. GNU as rejects `and rax, 0x80000000`: that positive constant cannot be represented by a sign-extended 32-bit immediate. The negative immediate `-2147483648` encodes the mask `0xFFFFFFFF80000000`. For a full 64-bit constant, load it into a register first with `mov rcx, 0x8000000000000000` and use that register.
 
 ## Counting set bits
 

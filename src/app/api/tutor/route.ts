@@ -40,7 +40,7 @@ export async function POST(req: Request) {
   const code = body.code ?? "";
   const lastOutput = body.lastOutput ?? "";
   const unlocked = (await getProgress(user.id, found.exercise.id))?.hintsUsed ?? 0;
-  const lessonCtx = lessonContext(found.track, found.lesson, user.experience, unlocked);
+  const lessonCtx = lessonContext(found.track, found.lesson, user.experience, unlocked, found.exercise);
   const thread = await getTutorThread(user.id, found.exercise.id);
   const firstTurn = !thread?.messages.length;
   // Only the first turn is cached: follow-ups depend on the conversation.

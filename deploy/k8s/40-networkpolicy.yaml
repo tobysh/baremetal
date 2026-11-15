@@ -1,0 +1,47 @@
+# Default deny, then allow only what the app needs. Requires a CNI that enforces NetworkPolicy.
+# Adjust the egress CIDRs: MongoDB, your SMTP relay and api.anthropic.com are reached by IP or DNS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: default-deny, namespace: baremetal }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: baremetal-app, namespace: baremetal }
+spec:
+  podSelector: { matchLabels: { app: baremetal } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }
+      ports: [{ port: 3000 }]
+  egress:
+    - to: [{ namespaceSelector: {}, podSelector: { matchLabels: { k8s-app: kube-dns } } }]
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    # Egress to MongoDB, SMTP (465/587) and HTTPS (Anthropic), but never the cluster's private ranges.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16]
+      ports: [{ port: 443 }, { port: 465 }, { port: 587 }, { port: 27017 }]
+# If MongoDB is inside the cluster or a private VPC, add a rule for it explicitly.
+# Learner code runs with its network namespace unshared by bubblewrap; this policy is the outer layer.
+
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: baremetal-jobs, namespace: baremetal }
+spec:
+  podSelector: { matchLabels: { app: baremetal-jobs } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ namespaceSelector: {}, podSelector: { matchLabels: { k8s-app: kube-dns } } }]
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    # Add explicit destinations for private MongoDB/SMTP services before deployment.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16]
+      ports: [{ port: 465 }, { port: 587 }, { port: 27017 }]

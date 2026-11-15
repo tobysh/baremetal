@@ -1,0 +1,17 @@
+# Non-secret settings. Secrets live in the `baremetal-secrets` Secret (see 11-secret.example.yaml).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: baremetal-config
+  namespace: baremetal
+data:
+  NODE_ENV: production
+  TRUSTED_PROXY_HOPS: "1"
+  MONGODB_DB: baremetal
+  RUNNER_SOCKET: /run/baremetal-runner/runner.sock
+  # Set these for your site. NEXT_PUBLIC_SITE_URL is also baked in at image build time.
+  NEXT_PUBLIC_SITE_URL: https://example.com
+  LEGAL_ENTITY_NAME: "Example Ltd"
+  LEGAL_ADDRESS: "1 Example Street, London"
+  LEGAL_CONTACT_EMAIL: legal@example.com
+  EMAIL_FROM: "Baremetal <no-reply@example.com>"

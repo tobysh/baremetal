@@ -28,7 +28,9 @@ PrivateTmp=yes
 TemporaryFileSystem=/tmp:size=2G
 PrivateDevices=yes
 PrivateNetwork=yes
-RestrictAddressFamilies=AF_UNIX AF_NETLINK
+# AF_INET/AF_INET6 are needed by the socket lessons (c-networking, rust-http): this filter is inherited by
+# sandboxed learner programs. PrivateNetwork=yes and bubblewrap leave them only an isolated loopback.
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
 NoNewPrivileges=yes
 ProtectHome=yes
 ProtectSystem=strict
