@@ -219,3 +219,15 @@ test("the process-wide killUser reaches the registered handlers", async () => {
   delete g.__bmShell;
   assert.doesNotThrow(() => killUser("nobody"), "no shell registered is not an error");
 });
+
+
+test("different IPv6 hosts in one /64 share the concurrent shell cap", async () => {
+  const t = setup();
+  for (let i = 0; i < LIMITS.maxPerIp; i++) {
+    t.as(`ipv6-user${i}`);
+    assert.equal((await create(t.shell, `2001:db8:1234:1::${i + 1}`)).status, 201);
+  }
+  t.as("ipv6-extra");
+  assert.equal((await create(t.shell, "2001:0DB8:1234:0001:ffff::1")).status, 429);
+  assert.equal((await create(t.shell, "2001:db8:1234:2::1")).status, 201);
+});

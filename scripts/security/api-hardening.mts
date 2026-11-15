@@ -176,6 +176,28 @@ try {
   for (let i = 0; i < 30; i++) assert.equal((await request(`/api/tutor?exerciseId=${encodeURIComponent(ex.id)}`, null, 0, "DELETE")).status, 200);
   assert.equal((await request(`/api/tutor?exerciseId=${encodeURIComponent(ex.id)}`, null, 0, "DELETE")).status, 429);
   console.log("Tutor conversation deletion rate limit passed.");
+  // Rotating IPv6 interface identifiers must not create fresh anonymous runner allowances.
+  // Invalid bodies exercise admission without spending compiler capacity.
+  const network = `2001:db8:${randomBytes(2).toString("hex")}`;
+  const anonymousLimit = Number(process.env.RUN_LIMIT_ANON_IP ?? 30);
+  const invalidRun = (ip: string) => fetch(base + "/api/run", {
+    method: "POST", headers: { Origin: origin, "Content-Type": "application/json", "X-Forwarded-For": ip }, body: "{}",
+  });
+  for (let i = 1; i <= anonymousLimit; i++) {
+    const reply = await invalidRun(`${network}:abcd::${i.toString(16)}`);
+    assert.equal(reply.status, 400, `IPv6 request ${i} within the shared allowance`);
+    await reply.arrayBuffer();
+  }
+  for (const ip of [`${network}:abcd::ffff`, `${network}:ABCD:ffff:ffff:ffff:fffe`]) {
+    const reply = await invalidRun(ip);
+    assert.equal(reply.status, 429, "another host in the same /64 cannot reset the allowance");
+    await reply.arrayBuffer();
+  }
+  const separate = await invalidRun(`${network}:abce::1`);
+  assert.equal(separate.status, 400, "a distinct /64 has its own allowance");
+  await separate.arrayBuffer();
+  console.log("IPv6 anonymous run limits hold across rotated hosts and equivalent prefix spellings.");
+
 } finally {
   for (const name of ["users", "sessions", "progress", "tutor_threads", "xp_events", "achievements", "reviews", "review_events"]) await db.collection(name).deleteMany(name === "users" ? { _id: { $in: ids } } : { userId: { $in: ids } });
   for (const id of ids) await db.collection("rate_limits").deleteMany({ key: { $regex: id.toHexString() } });

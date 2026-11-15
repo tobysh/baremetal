@@ -1,4 +1,5 @@
 import "server-only";
+import { isIP } from "node:net";
 import { randomBytes } from "node:crypto";
 import { getDb } from "./db";
 
@@ -65,5 +66,27 @@ export const UNKNOWN_IP = `unknown-${process.pid}-${randomBytes(8).toString("hex
 
 /** Divides a per-IP limit for the unknown bucket; pass-through otherwise. */
 export function ipLimit(ip: string, limit: number): number {
-  return ip === UNKNOWN_IP ? Math.max(1, Math.floor(limit / 4)) : limit;
+  return ipBucket(ip) === UNKNOWN_IP ? Math.max(1, Math.floor(limit / 4)) : limit;
+}
+
+/** Stable network bucket: IPv4 stays per address; IPv6 shares one allowance per /64.
+ * Keep the original address in security logs and CAPTCHA bindings.
+ */
+export function ipBucket(ip: string): string {
+  if (ip === UNKNOWN_IP) return ip;
+  const family = isIP(ip);
+  if (family === 4) return ip;
+  if (family !== 6 || ip.includes("%")) return UNKNOWN_IP;
+  // WHATWG URL canonicalisation also converts dotted IPv4 tails to hex groups.
+  const canonical = new URL(`http://[${ip}]/`).hostname.slice(1, -1);
+  const [left, right] = canonical.split("::");
+  const before = left ? left.split(":") : [];
+  const after = right ? right.split(":") : [];
+  const groups = right === undefined ? before : [...before, ...Array<string>(8 - before.length - after.length).fill("0"), ...after];
+  const words = groups.map((group) => parseInt(group, 16));
+  // IPv4-mapped IPv6 must share the IPv4 allowance, rather than pool every IPv4 user into ::ffff/64.
+  if (words.slice(0, 5).every((word) => word === 0) && words[5] === 0xffff) {
+    return `${words[6] >> 8}.${words[6] & 255}.${words[7] >> 8}.${words[7] & 255}`;
+  }
+  return `${words.slice(0, 4).map((word) => word.toString(16)).join(":")}::/64`;
 }

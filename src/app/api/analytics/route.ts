@@ -5,7 +5,7 @@ import { hmac } from "@/lib/crypto";
 import { CONSENT_COOKIE, parseConsent } from "@/lib/consent";
 import { readJson, sameOrigin } from "@/lib/http";
 import { getLesson, getTrack } from "@/lib/curriculum";
-import { clientIp, ipLimit, rateLimit } from "@/lib/rate-limit";
+import { ipBucket, clientIp, ipLimit, rateLimit } from "@/lib/rate-limit";
 
 type Body = { type?: string; path?: string; ref?: string; name?: string };
 const ALLOWED_EVENTS = new Set(["pageview", "signup_cta", "run", "test_passed", "tutor_open", "hint_open"]);
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
   if (!consent?.analytics) return empty;
 
   const ip = clientIp(req.headers);
-  if (!(await rateLimit(`analytics:${hmac("rate-ip", ip)}`, ipLimit(ip, 120), 60))) return empty;
+  if (!(await rateLimit(`analytics:${hmac("rate-ip", ipBucket(ip))}`, ipLimit(ip, 120), 60))) return empty;
 
   const body = await readJson<Body>(req, 4096);
   if (!body?.type || !ALLOWED_EVENTS.has(body.type)) return empty;

@@ -25,7 +25,7 @@ for a in "$@"; do case $a in
 WEB_DIR=/opt/baremetal-web; RUNNER_DIR=/opt/baremetal-runner; CONF_DIR=/etc/baremetal
 WEB_USER=baremetal-web; RUNNER_USER=baremetal-runner; EXEC_GROUP=baremetal-exec
 STAGE=""
-cleanup() { [ -n "$STAGE" ] && rm -rf "$STAGE"; }
+cleanup() { if [ -n "$STAGE" ]; then rm -rf -- "$STAGE"; fi; }
 trap cleanup EXIT
 
 # ---------------------------------------------------------------- preflight
@@ -37,6 +37,13 @@ say "OS: $OS_NAME   package manager: $PM   repo: $REPO"
 [ "$(stat -fc %T /sys/fs/cgroup 2>/dev/null)" = cgroup2fs ] || die "cgroup v2 is required for the runner's per-job limits (stat -fc %T /sys/fs/cgroup must print cgroup2fs). On older systems boot with systemd.unified_cgroup_hierarchy=1."
 [ "$(uname -m)" = x86_64 ] || warn "Architecture $(uname -m): the osdev track needs x86-64 QEMU and the assembly track needs x86-64; other lessons may work."
 BUILD_USER="${SUDO_USER:-}"; [ -n "$BUILD_USER" ] && [ "$BUILD_USER" != root ] || { BUILD_USER=root; warn "No SUDO_USER: npm will build as root."; }
+
+# Reject an unreviewed working tree before packages, users or services can change.
+if [ "$DRY_RUN" = 0 ]; then
+  git -C "$REPO" rev-parse --verify HEAD >/dev/null || die "A committed Git checkout is required to build a release."
+  checkout_status="$(git -C "$REPO" status --porcelain)" || die "Cannot inspect the release checkout."
+  [ -z "$checkout_status" ] || die "Commit or stash local changes before deploying: releases are built from git archive HEAD."
+fi
 
 # ---------------------------------------------------------------- questions
 step "Configuration"
@@ -69,6 +76,10 @@ case $MONGO_MODE in
      MONGODB_URI="$BM_MONGODB_URI"; [ -n "$MONGODB_URI" ] || die "MONGODB_URI is required." ;;
   *) die "Choose 1 or 2." ;;
 esac
+# Validate values before the first package/user/filesystem mutation.
+for v in BM_SITE_URL BM_LEGAL_ENTITY_NAME BM_LEGAL_ADDRESS BM_LEGAL_CONTACT_EMAIL BM_EMAIL_FROM BM_SMTP_URL BM_ANTHROPIC_API_KEY MONGODB_URI; do
+  env_assignment "$v" "${!v}" >/dev/null
+done
 DO_NGINX=0
 if [ "$NO_NGINX" = 0 ] && ask "Install an nginx site for $BM_DOMAIN (only if its certificates already exist; no certificates are requested)?" y; then DO_NGINX=1; fi
 START_NOW=0; ask "Start the services when everything is installed?" y && START_NOW=1
@@ -145,7 +156,6 @@ mkgroup "$EXEC_GROUP"; mkuser "$WEB_USER"; mkuser "$RUNNER_USER"
 # ---------------------------------------------------------------- build
 step "Building (as $BUILD_USER, in a temporary directory)"
 if [ "$DRY_RUN" = 1 ]; then say "[dry-run] copy sources, npm ci, npm run build, stage runner subset"; else
-  [ -z "$(git -C "$REPO" status --porcelain)" ] || die "Commit or stash local changes before deploying: releases are built from git archive HEAD."
   STAGE="$(mktemp -d /var/tmp/baremetal-build.XXXXXX)"; chown "$BUILD_USER" "$STAGE"
   mkdir "$STAGE/web" "$STAGE/runner"; chown "$BUILD_USER" "$STAGE/web" "$STAGE/runner"
   git -C "$REPO" archive HEAD | tar -C "$STAGE/web" -xf -
@@ -197,7 +207,6 @@ put_file() { # put_file src dest mode
   ok "wrote $dest"
 }
 step "Configuration file"
-esc() { printf %s "$1" | sed 's/[\\"]/\\&/g'; }
 if [ ! -d "$CONF_DIR" ]; then act "mkdir $CONF_DIR" install -d -m 0750 -o root -g root "$CONF_DIR"; record DIR "$CONF_DIR"; fi
 AUTH_SECRET_NEW=""
 if [ "$DRY_RUN" = 0 ]; then
@@ -207,10 +216,19 @@ if [ "$DRY_RUN" = 0 ]; then
     AUTH_SECRET_NEW="$(head -c 48 /dev/urandom | base64 -w0)"
     if [ "$MONGO_MODE" = 1 ]; then MONGO_PASSWORD="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"; MONGODB_URI="mongodb://$MONGO_USER:$MONGO_PASSWORD@$BM_MONGO_HOST/$MONGO_DB?authSource=$MONGO_DB"; fi
     tmp="$(mktemp)"; chmod 0600 "$tmp"
-    { echo "NEXT_PUBLIC_SITE_URL=$BM_SITE_URL"; echo "TRUSTED_PROXY_HOPS=1"; echo "AUTH_SECRET=$AUTH_SECRET_NEW"
-      echo "MONGODB_URI=$MONGODB_URI"; echo "MONGODB_DB=$MONGO_DB"; echo "SMTP_URL=$BM_SMTP_URL"; echo "EMAIL_FROM=\"$(esc "$BM_EMAIL_FROM")\""
-      echo "LEGAL_ENTITY_NAME=\"$(esc "$BM_LEGAL_ENTITY_NAME")\""; echo "LEGAL_ADDRESS=\"$(esc "$BM_LEGAL_ADDRESS")\""; echo "LEGAL_CONTACT_EMAIL=$BM_LEGAL_CONTACT_EMAIL"
-      [ -n "$BM_ANTHROPIC_API_KEY" ] && echo "ANTHROPIC_API_KEY=$BM_ANTHROPIC_API_KEY"; true; } >"$tmp"
+    {
+      env_assignment NEXT_PUBLIC_SITE_URL "$BM_SITE_URL"
+      env_assignment TRUSTED_PROXY_HOPS 1
+      env_assignment AUTH_SECRET "$AUTH_SECRET_NEW"
+      env_assignment MONGODB_URI "$MONGODB_URI"
+      env_assignment MONGODB_DB "$MONGO_DB"
+      env_assignment SMTP_URL "$BM_SMTP_URL"
+      env_assignment EMAIL_FROM "$BM_EMAIL_FROM"
+      env_assignment LEGAL_ENTITY_NAME "$BM_LEGAL_ENTITY_NAME"
+      env_assignment LEGAL_ADDRESS "$BM_LEGAL_ADDRESS"
+      env_assignment LEGAL_CONTACT_EMAIL "$BM_LEGAL_CONTACT_EMAIL"
+      if [ -n "$BM_ANTHROPIC_API_KEY" ]; then env_assignment ANTHROPIC_API_KEY "$BM_ANTHROPIC_API_KEY"; fi
+    } >"$tmp"
     put_file "$tmp" "$CONF_DIR/web.env" 0600; rm -f "$tmp"
     warn "AUTH_SECRET is not stored in the database. Copy it from $CONF_DIR/web.env into your password manager NOW."
   fi

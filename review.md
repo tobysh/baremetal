@@ -47,6 +47,28 @@ Remaining launch blockers include SEC-01 (forgeable Go/Rust grading), SEC-02 (sh
 
 ---
 
+## Follow-up audit and remediation — 15 November 2026
+
+The first remediation commit was amended to use `Toby <tobysh08@gmail.com>` for author and committer, without a co-author trailer. Its amended hash is `82aa724`.
+
+A focused re-audit of that batch found and corrected these gaps:
+
+- The seccomp family check covered `socket()` but omitted `socketpair()`. Both now enforce the permitted families. The sandbox regression checks denied families through both syscalls and confirms Unix socket pairs still work.
+- The installer checked for a dirty checkout after packages/users could be created. It now verifies a committed, readable, clean checkout during preflight, before configuration prompts or host changes. Git inspection failures fail closed.
+- The installer EXIT cleanup returned failure when no staging directory existed, causing successful dry runs to exit nonzero. Cleanup now succeeds when no directory needs removal.
+- Several installer environment values were still unquoted. Every assignment now uses one quoting helper, with backslash/quote escaping and rejection of line breaks before installation begins. Dry-run fixtures cover quoting, injected assignments, early preflight rejection and successful completion; no real host installation was performed.
+
+Continued remediation:
+
+- WEB-02: username availability is checked independently of email existence, including after duplicate-insert races. Real signup-form regressions cover taken usernames with both registered and unregistered email addresses, and preserve the generic response for an existing email paired with an available username.
+- WEB-03: remove the account-wide timed lockout. Account-wide failures still require a CAPTCHA, and pair-scoped attempt reservations/backoff remain enforced. A real login-form regression confirms that distributed failures and a legacy account-delay row cannot prevent an owner with the correct password and a valid CAPTCHA from signing in from another network.
+- WEB-04: canonical network buckets group IPv6 by /64 and map IPv4-mapped IPv6 to its IPv4 address. Invalid addresses receive the reduced unknown-address allowance. Apply the buckets to auth, password-attempt pairs, CAPTCHA issuance limits, anonymous runs/hints, analytics limits, tutor limits and concurrent shell admission. Keep individual client addresses in security logs and CAPTCHA signatures. Unit, shell-admission and real login/run endpoint regressions cover rotating hosts and equivalent spellings.
+- OPS-14: finish environment-value quoting as described above. Update deployment/security documentation and add both deployment fixture checks to CI.
+
+Validation: 114 unit tests, typecheck, ESLint, shell syntax checks, deployment dry-run fixtures and the real sandbox escape suite pass. The isolated production regression suite passes, including database/index creation, auth/security checks, tutor accounting, backup/restore and all 47 browser tests. Production Docker/Kubernetes/systemd validation remains outstanding. The Go/Rust grading and Kubernetes isolation launch blockers remain open; this batch does not resolve the entire audit.
+
+---
+
 ## 1. Executive summary
 
 ### Overall assessment

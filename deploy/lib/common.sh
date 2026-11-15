@@ -137,3 +137,14 @@ safe_path() {
 }
 
 sha_of() { sha256sum "$1" | cut -d' ' -f1; }
+
+# EnvironmentFile values are literal double-quoted strings, never shell source.
+# Reject line breaks so user input cannot create another assignment.
+env_assignment() {
+  local key=$1 value=$2
+  [[ "$key" =~ ^[A-Z_][A-Z0-9_]*$ ]] || die "Invalid environment variable name."
+  case "$value" in *$'\n'*|*$'\r'*) die "Environment values must not contain line breaks." ;; esac
+  value=${value//\\/\\\\}
+  value=${value//\"/\\\"}
+  printf '%s="%s"\n' "$key" "$value"
+}

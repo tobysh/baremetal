@@ -8,7 +8,7 @@ import { getProgress, recordAttempt, recordReviewPass } from "@/lib/progress";
 import { evaluateAchievements, trackCompleteFor, type TrackComplete, type Unlocked } from "@/lib/rewards";
 import { envLimit } from "@/lib/security";
 import { hmac } from "@/lib/crypto";
-import { clientIp, ipLimit, rateLimit } from "@/lib/rate-limit";
+import { ipBucket, clientIp, ipLimit, rateLimit } from "@/lib/rate-limit";
 import { executeRun, executeTest, RunnerBusyError, RunnerUnavailableError } from "@/lib/runner-client";
 
 type Body = { exerciseId?: string; code?: string; stdin?: string; mode?: "run" | "test"; review?: boolean };
@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   const user = await getCurrentUser();
   // Signed-in learners get a higher limit; anyone can try the editor.
   const ip = clientIp(req.headers);
-  const key = user ? `run:user:${user.id}` : `run:ip:${hmac("rate-ip", ip)}`;
+  const key = user ? `run:user:${user.id}` : `run:ip:${hmac("rate-ip", ipBucket(ip))}`;
   if (!(await rateLimit(key, user ? 120 : ipLimit(ip, envLimit("RUN_LIMIT_ANON_IP", 30)), 10 * 60))) {
     return jsonError(429, user ? "You're running code very fast — take a breath and try again in a few minutes." : "Run limit reached. Create a free account for more runs.");
   }

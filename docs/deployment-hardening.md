@@ -75,7 +75,7 @@ normal compiler performance on the intended machine before exposing the runner.
 
 ## Proxy contract
 
-Per-IP limits (anonymous runs, tutor IP quota, CAPTCHA, auth endpoints) read the entry of `X-Forwarded-For` that *your* proxy added. For that to be safe:
+Per-IP limits group IPv6 addresses by /64 and map IPv4-mapped addresses to their IPv4 address; individual addresses are retained in security logs and CAPTCHA bindings. Per-IP limits (anonymous runs, tutor IP quota, CAPTCHA, auth endpoints) read the entry of `X-Forwarded-For` that *your* proxy added. For that to be safe:
 
 - A ready-made template is in `deploy/nginx/baremetal.conf`.
 - The proxy **overwrites** `X-Forwarded-For` with the peer address (nginx: `proxy_set_header X-Forwarded-For $remote_addr;`). `$proxy_add_x_forwarded_for` appends, which keeps the client's own entries.

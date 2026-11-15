@@ -26,7 +26,7 @@ const connectProbe = (ip: string, port: number) =>
 const cases: Case[] = [
   {
     name: "socket families are restricted and hostname is private", lang: "c",
-    code: C(`int main(void){int domains[]={16,17,38,40};for(int i=0;i<4;i++){errno=0;int s=socket(domains[i],SOCK_DGRAM,0);if(s>=0||errno!=EAFNOSUPPORT)return 1;}int allowed[]={AF_UNIX,AF_INET,AF_INET6};for(int i=0;i<3;i++){int s=socket(allowed[i],SOCK_STREAM,0);if(s<0)return 2;close(s);}char h[256];if(gethostname(h,sizeof h)||strcmp(h,"sandbox"))return 3;puts("ISOLATED");return 0;}`),
+    code: C(`int main(void){int domains[]={16,17,38,40};for(int i=0;i<4;i++){errno=0;int s=socket(domains[i],SOCK_DGRAM,0);if(s>=0||errno!=EAFNOSUPPORT)return 1;int pair[2];errno=0;if(socketpair(domains[i],SOCK_STREAM,0,pair)>=0||errno!=EAFNOSUPPORT)return 4;}int allowed[]={AF_UNIX,AF_INET,AF_INET6};for(int i=0;i<3;i++){int s=socket(allowed[i],SOCK_STREAM,0);if(s<0)return 2;close(s);}int pair[2];if(socketpair(AF_UNIX,SOCK_STREAM,0,pair))return 5;close(pair[0]);close(pair[1]);char h[256];if(gethostname(h,sizeof h)||strcmp(h,"sandbox"))return 3;puts("ISOLATED");return 0;}`),
     ok: (r) => r.ok && r.stdout.trim() === "ISOLATED" ? null : `socket/hostname isolation failed: ${text(r)}`,
   },
   {

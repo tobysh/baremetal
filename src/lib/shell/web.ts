@@ -1,4 +1,5 @@
 import "server-only";
+import { ipBucket } from "../rate-limit";
 import { randomBytes } from "node:crypto";
 import { BrokerError, openBroker as openBrokerSocket, type BrokerConnection } from "./client";
 
@@ -219,7 +220,7 @@ export function createShellHandlers(deps: ShellDeps) {
       if ("response" in g) return g.response;
       const { user } = g;
       const rawIp = deps.clientIp(req.headers);
-      const ip = deps.hash("rate-ip", rawIp);
+      const ip = deps.hash("rate-ip", ipBucket(rawIp));
       const { createPerUser: u, createPerIp: i } = LIMITS;
       if (!(await deps.rateLimit(`shell:create:user:${user.id}`, u.limit, u.windowSeconds)) || !(await deps.rateLimit(`shell:create:ip:${ip}`, deps.ipLimit(rawIp, i.limit), i.windowSeconds))) {
         return err(429, "Too many shell sessions started. Try again in a few minutes.");

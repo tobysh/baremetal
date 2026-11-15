@@ -247,7 +247,8 @@ function seccompFilter(): Buffer {
     [0x15, 1, 0, 0xc000003e], // jeq x86_64 -> skip kill
     [0x06, 0, 0, 0x80000000], // ret KILL_PROCESS
     [0x20, 0, 0, 0], // ld syscall nr
-    [0x15, 0, 6, 41], // socket: inspect domain; other syscalls skip this block
+    [0x15, 1, 0, 41], // socket -> inspect domain
+    [0x15, 0, 6, 53], // socketpair -> inspect domain; other calls skip this block
     [0x20, 0, 0, 16], // ld args[0] (domain)
     [0x15, 3, 0, 1], // AF_UNIX -> allow
     [0x15, 2, 0, 2], // AF_INET -> allow (sandbox loopback)

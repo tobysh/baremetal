@@ -9,8 +9,9 @@
 // Each phase sends a different simulated client IP (X-Forwarded-For), as a
 // reverse proxy would, so IP-based limits don't interfere between phases.
 import { createHash, createHmac, randomBytes, scryptSync } from "node:crypto";
-import { MongoClient, type ObjectId } from "mongodb";
+import { MongoClient, ObjectId } from "mongodb";
 import { encrypt, hmac, randomToken, sha256 } from "../src/lib/crypto";
+import { ipBucket } from "../src/lib/rate-limit";
 import { PENDING_2FA_COOKIE, SESSION_COOKIE } from "../src/lib/session-cookie";
 import { hashBackupCode, legacyBackupCodeHash, newBackupCodes } from "../src/lib/totp";
 import { accountFailureDocKey, clearLoginFailures, finishLoginFailure, refundLoginAttempt, reserveLoginAttempt } from "../src/lib/security";
@@ -193,8 +194,12 @@ try {
     const oldLink = await lookalike.get(`/reset-password?token=${legacyToken}`);
     check("legacy ?token= reset links are no longer read", !oldLink.html.includes(`value="${legacyToken}"`));
     const duplicate = new Browser(ip(14));
-    r = await duplicate.submit("/signup", { ...base, password: PASSWORD, confirm: PASSWORD, captcha: await solveCaptcha(duplicate, "signup") });
+    r = await duplicate.submit("/signup", { ...base, username: `du${run}`.slice(0, 20), password: PASSWORD, confirm: PASSWORD, captcha: await solveCaptcha(duplicate, "signup") });
     check("existing signup gives the same generic response", r.status === 200 && /check your email/i.test(text(r.html)) && !duplicate.cookies.has(SESSION_COOKIE));
+    const knownTaken = new Browser(ip(24));
+    const knownReply = await knownTaken.submit("/signup", { ...base, password: PASSWORD, confirm: PASSWORD, captcha: await solveCaptcha(knownTaken, "signup") });
+    check("taken usernames are reported identically for registered emails", /username is taken/i.test(text(knownReply.html)) && !/check your email/i.test(text(knownReply.html)));
+
     const taken = new Browser(ip(33));
     r = await taken.submit("/signup", { ...base, email: `e2e-${run}-taken@example.test`, password: PASSWORD, confirm: PASSWORD, captcha: await solveCaptcha(taken, "signup") });
     check("a taken username is reported and no account is created", /username is taken/i.test(text(r.html)) && !/check your email/i.test(text(r.html)) && (await db.collection("users").countDocuments({ email: `e2e-${run}-taken@example.test` })) === 0);
@@ -433,6 +438,21 @@ try {
     check("similar response time for known and unknown emails", Math.abs(known - unknown) < 250, `${known.toFixed(0)}ms vs ${unknown.toFixed(0)}ms`);
   }
 
+  // IPv6 host rotation must not bypass password-attempt backoff for one network.
+  {
+    const target = `e2e-${run}-ipv6@example.test`;
+    const prefix = `2001:db8:${randomBytes(2).toString("hex")}:1`;
+    for (let i = 1; i <= 5; i++) {
+      const attacker = new Browser(`${prefix}::${i}`);
+      const reply = await attacker.submit("/login", { email: target, password: "wrong-password", ...(i > 3 ? { captcha: await solveCaptcha(attacker) } : {}) });
+      check(`IPv6 shared password bucket admits attempt ${i}`, /Incorrect email or password/.test(text(reply.html)));
+    }
+    const blocked = await new Browser(`${prefix}::ff`).submit("/login", { email: target, password: "wrong-password" });
+    check("rotating IPv6 hosts in one /64 cannot bypass password backoff", /paused for/.test(text(blocked.html)));
+    const fresh = await new Browser(`${prefix.replace(/:1$/, ":2")}::1`).submit("/login", { email: target, password: "wrong-password" });
+    check("password backoff does not lock a different IPv6 network", /Incorrect email or password/.test(text(fresh.html)));
+  }
+
   // ---------- Distributed guessing against one account ----------
   console.log("\nDistributed guessing");
   {
@@ -447,14 +467,24 @@ try {
     check("…and with the CAPTCHA it is a normal failure, never a lockout", /Incorrect email or password/.test(text(withCaptcha.html)));
     await db.collection("rate_limits").deleteMany({ key: { $regex: `^${accountFailureDocKey(target).split(":").slice(0, 2).join(":")}` } });
 
-    // Per-account delay that does not depend on the IP: after 15 failures in an hour further tries wait.
-    for (let i = 12; i <= 15; i++) await fresh.submit("/login", { email: target, password: `guess-${i}`, captcha: await solveCaptcha(fresh) });
-    const delayed = await new Browser(ip(71)).submit("/login", { email: target, password: "guess-16" });
-    check("after 15 failures the account itself imposes a delay, from any address", /on this account/i.test(text(delayed.html)), text(delayed.html).slice(0, 200));
-    const delayedCaptcha = new Browser(ip(72));
-    const withSolved = await delayedCaptcha.submit("/login", { email: target, password: "guess-17", captcha: await solveCaptcha(delayedCaptcha) });
-    check("…and a solved CAPTCHA does not skip it", /on this account/i.test(text(withSolved.html)));
-    await db.collection("login_failures").deleteMany({ key: `acct:${hmac("login-acct", target.toLowerCase())}` });
+    // A distributed attacker may require a CAPTCHA, but must not prevent a valid password from being checked.
+    const victim = await users.findOne({ email });
+    const { _id: victimId, ...victimFields } = victim!;
+    void victimId;
+    delete (victimFields as { username?: string }).username;
+    delete victimFields.twoFactor;
+    await users.insertOne({ ...victimFields, _id: new ObjectId(), email: target, emailVerified: true });
+    for (let i = 12; i <= 18; i++) {
+      const attacker = new Browser(ip(80 + i));
+      await attacker.submit("/login", { email: target, password: `guess-${i}`, captcha: await solveCaptcha(attacker) });
+    }
+    // An old global delay row from a previous version must not block the owner either.
+    const legacyDelay = `acct:${hmac("login-acct", target.toLowerCase())}`;
+    await db.collection("login_failures").insertOne({ key: legacyDelay, count: 30, lockedUntil: new Date(Date.now() + 900_000), expiresAt: new Date(Date.now() + 3600_000) });
+    const owner = new Browser(ip(71));
+    const ownerReply = await owner.submit("/login", { email: target, password: PASSWORD, captcha: await solveCaptcha(owner) });
+    check("distributed failures and legacy global delay cannot lock out the owner", owner.cookies.has(SESSION_COOKIE), text(ownerReply.html).slice(0, 200));
+    await db.collection("login_failures").deleteOne({ key: legacyDelay });
 
     // CAPTCHA challenges are bound to the requesting IP and to the form.
     const cb = new Browser(ip(73));
@@ -603,7 +633,7 @@ try {
     db.collection("auth_events").deleteMany({ email: { $regex: `^(e2e|rl|nobody)-.*${run}` } }),
     // Only pair and OTP buckets created by this run.
     db.collection("login_failures").deleteMany({ key: { $in: [
-      ...[...usedIps].flatMap((ip) => [email, `e2e-${run}-victim@example.test`, `e2e-${run}-parallel@example.test`, `e2e-${run}-inflight@example.test`, `nobody-${run}@example.test`].map((e) => `pair:${hmac("login-pair", `${e}\0${ip}`)}`)),
+      ...[...usedIps].flatMap((ip) => [email, `e2e-${run}-victim@example.test`, `e2e-${run}-parallel@example.test`, `e2e-${run}-inflight@example.test`, `e2e-${run}-ipv6@example.test`, `e2e-${run}-distributed@example.test`, `e2e-${run}-bound@example.test`, `nobody-${run}@example.test`].map((e) => `pair:${hmac("login-pair", `${e}\0${ipBucket(ip)}`)}`)),
       ...ids.map((id) => `otp:${hmac("login-otp", id.toHexString())}`),
     ] } }),
   ]);

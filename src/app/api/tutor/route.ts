@@ -7,7 +7,7 @@ import { jsonError, readJson, sameOrigin } from "@/lib/http";
 import { hmac } from "@/lib/crypto";
 import type { TutorThreadDoc } from "@/lib/models";
 import { getProgress, getTutorThread } from "@/lib/progress";
-import { clientIp, ipLimit, rateLimit, rateLimitHit } from "@/lib/rate-limit";
+import { ipBucket, clientIp, ipLimit, rateLimit, rateLimitHit } from "@/lib/rate-limit";
 import { checkBudget, estimateCostMicro, recordTutorUsage, reserveBudget } from "@/lib/tutor-budget";
 import { HOUR, LIMITS } from "@/lib/tutor-limits";
 import { markTutorUsed } from "@/lib/tutor-used";
@@ -83,7 +83,7 @@ export async function POST(req: Request) {
 
   if (cached) {
     // Hits cost no dollars and use no model quota, but they stay under the request limit above and a per-network limit.
-    if (!(await rateLimit(`tutor:hit-ip:${hmac("rate-ip", clientIp(req.headers))}`, ipLimit(clientIp(req.headers), LIMITS.cacheHitsIpPerHour), HOUR))) return jsonError(429, "Too many tutor questions from your network this hour. Please try again later.");
+    if (!(await rateLimit(`tutor:hit-ip:${hmac("rate-ip", ipBucket(clientIp(req.headers)))}`, ipLimit(clientIp(req.headers), LIMITS.cacheHitsIpPerHour), HOUR))) return jsonError(429, "Too many tutor questions from your network this hour. Please try again later.");
     const now = new Date();
     const hits = (cached.hits ?? 0) + 1;
     await Promise.all([
@@ -117,7 +117,7 @@ export async function POST(req: Request) {
   if (!userDay.ok) return jsonError(429, `You've reached today's limit of ${LIMITS.userPerDay} tutor questions. It resets in about ${Math.ceil(minutesUntil(userDay.resetAt) / 60)} hours.`);
   const newcomer = age < 24 * 3_600_000;
   // Many learners can share one address (a class, an office), so the per-IP quota only constrains brand-new accounts.
-  if (newcomer && !(await rateLimit(`tutor:ip:${hmac("rate-ip", ip)}`, ipLimit(ip, LIMITS.ipPerHour), HOUR))) return jsonError(429, "Too many tutor questions from your network this hour. Please try again later.");
+  if (newcomer && !(await rateLimit(`tutor:ip:${hmac("rate-ip", ipBucket(ip))}`, ipLimit(ip, LIMITS.ipPerHour), HOUR))) return jsonError(429, "Too many tutor questions from your network this hour. Please try again later.");
   const newcomerKey = windowKey("tutor:new-accounts", HOUR);
   if (newcomer && !(await rateLimit("tutor:new-accounts", Math.max(1, Math.floor(LIMITS.globalPerHour / 4)), HOUR))) return jsonError(503, "The tutor is at capacity for new accounts. Please try again later.");
   if (!(await rateLimit("tutor:global", LIMITS.globalPerHour, HOUR))) {
