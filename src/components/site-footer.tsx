@@ -32,6 +32,7 @@ export function SiteFooter() {
             <li><Link className="hover:text-text" href="/privacy">Privacy Notice</Link></li>
             <li><Link className="hover:text-text" href="/cookies">Cookie Policy</Link></li>
             <li><CookieSettingsButton /></li>
+            <li><a className="hover:text-text" href={`mailto:${SITE.legal.contactEmail}?subject=Baremetal%20problem%20report`}>Report a problem</a></li>
           </ul>
         </nav>
       </Container>

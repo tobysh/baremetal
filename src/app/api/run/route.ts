@@ -4,6 +4,7 @@ import { findExercise } from "@/lib/curriculum";
 import { revisionOf } from "@/lib/curriculum/types";
 import { levelFor, titleBlurb } from "@/lib/gamification";
 import { jsonError, readJson, sameOrigin } from "@/lib/http";
+import { isSecurityTrack, securityAckCurrent } from "@/lib/security-lab";
 import { getProgress, recordAttempt, recordReviewPass } from "@/lib/progress";
 import { evaluateAchievements, trackCompleteFor, type TrackComplete, type Unlocked } from "@/lib/rewards";
 import { envLimit } from "@/lib/security";
@@ -30,6 +31,11 @@ export async function POST(req: Request) {
   if (body.code.length > MAX_CODE) return jsonError(413, "Your code is over 64 KB — that's much more than any exercise needs.");
   const found = findExercise(body.exerciseId);
   if (!found) return jsonError(404, "Unknown exercise.");
+
+  // Security courses run attack-technique code, so they need an account that has accepted the lab rules (src/lib/security-lab.ts).
+  if (isSecurityTrack(found.track) && !securityAckCurrent(user)) {
+    return jsonError(403, user ? "Accept the lab rules above the editor to run security-course code." : "Sign in and accept the lab rules to run security-course code.", "security_ack_required");
+  }
 
   // A challenge opens once its lesson is passed.
   if (found.isChallenge && body.mode === "test") {
@@ -89,7 +95,11 @@ export async function POST(req: Request) {
   } catch (e) {
     if (req.signal.aborted) return new Response(null, { status: 499 });
     if (e instanceof RunnerUnavailableError) return jsonError(503, "The code runner is temporarily unavailable. Your draft is still in the editor. Try again shortly.");
-    if (e instanceof RunnerBusyError) return jsonError(503, "The code runner is busy right now. Please try again in a few seconds.");
+    if (e instanceof RunnerBusyError) {
+      const res = jsonError(503, "The code runner is busy right now. Please try again in a few seconds.");
+      res.headers.set("Retry-After", "5");
+      return res;
+    }
     console.error("[run] runner failure", e);
     return jsonError(500, "The code runner hit a problem on our side. Please try again.");
   }

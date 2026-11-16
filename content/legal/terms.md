@@ -38,6 +38,18 @@ These rules keep Baremetal safe and fair for everyone. The code sandbox exists s
 
 If you find a security problem in Baremetal, please tell us at {{contactEmail}} rather than trying to exploit it.
 
+## Security lessons
+
+Some courses (the ones in the Security path, such as the ethical hacking, malware analysis and offensive lab courses) teach how attacks and malware work so you can recognise and defend against them. Everything you run there runs against invented, simulated targets inside our sandbox, and the samples are inert data.
+
+By using those courses you agree that you will:
+
+- use what you learn only on systems you own or have the owner's explicit written permission to test, and follow the law where you live (in the United Kingdom this includes the Computer Misuse Act 1990, which makes unauthorised access, impairing a computer, and making, adapting, supplying or obtaining tools for use in those offences criminal offences);
+- not use Baremetal, or anything you build from these lessons, to attack, disrupt, gain access to, or collect data from anyone else's systems;
+- not publish working attack tooling built from the lessons as if it were a finished product, and not share solutions in a way intended to help others misuse them.
+
+You confirm this once, before running security-course code, and we keep a record of when you did. If you break these rules we may suspend or close your account. This is a statement of how you may use the courses, not legal advice about your own situation: if you are unsure whether something is allowed, ask the system's owner or a lawyer first.
+
 If you break these rules, we may take action as described in "Ending your use" below.
 
 ## Your content

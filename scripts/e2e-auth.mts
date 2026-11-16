@@ -123,13 +123,7 @@ try {
   {
     const b = new Browser(ip(1));
     const base = { name: "E2E Tester", username: `e2e${run}`.slice(0, 20), email, experience: "some", terms: "on", age: "on" };
-    let r = await b.submit("/signup", { ...base, password: "password123", confirm: "password123", captcha: await solveCaptcha(b, "signup") });
-    check('rejects "password123" (missing rules)', r.status === 200 && /needs:/.test(text(r.html)), text(r.html).slice(0, 200));
-    r = await b.submit("/signup", { ...base, password: "Password123!", confirm: "Password123!", captcha: await solveCaptcha(b, "signup") });
-    check('rejects "Password123!" (common password, decorated)', /too common/.test(text(r.html)));
-    r = await b.submit("/signup", { ...base, password: "Tester-E2E-2026!x", confirm: "Tester-E2E-2026!x", captcha: await solveCaptcha(b, "signup") });
-    check("rejects passwords containing the user's name", /name or email/.test(text(r.html)));
-    r = await b.submit("/signup", { ...base, password: PASSWORD, confirm: PASSWORD, captcha: "" });
+    let r = await b.submit("/signup", { ...base, captcha: "" });
     check("sign-up requires the CAPTCHA", /security check/i.test(text(r.html)));
     r = await b.submit("/signup", { ...base, terms: "", password: PASSWORD, confirm: PASSWORD, captcha: await solveCaptcha(b, "signup") });
     check("sign-up requires accepting the Terms", /accept the Terms/.test(text(r.html)));
@@ -149,14 +143,30 @@ try {
     const stored = await users.findOne({ email });
     check("new account requires email verification", stored?.emailVerified === false);
     check("password stored only as a scrypt hash", !!stored?.passwordHash.startsWith("scrypt$") && !stored.passwordHash.includes(PASSWORD));
+    check("sign-up collects no password (the stored hash is a random placeholder)", !(await users.findOne({ email }))?.passwordHash.includes(PASSWORD));
     r = await b.submit("/login", { email, password: PASSWORD });
-    check("unverified account cannot sign in", !b.cookies.has(SESSION_COOKIE) && /verify your email/i.test(text(r.html)));
+    check("unverified account cannot sign in", !b.cookies.has(SESSION_COOKIE));
     const verifyToken = randomBytes(32).toString("base64url");
-    await db.collection("email_verifications").insertOne({ tokenHash: sha256(verifyToken), userId: stored!._id, expiresAt: new Date(Date.now() + 60000) });
-    r = await b.submit("/verify-email", { token: verifyToken, password: PASSWORD, confirm: PASSWORD });
-    check("verification establishes the owner's password", /Email verified/i.test(text(r.html)) && (await users.findOne({ email }))?.emailVerified === true);
-    r = await b.submit("/verify-email", { token: verifyToken, password: PASSWORD, confirm: PASSWORD });
-    check("verification token is single-use", /invalid|already used/i.test(text(r.html)));
+    await db.collection("email_verifications").insertOne({ tokenHash: sha256(verifyToken), userId: stored!._id, expiresAt: new Date(Date.now() + 60000), next: "/learn/first-steps" });
+    // Password rules are enforced where the password is chosen, and a rejected attempt does not spend the link.
+    r = await b.submit("/verify-email", { token: verifyToken, password: "password123" });
+    check('rejects "password123" (missing rules)', r.status === 200 && /needs:/.test(text(r.html)), text(r.html).slice(0, 200));
+    r = await b.submit("/verify-email", { token: verifyToken, password: "Password123!" });
+    check('rejects "Password123!" (common password, decorated)', /too common/.test(text(r.html)));
+    r = await b.submit("/verify-email", { token: verifyToken, password: "Tester-E2E-2026!x" });
+    check("rejects passwords containing the user's name", /name or email/.test(text(r.html)));
+    check("a rejected password leaves the account unverified and the link usable", (await users.findOne({ email }))?.emailVerified === false && !b.cookies.has(SESSION_COOKIE));
+    r = await b.submit("/verify-email", { token: verifyToken, password: PASSWORD });
+    check("verification sets the owner's password, signs them in and returns them to where they were", r.status === 303 && r.location === "/learn/first-steps" && b.cookies.has(SESSION_COOKIE) && (await users.findOne({ email }))?.emailVerified === true, `${r.status} ${r.location}`);
+    const second = new Browser(ip(11));
+    r = await second.submit("/verify-email", { token: verifyToken, password: PASSWORD });
+    check("verification token is single-use", /invalid|already used/i.test(text(r.html)) && !second.cookies.has(SESSION_COOKIE));
+    const evil = randomBytes(32).toString("base64url");
+    await db.collection("users").insertOne({ ...(await users.findOne({ email }))!, _id: new ObjectId(), email: `e2e-${run}-next@example.test`, username: `nx${run}`.slice(0, 20), emailVerified: false });
+    await db.collection("email_verifications").insertOne({ tokenHash: sha256(evil), userId: (await users.findOne({ email: `e2e-${run}-next@example.test` }))!._id, expiresAt: new Date(Date.now() + 60000), next: "//evil.example" });
+    const redirectCheck = new Browser(ip(12));
+    r = await redirectCheck.submit("/verify-email", { token: evil, password: PASSWORD });
+    check("a stored next that is not a local path falls back to the dashboard", r.status === 303 && r.location === "/dashboard", `${r.status} ${r.location}`);
     r = await b.submit("/login", { email, password: PASSWORD });
     check("verified account can sign in", r.status === 303 && b.cookies.has(SESSION_COOKIE));
     const sc = b.setCookieHeaders.find((c) => c.startsWith(`${SESSION_COOKIE}=`)) ?? "";
@@ -207,6 +217,30 @@ try {
     check("dashboard loads when signed in", dash.status === 200 && dash.html.includes("E2E Tester"));
     const exported = await (await b.fetch("/api/account/export")).json() as { account: { emailVerified?: boolean }, pendingEmailDelivery?: Record<string, unknown>[] };
     check("account export includes verification status and omits delivery secrets", exported.account.emailVerified === true && Array.isArray(exported.pendingEmailDelivery) && exported.pendingEmailDelivery.every((job) => !("payload" in job) && !("recipientHash" in job)));
+    // Lesson reports, the reference-solution ladder and the security-lab gate.
+    const post = (body: unknown) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const anon = new Browser(ip(61));
+    const lessonId = "c-memory/pointers-swap";
+    let rep = await anon.fetch("/api/report", post({ exerciseId: lessonId, note: "A correct answer still fails a test", code: "int x;", output: "FAIL swap" }));
+    const reportDoc = await db.collection("lesson_reports").findOne({ lessonId });
+    check("a signed-out visitor can report a lesson, and only a hash of the code is stored", rep.status === 200 && !!reportDoc && String(reportDoc.codeHash).length === 64 && !("code" in reportDoc) && reportDoc.status === "open");
+    rep = await anon.fetch("/api/report", post({ exerciseId: lessonId, note: "no" }));
+    check("a report with no real note is refused", rep.status === 400);
+    check("the reference solution needs an account", (await anon.fetch("/api/solution", post({ exerciseId: lessonId }))).status === 401);
+    const early = await b.fetch("/api/solution", post({ exerciseId: lessonId }));
+    check("the reference solution stays locked before hints and attempts", early.status === 403);
+    await db.collection("progress").updateOne({ userId: stored!._id, exerciseId: lessonId }, { $set: { trackSlug: "c-memory", status: "started", code: "", hintsUsed: 99, attempts: 5, updatedAt: new Date() } }, { upsert: true });
+    const unlocked = await b.fetch("/api/solution", post({ exerciseId: lessonId }));
+    const unlockedBody = (await unlocked.json()) as { solution?: string };
+    check("the reference solution unlocks after the hints and attempts, and ends Unaided", unlocked.status === 200 && !!unlockedBody.solution && (await db.collection("progress").findOne({ userId: stored!._id, exerciseId: lessonId }))?.solutionSeen === true);
+    const labRun = { exerciseId: "ethical-hacking/law-and-ethics", code: "package main\nfunc main() {}\n", mode: "run" };
+    const labAnon = await anon.fetch("/api/run", post(labRun));
+    check("security-course code cannot be run signed out", labAnon.status === 403 && ((await labAnon.json()) as { code?: string }).code === "security_ack_required");
+    const labNoAck = await b.fetch("/api/run", post(labRun));
+    check("security-course code needs the lab rules accepted", labNoAck.status === 403 && ((await labNoAck.json()) as { code?: string }).code === "security_ack_required");
+    check("the lab rules cannot be accepted without saying so", (await b.fetch("/api/security-ack", post({ accept: false }))).status === 400);
+    check("accepting the lab rules is recorded on the account", (await b.fetch("/api/security-ack", post({ accept: true }))).status === 200 && !!(await users.findOne({ email }) as { securityAck?: { version: string } } | null)?.securityAck?.version);
+    check("after accepting, the security-course gate lets the request through", (await b.fetch("/api/run", post(labRun))).status !== 403);
 
   }
 

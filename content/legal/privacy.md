@@ -30,7 +30,7 @@ We rely on one of three legal reasons, called lawful bases, for each kind of dat
 
 | Data | Why we use it | Lawful basis | How long we keep it |
 |---|---|---|---|
-| Account: name, email, password, experience level, date and version of Terms you accepted | To give you an account | Contract | Until you delete your account |
+| Account: name, email, password, experience level, date and version of Terms you accepted, and when you accepted the security-lab rules | To give you an account | Contract | Until you delete your account |
 | Two-factor authentication (optional, required for admins): authenticator secret and backup codes | To keep your account safe when you sign in | Contract; legitimate interest in security | Until you turn it off or delete your account |
 | Sessions: a hashed session token, its creation and expiry times and your browser's user agent (shortened to 200 characters) | To keep you signed in and let you recognise your devices | Contract | 30 days, then automatically deleted |
 | Pending two-factor sign-ins: a hashed one-time token, your account ID, the page you were going to and a count of code attempts | To finish signing you in after your password when two-factor authentication is on | Contract; legitimate interest in security | 10 minutes, then automatically deleted |
@@ -46,6 +46,7 @@ We rely on one of three legal reasons, called lawful bases, for each kind of dat
 | AI tutor conversations | To answer your questions | Contract | Until you clear them or delete your account |
 | Code you run | To compile and run your code | Contract | Deleted straight after the run (only code saved as progress is kept) |
 | Security logs (auth_events) | To spot and stop attacks on accounts | Legitimate interest | 90 days from each entry. Deleting your account does not remove them earlier: entries that name your account or email are kept until their 90 days are up, then expire automatically |
+| Lesson problem reports (lesson_reports): the lesson, its revision, a one-way hash of your code (not the code), the note you write, up to 2,000 characters of the output you were looking at, your account ID if you are signed in, and the time. They are included in your data export and deleted with your account | To fix broken or unclear lessons | Legitimate interest in keeping the lessons correct | 1 year |
 | Administrator action log | To keep a record of who locked, banned, deleted or helped an account | Legitimate interest in security and accountability | 1 year |
 | Rate limiting counters | To slow down abuse | Legitimate interest | Up to 24 hours, plus the database expiry cleanup delay |
 | Password breach check | To check new passwords against known data breaches | Legitimate interest | See the password section below |
@@ -101,7 +102,7 @@ If you say yes, we record:
 - your device type (mobile or desktop)
 - a visitor ID
 
-The visitor ID is a one-way hash of your IP address, your browser user agent, and a secret salt. The salt changes every day. Because of this, we cannot follow a visitor from one day to the next, and we never store your raw IP address for analytics.
+The visitor ID is a one-way hash of your IP address, your browser user agent, and a random salt. A new random salt is made every day and deleted two days later, so nobody (including us) can recompute an old ID or test a guessed IP address against it. Because of this, we cannot follow a visitor from one day to the next, and we never store your raw IP address for analytics.
 
 Analytics is first-party and runs on our own servers. We do not use third-party analytics or advertising, and we do not sell data or profile you. Analytics does not use cookies or local storage. See our [Cookie Policy](/cookies) for more.
 

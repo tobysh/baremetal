@@ -108,7 +108,7 @@ async function recordAttemptLocked(o: AttemptInput): Promise<AttemptOutcome> {
     const askedTutor = after?.tutorUsed || (thread?.messages ?? []).some((m) => m.role === "user");
     // Unaided records assistance, not speed or number of submissions. First-try
     // recognition uses attemptsAtPass separately; deliberate failure earns no advantage.
-    unaided = hintsUsed === 0 && !askedTutor;
+    unaided = hintsUsed === 0 && !askedTutor && !after?.solutionSeen;
   }
   const flipped = await c.updateOne(
     { ...filter, status: { $ne: "passed" } },

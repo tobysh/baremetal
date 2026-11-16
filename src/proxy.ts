@@ -13,6 +13,8 @@ const PROTECTED = /^\/(dashboard|settings|admin)(\/|$)/;
  * practice they are the theme bootstrap and React's reveal runtime. Read once per server process.
  */
 let shellHashes: Promise<string[]> | undefined;
+let shellFailedAt = 0;
+const SHELL_RETRY_MS = 30_000;
 async function inlineScriptHashes(): Promise<string[]> {
   const root = path.join(process.cwd(), ".next", "server", "app");
   return loadShellScriptHashes(root).catch((error) => {
@@ -23,7 +25,15 @@ async function inlineScriptHashes(): Promise<string[]> {
 
 async function pagePolicy(): Promise<{ policy: string; nonce?: string }> {
   if (isDev) return { policy: contentSecurityPolicy({ dev: true }) };
-  const hashes = await (shellHashes ??= inlineScriptHashes());
+  // A failed read is remembered briefly (so a broken build logs once, not on every request) and then retried,
+  // so one transient read error cannot take every page down until the process restarts.
+  if (shellHashes && shellFailedAt && Date.now() - shellFailedAt > SHELL_RETRY_MS) { shellHashes = undefined; shellFailedAt = 0; }
+  if (!shellHashes) {
+    const pending = inlineScriptHashes();
+    shellHashes = pending;
+    pending.catch(() => { shellFailedAt = Date.now(); });
+  }
+  const hashes = await shellHashes;
   const nonce = Buffer.from(crypto.getRandomValues(new Uint8Array(18))).toString("base64");
   return { policy: contentSecurityPolicy({ nonce, scriptHashes: hashes }), nonce };
 }

@@ -34,11 +34,17 @@ export async function ensureIndexes(db: Db) {
     db.collection("review_events").createIndex({ userId: 1, at: 1 }),
     db.collection("review_events").createIndex({ retryOf: 1 }, { unique: true, partialFilterExpression: { retryOf: { $type: "objectId" } } }),
     db.collection("tutor_threads").createIndex({ userId: 1, lessonId: 1 }, { unique: true }),
+    // Lesson reports are kept for a year, as stated in the privacy notice.
+    db.collection("lesson_reports").createIndex({ createdAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 365 }),
+    db.collection("lesson_reports").createIndex({ status: 1, createdAt: -1 }),
+    db.collection("lesson_reports").createIndex({ userId: 1 }, { partialFilterExpression: { userId: { $exists: true } } }),
     db.collection("rate_limits").createIndex({ key: 1 }, { unique: true }),
     db.collection("rate_limits").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     // Analytics events are kept for 180 days, as stated in the privacy notice.
     db.collection("events").createIndex({ ts: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 180 }),
     db.collection("events").createIndex({ type: 1, ts: -1 }),
+    // Random per-day analytics salts are deleted two days after they are made.
+    db.collection("analytics_salts").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     // Security log: 90 days, as stated in the privacy notice.
     db.collection("auth_events").createIndex({ ts: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 90 }),
     db.collection("auth_events").createIndex({ type: 1, ts: -1 }),

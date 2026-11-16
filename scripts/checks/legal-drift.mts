@@ -33,6 +33,8 @@ const COLLECTIONS: Record<string, { privacy: string } | { exempt: string }> = {
   tutor_usage: { privacy: "tutor_usage" },
   tutor_cache: { privacy: "Saved replies are stored under a one-way fingerprint" },
   admin_audit: { privacy: "Administrator action log" },
+  lesson_reports: { privacy: "Lesson problem reports" },
+  analytics_salts: { exempt: "a random per-day salt and an expiry time, no personal data" },
   locks: { exempt: "email-drainer lease: a name and an expiry time, no personal data" },
 };
 

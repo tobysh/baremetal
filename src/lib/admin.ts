@@ -28,7 +28,9 @@ export type AdminAction =
   | "user.delete"
   | "tutor.purge_answer"
   | "user.progress"
-  | "user.xp";
+  | "user.xp"
+  | "report.resolve"
+  | "report.reopen";
 
 export const ADMIN_ACTION_LABEL: Record<AdminAction, string> = {
   "user.create": "Created account",
@@ -44,6 +46,8 @@ export const ADMIN_ACTION_LABEL: Record<AdminAction, string> = {
   "user.revoke_session": "Signed out one device",
   "user.delete": "Deleted account",
   "tutor.purge_answer": "Purged cached tutor answer",
+  "report.resolve": "Resolved lesson report",
+  "report.reopen": "Reopened lesson report",
 };
 
 /** Every admin action is recorded: who, what, which account (by id only) and an optional note. Kept one year (TTL index in db.ts). */

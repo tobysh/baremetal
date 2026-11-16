@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import { Skeleton } from "@/components/ui";
+import { safeNext } from "@/lib/auth";
 import { AuthShell } from "../auth-shell";
 import { SignupForm } from "../auth-forms";
 
@@ -9,11 +12,11 @@ export const metadata: Metadata = {
   alternates: { canonical: "/signup" },
 };
 
-export default function SignupPage() {
+export default function SignupPage({ searchParams }: PageProps<"/signup">) {
   return (
     <AuthShell
       title="Create your free account"
-      intro="Save your progress and get help from the AI tutor. After signing up, verify your email and choose your final password."
+      intro="Save your progress and get help from the AI tutor. We email you a link; you choose your password once, when you follow it."
       footer={
         <>
           Already have an account?{" "}
@@ -23,7 +26,14 @@ export default function SignupPage() {
         </>
       }
     >
-      <SignupForm />
+      <Suspense fallback={<div className="space-y-5" aria-busy="true"><Skeleton className="h-16" /><Skeleton className="h-16" /><Skeleton className="h-11" /></div>}>
+        <SignupBody searchParams={searchParams} />
+      </Suspense>
     </AuthShell>
   );
+}
+
+async function SignupBody({ searchParams }: { searchParams: PageProps<"/signup">["searchParams"] }) {
+  const sp = await searchParams;
+  return <SignupForm next={safeNext(sp.next, "")} />;
 }

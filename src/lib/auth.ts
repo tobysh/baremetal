@@ -215,6 +215,8 @@ export type CurrentUser = {
   username: string | null;
   xp: number;
   profilePublic: boolean;
+  /** Version of the security-lab rules this account accepted, or null. */
+  securityAckVersion: string | null;
   /** IANA zone, or null until the browser has reported one. */
   timezone: string | null;
   /** Lessons per week the learner is aiming for (0 = none). */
@@ -260,6 +262,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     username: user.username ?? null,
     xp: user.xp ?? 0,
     profilePublic: user.profilePublic !== false,
+    securityAckVersion: user.securityAck?.version ?? null,
     timezone: user.timezone ?? null,
     weeklyGoal: goalOf(user.weeklyGoal),
   };

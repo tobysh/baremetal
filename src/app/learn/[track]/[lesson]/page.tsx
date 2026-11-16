@@ -9,6 +9,8 @@ import { DifficultyBadge } from "@/components/gamification";
 import { Badge, ProgressBar, Skeleton } from "@/components/ui";
 import { LessonWorkspace } from "@/components/workspace/lesson-workspace";
 import { SealRow } from "@/components/seals";
+import { LabNotice, SecurityAckGate } from "@/components/security-lab";
+import { isSecurityTrack, securityAckCurrent } from "@/lib/security-lab";
 import { CookieSettingsButton } from "@/components/consent";
 import { LessonJump } from "@/components/workspace/lesson-jump";
 import { LessonLayout } from "@/components/workspace/lesson-layout";
@@ -119,6 +121,7 @@ async function Lesson({ params, searchParams }: { params: PageProps<"/learn/[tra
             </Suspense>
           </div>
           <div className="mt-3 max-w-xs"><ProgressBar value={(index + 1) / track.lessons.length} label={`Lesson ${index + 1} of ${track.lessons.length} in ${track.title}`} /></div>
+          {isSecurityTrack(track) && <LabNotice />}
           <h1 className="display mt-3 text-3xl font-bold">{lesson.title}</h1>
           <p className="mt-2 text-muted">{lesson.summary}</p>
           <Markdown className="mt-6 max-w-[68ch]">{lesson.body}</Markdown>
@@ -200,7 +203,10 @@ async function WorkspaceLoader({ exerciseId, path, trackSlug, lessonSlug, search
   // Code saved against an older revision of the lesson is not offered as the starting point. It is kept as "previous version".
   const stale = !!progress && (progress.rev ?? 1) < revisionOf(lesson.exercise);
   const previousCode = (stale ? progress?.code : progress?.previousCode) || null;
+  const needsAck = isSecurityTrack(track) && !securityAckCurrent(user);
   return (
+    <>
+    {needsAck && <SecurityAckGate signedIn={!!user} loginHref={`/login?next=${encodeURIComponent(path)}`} />}
     <LessonWorkspace
       key={exerciseId}
       lesson={toPublicExercise(lesson.exercise)}
@@ -220,6 +226,7 @@ async function WorkspaceLoader({ exerciseId, path, trackSlug, lessonSlug, search
       nextLabel={continuationLabel}
       loginHref={`/login?next=${encodeURIComponent(path)}`}
     />
+    </>
   );
 }
 

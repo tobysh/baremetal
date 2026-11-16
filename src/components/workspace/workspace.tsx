@@ -10,6 +10,8 @@ import { explainFailure, type Explanation } from "@/lib/diagnostics";
 import { errorLines } from "@/lib/error-lines";
 import { OutputDiff } from "./output-diff";
 import { HelpSheet } from "./help-sheet";
+import { ReportProblem } from "./report-problem";
+import { SolutionReveal } from "./solution-reveal";
 import { TutorChat, type ChatMessage, type TutorControl } from "./tutor-chat";
 import { AchievementToasts, Celebration, type Reward, type TrackComplete, type Unlocked } from "../celebrations";
 
@@ -165,9 +167,17 @@ export function Workspace({
   onPassed?: () => void;
 }) {
   // A rewritten lesson (revision 2 and up) gets its own draft key, so an old draft never becomes its starting point.
-  const storageKey = (signedIn ? `bm:draft:${draftOwner}:${exercise.id}` : `bm:code:${exercise.id}`) + ((exercise.revision ?? 1) > 1 ? `:r${exercise.revision}` : "");
+  const revisionSuffix = (exercise.revision ?? 1) > 1 ? `:r${exercise.revision}` : "";
+  const storageKey = (signedIn ? `bm:draft:${draftOwner}:${exercise.id}` : `bm:code:${exercise.id}`) + revisionSuffix;
+  // The key a signed-out visitor's draft lives under. A learner who has just signed up has no saved or
+  // signed-in draft yet, so the one from before signing up is offered as a recovered draft rather than lost.
+  const anonKey = `bm:code:${exercise.id}${revisionSuffix}`;
   // Signed-out visitors keep their code in this browser only.
-  const localDraft = useSyncExternalStore(noop, () => (variant === "review" ? null : readDraft(storageKey)), () => null);
+  const localDraft = useSyncExternalStore(noop, () => {
+    if (variant === "review") return null;
+    const own = readDraft(storageKey);
+    return own !== null || !signedIn || initialCode ? own : readDraft(anonKey);
+  }, () => null);
   const [edited, setCode] = useState<string | null>(null);
   const code = edited ?? localDraft ?? initialCode ?? exercise.starter;
   const isClient = useIsClient();
@@ -241,6 +251,7 @@ export function Workspace({
     return previous?.isConnected ? previous : rootRef.current?.querySelector<HTMLElement>("[data-primary-action]") ?? null;
   }, [celebration]);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [cancelled, setCancelled] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [elapsedMs, setElapsedMs] = useState<number | null>(null);
@@ -271,25 +282,28 @@ export function Workspace({
             headers: { "Content-Type": "application/json" },
             body,
           });
-          if (!res.ok) throw new Error("Save failed");
+          if (!res.ok) throw new Error(res.status === 401 ? "unauthorized" : "Save failed");
         } else {
           localStorage.setItem(storageKey, value);
         }
         if (version !== revision.current) return;
         dirty.current = false;
         if (signedIn) {
-          try { if (localStorage.getItem(storageKey) === value) localStorage.removeItem(storageKey); }
+          try {
+            if (localStorage.getItem(storageKey) === value) localStorage.removeItem(storageKey);
+            if (localStorage.getItem(anonKey) === value) localStorage.removeItem(anonKey);
+          }
           catch { /* A successful account save must not depend on browser storage. */ }
         }
-        if (alive.current) { setSaveState("saved"); setSavedAt(Date.now()); }
-      } catch {
-        if (alive.current && version === revision.current) setSaveState("error");
+        if (alive.current) { setSaveState("saved"); setSavedAt(Date.now()); setSessionExpired(false); }
+      } catch (e) {
+        if (alive.current && version === revision.current) { setSaveState("error"); setSessionExpired(e instanceof Error && e.message === "unauthorized"); }
       }
     });
     saveQueues.set(storageKey, task);
     void task.finally(() => { if (saveQueues.get(storageKey) === task) saveQueues.delete(storageKey); });
     return task;
-  }, [exercise.id, signedIn, storageKey]);
+  }, [anonKey, exercise.id, signedIn, storageKey]);
 
   useEffect(() => {
     alive.current = true;
@@ -438,7 +452,7 @@ export function Workspace({
   }, [result, busy, exercise.language]);
   const lastOutput = describeResult(result);
   // One small live region announces the outcome; the big output panel and tutor list are not live themselves.
-  const announcement = cancelled ? "Cancelled." : requestError ? `${requestError.title}. ${requestError.text}` : busy ? "" : summarize(result);
+  const announcement = cancelled ? "Cancelled." : requestError ? `${requestError.title}. ${requestError.text}` : busy ? (busy === "test" ? "Compiling and testing…" : "Running…") : summarize(result);
   const getContext = useCallback(() => ({ code: codeRef.current, lastOutput }), [lastOutput]);
 
   const askTutor = (text: string) => {
@@ -465,9 +479,11 @@ export function Workspace({
       <div className="sticky top-16 z-10 flex shrink-0 flex-wrap items-center gap-2 border-b border-border bg-surface px-3 py-3 lg:static">
         <span className="font-mono text-xs text-muted">{LANGUAGE_FILE[exercise.language]}</span>
         <span className="text-xs text-muted" aria-live="polite">
-          {variant === "review" ? "Review draft: saved solution unchanged" : recovered ? "Recovered browser draft. Save it to your account." : saveState === "error" ? "Couldn't save. Your draft is still in the editor." : signedIn ? (saveState === "saved" && savedAt !== null ? <SavedAgo key={savedAt} at={savedAt} /> : saveState === "saving" ? "Saving…" : edited !== null ? "Unsaved changes" : "") : saveState === "saved" && savedAt !== null ? <SavedAgo key={savedAt} at={savedAt} where=" in this browser" /> : "Saved in this browser only"}
+          {variant === "review" ? "Review draft: saved solution unchanged" : recovered ? "Recovered browser draft. Save it to your account." : saveState === "error" ? (sessionExpired ? "You're signed out, so this draft isn't saved to your account. It is still in the editor." : "Couldn't save. Your draft is still in the editor.") : signedIn ? (saveState === "saved" && savedAt !== null ? <SavedAgo key={savedAt} at={savedAt} /> : saveState === "saving" ? "Saving…" : edited !== null ? "Unsaved changes" : "") : saveState === "saved" && savedAt !== null ? <SavedAgo key={savedAt} at={savedAt} where=" in this browser" /> : "Saved in this browser only"}
         </span>
-        {(saveState === "error" || recovered) && <button type="button" onClick={retrySave} className="min-h-11 rounded-md px-2 text-xs text-accent underline underline-offset-2">{recovered ? "Save recovered draft" : "Retry save"}</button>}
+        {saveState === "error" && sessionExpired && !recovered
+          ? <a href={`/login?next=${encodeURIComponent(window.location.pathname)}`} className="inline-flex min-h-11 items-center rounded-md px-2 text-xs text-accent underline underline-offset-2">Sign in again</a>
+          : (saveState === "error" || recovered) && <button type="button" onClick={retrySave} className="min-h-11 rounded-md px-2 text-xs text-accent underline underline-offset-2">{recovered ? "Save recovered draft" : "Retry save"}</button>}
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <EditorMenu mod={mod} fontSize={fontSize} tabWidth={tabWidth} lineWrap={lineWrap} />
           <button type="button" title="Replace your code with the starter. You can undo it for a few seconds." className="min-h-11 rounded-md px-2.5 text-sm text-muted hover:bg-surface-2 hover:text-text sm:min-h-9" onClick={resetCode}>
@@ -625,6 +641,7 @@ export function Workspace({
               })
             }
           />
+          <div className="mt-4"><ReportProblem exerciseId={exercise.id} getCode={() => codeRef.current} getOutput={() => lastOutput} /></div>
         </div>
         <div role="tabpanel" id="panel-hints" aria-labelledby="tab-hints" tabIndex={0} hidden={tab !== "hints"} className="h-full overflow-y-auto p-4">
           {hintError && <p role="alert" className="mb-3 text-sm text-err">{hintError}</p>}
@@ -656,6 +673,7 @@ export function Workspace({
               .
             </p>
           )}
+          {variant === "lesson" && (passed || hintsShown >= exercise.hintCount) && <SolutionReveal exerciseId={exercise.id} passed={passed} signedIn={signedIn} loginHref={loginHref} />}
         </div>
         <div role="tabpanel" id="panel-tutor" aria-labelledby="tab-tutor" hidden={tab !== "tutor"} className="h-full">
           <TutorChat exerciseId={exercise.id} signedIn={signedIn} initialMessages={tutorHistory} getContext={getContext}
@@ -1064,10 +1082,10 @@ function SuccessBanner({
       )}
       {!signedIn && !again && (
         <p className="mt-1">
-          <Link href="/signup" className="underline underline-offset-2">
+          <Link href={`/signup?next=${encodeURIComponent(typeof window === "undefined" ? "/learn" : window.location.pathname)}`} className="underline underline-offset-2">
             Create a free account
           </Link>{" "}
-          to save this progress.
+          to keep your progress. Your code comes with you, and you pass the lesson again once you are signed in so it counts.
         </p>
       )}
       {nextHref && variant === "lesson" && (

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
+import { dailySalt } from "@/lib/analytics-salt";
 import { getDb } from "@/lib/db";
 import { hmac } from "@/lib/crypto";
 import { CONSENT_COOKIE, parseConsent } from "@/lib/consent";
@@ -45,7 +46,7 @@ export async function POST(req: Request) {
   const ua = req.headers.get("user-agent") ?? "";
   if (/bot|crawler|spider|headless|preview/i.test(ua)) return empty;
   const day = new Date().toISOString().slice(0, 10);
-  const visitor = createHash("sha256").update(`${hmac("analytics-salt", day)}|${ip}|${ua}`).digest("hex").slice(0, 16);
+  const visitor = createHash("sha256").update(`${await dailySalt(day)}|${ip}|${ua}`).digest("hex").slice(0, 16);
 
   let refHost: string | null = null;
   try {

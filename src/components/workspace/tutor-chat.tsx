@@ -135,7 +135,7 @@ export function TutorChat({
           The AI tutor reads your code and errors and helps you work out the answer yourself. It&apos;s free with an account.
         </p>
         <div className="flex gap-2">
-          <Link href="/signup" className="inline-flex h-9 items-center rounded-lg bg-accent px-3 text-sm font-medium text-accent-ink" onClick={() => track("signup_cta")}>
+          <Link href={loginHref.replace(/^\/login/, "/signup")} className="inline-flex h-9 items-center rounded-lg bg-accent px-3 text-sm font-medium text-accent-ink" onClick={() => track("signup_cta")}>
             Create free account
           </Link>
           <Link href={loginHref} className="inline-flex h-9 items-center rounded-lg border border-border px-3 text-sm">

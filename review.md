@@ -67,6 +67,37 @@ Continued remediation:
 
 Validation: 114 unit tests, typecheck, ESLint, shell syntax checks, deployment dry-run fixtures and the real sandbox escape suite pass. The isolated production regression suite passes, including database/index creation, auth/security checks, tutor accounting, backup/restore and all 47 browser tests. Production Docker/Kubernetes/systemd validation remains outstanding. The Go/Rust grading and Kubernetes isolation launch blockers remain open; this batch does not resolve the entire audit.
 
+### Third batch — 15 November 2026
+
+Quick wins 17–19, 21–23 and 25 (all uncommitted):
+
+- Run and test now announce "Running…" / "Compiling and testing…" to the live region while busy.
+- A 401 on draft save shows "Sign in again" (returning to the lesson) instead of "Retry save".
+- The progress track reaches 3:1 in both themes. (A `scroll-padding-top` for the sticky workspace toolbar was tried and reverted: it changed where Playwright and the browser scroll tabs into view and broke the mobile scroll-restoration spec.)
+- Footer "Report a problem" mailto as a stopgap for PROD-04; it uses `LEGAL_CONTACT_EMAIL`, so set a real address before launch. The workspace report control and admin queue remain open.
+- `c-allocators/07` has its own hints; `rust-http/06` and `07` drop from `impossible` to `medium` (**run `recompute-xp` once the site is not serving passes**).
+- Dependabot for npm, Actions and Docker; `engines` and `.nvmrc` (Node 22); `tsx` moved to `dependencies`, lockfile regenerated.
+
+Item 20 (carrying `next` through signup and verification) was finished in the fourth batch below.
+
+### Fourth batch — 16 November 2026
+
+Implemented (uncommitted until noted in the commit log):
+
+- **SEC-01:** Go and Rust verdicts are nonce-tagged records on fd 5. The nonce arrives on fd 4 and is taken before any learner code runs (a helper package only the hidden test file imports in Go, so it initialises before the learner's `init()`; a `.preinit_array` hook in Rust). Printed `--- PASS` / `test … ok` lines are not results, and a run with no records fails. `scripts/security/integrity/fixtures-forgery.mts` gained eight Go/Rust forgeries (including reading fd 4 and guessing the nonce); all are rejected, and every Go and Rust track still verifies. The residual (reading live memory) is the same as C and is stated in `docs/security.md` L1.
+- **PROD-01 / PROD-02:** signup collects no password (a random placeholder hash is stored); the mailbox owner chooses it once at verification, is signed in, and lands on the validated `next` stored on the verification record. A pre-signup draft (`bm:code:*`) is offered as a recovered draft after sign-in. The "save this progress" message now says the lesson must be passed again. Passes are not imported.
+- **PROD-03:** `POST /api/solution` (signed-in, after every hint and 3 runs, or any time after a pass); opening it before the first pass ends the Unaided seal only. No early review is scheduled.
+- **PROD-04:** `Report a problem` in the workspace, `lesson_reports` collection (1 year TTL, in export and deletion, in the privacy notice), `/admin/reports` queue, `SECURITY.md`, `/.well-known/security.txt`. No licence was added: that is the owner's choice.
+- **OFF-01 / OFF-02:** "Security lessons" clause in the terms (**needs solicitor review**), UK Computer Misuse Act section in the law lesson, a Lab-only notice on every security-course lesson, and a one-time versioned acknowledgement stored on the account and enforced by `/api/run` for the whole security path. The law lesson is linked from the notice and gate but is not a hard prerequisite.
+- **PERF-01 / PERF-02 / PERF-08 (partial):** a request partway through is served before new arrivals (regression added to `runner-fairness.mts`, now in CI); `RUNNER_MAX_QUEUED` and `RUNNER_QUEUE_TIMEOUT_MS`; `Retry-After` on 503; `/api/health` readiness. The Docker runner warms the Go cache on first start. Not done: one admission per request, queue position in the UI, structured logs with request ids, an error tracker, and the systemd Go-cache step.
+- Admin work: stripe-border violations replaced with full-border cards (the XP form stays cardless so the two edit forms stay aligned; its divider is a top border on small screens only).
+- **LD-02 / LD-03 (stubs):** the 17 specification-only lessons are rewritten to the standard of the early ones (explanation, worked trace, the failure modes, what the model leaves out, three graduated hints): `c-allocators/06` and `07`, `osdev-2/06` to `12`, `go-filesystems/04` to `08`, `go-query-execution/07` and `08`, and `go-distributed/07`. Task, tests and solutions are unchanged, ids are unchanged, and every trace in the text was produced by running the reference solution. Hint 3 of `c-allocators/07` no longer claims a request spills into the other pool.
+- **PRIV-02:** analytics visitor ids use a random per-day salt stored for two days (`analytics_salts`), not one derived from `AUTH_SECRET`.
+- **PERF-13 / PERF-14:** the CSP shell-hash scan retries 30 s after a failed read; `findExercise` uses a per-curriculum lookup table.
+- Validation: the isolated regression suite (production build, lint, 122 unit tests, auth e2e including the new report/solution/security-gate checks, API hardening, 55 browser tests) was run; see the commit log for the final result.
+
+Not done: SEC-02 (Kubernetes runner isolation), the real-host deployment check, LD-01 beyond `GOMAXPROCS=4`, LD-02 and LD-03 (content rewrites), the licence, the code-structure splits and the accessibility items beyond those listed.
+
 ---
 
 ## 1. Executive summary

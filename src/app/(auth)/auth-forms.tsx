@@ -38,12 +38,13 @@ export function LoginForm({ next }: { next: string }) {
   );
 }
 
-export function SignupForm() {
+export function SignupForm({ next = "" }: { next?: string }) {
   const [state, action] = useActionState(signup, initialFormState);
   const v = state.values ?? {};
   return (
     <form action={action} className="space-y-5" noValidate>
       <FormAlert state={state} />
+      {next && <input type="hidden" name="next" value={next} />}
       <Field label="What should we call you?" name="name" autoComplete="given-name" required maxLength={80} defaultValue={v.name} errors={state.errors?.name} />
       <Field
         label="Username"
@@ -60,8 +61,6 @@ export function SignupForm() {
         hint="Shown publicly on the leaderboard and your profile, with your level and completed lessons. You can hide your profile in settings."
       />
       <Field label="Email" name="email" type="email" autoComplete="email" inputMode="email" required defaultValue={v.email} errors={state.errors?.email} />
-      <PasswordField name="password" label="Password" errors={state.errors?.password} userInputs={[v.name ?? "", v.email ?? "", v.username ?? ""]} />
-      <Field label="Confirm password" name="confirm" type="password" autoComplete="new-password" required errors={state.errors?.confirm} />
       <fieldset aria-describedby={state.errors?.experience ? "experience-error" : undefined}>
         <legend className="text-sm font-medium">How much programming have you done?</legend>
         <p className="mt-1 text-xs text-muted">The tutor uses this to pitch explanations at the right level. You can change it later.</p>

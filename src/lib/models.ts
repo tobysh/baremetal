@@ -24,6 +24,8 @@ export type UserDoc = {
   timezone?: string;
   /** Lessons per week the learner is aiming for; 0 means no goal. Unset means the default. */
   weeklyGoal?: number;
+  /** The security-lab rules the learner accepted (see src/lib/security-lab.ts). */
+  securityAck?: { version: string; at: Date };
   /** New accounts are false until verified; absent on legacy accounts. */
   emailVerified?: boolean;
   /** Set from the admin panel. A lock blocks sign-in (until `until`, or until lifted); a ban is permanent and hides the profile. */
@@ -98,6 +100,8 @@ export type ProgressDoc = {
   /** Highest number of authored hints the learner has opened (recorded by the server). */
   hintsUsed?: number;
   tutorUsed?: boolean;
+  /** The learner opened the reference solution before passing, which ends the Unaided seal for this lesson. */
+  solutionSeen?: boolean;
   /** Snapshots taken on first pass; they decide the Unaided seal and some achievements. */
   hintsUsedAtPass?: number;
   attemptsAtPass?: number;

@@ -138,6 +138,7 @@ Do these on the real host (or a disposable copy), and record the output:
 | Signal | Source | Alert when |
 |---|---|---|
 | Site up | External probe of `/robots.txt` (static, needs no database) plus a real page | 2 consecutive failures |
+| Web ready | `GET /api/health` on the site: `{ok, db, runner}`, HTTP 503 when MongoDB or the runner socket is unreachable (cached 5 s). Readiness and external monitors only, never liveness | Non-200 for a few minutes |
 | Runner ready | `GET /health` on the runner socket: `ready`, active and queued slots | Not ready, or queue near 24 for minutes |
 | Runner events | Structured logs `runner_busy`, `runner_failure` | Rising rate |
 | Accounting | `npm run check:accounting` (exit 1 = attention) | Any non-zero exit |

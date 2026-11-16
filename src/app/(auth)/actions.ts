@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { ObjectId } from "mongodb";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import {
@@ -51,13 +52,10 @@ const signupSchema = z
     name: z.string().trim().min(1, "Tell us what to call you").max(80, "Keep it under 80 characters"),
     username,
     email,
-    password: z.string().min(1, "Choose a password"),
-    confirm: z.string(),
     experience: z.enum(Object.keys(EXPERIENCE_LEVELS) as [keyof typeof EXPERIENCE_LEVELS], { message: "Pick the option closest to you" }),
     terms: z.literal("on", { message: "You need to accept the Terms and Privacy Notice to create an account" }),
     age: z.literal("on", { message: "You must be 16 or older to create an account" }),
-  })
-  .refine((d) => d.password === d.confirm, { path: ["confirm"], message: "Passwords don't match" });
+  });
 
 export async function signup(_prev: FormState, formData: FormData): Promise<FormState> {
   const values = formValues(formData, ["name", "username", "email", "experience"]);
@@ -71,8 +69,10 @@ export async function signup(_prev: FormState, formData: FormData): Promise<Form
   if (!parsed.success) return { errors: fieldErrors(parsed.error), values, captchaRequired: true };
   const d = parsed.data;
 
-  const pwError = await checkPassword(d.password, [d.email, d.name, d.username]);
-  if (pwError) return { errors: { password: [pwError] }, values, captchaRequired: true };
+  // No password is collected here. The owner of the mailbox chooses it once, when they follow the
+  // verification link, so someone who signs up with another person's address cannot set it. Until then
+  // the account holds a random hash that nobody knows.
+  const next = safeNext(formData.get("next"), "");
 
   const db = await getDb();
   const takenUsername = async () => !!(await db.collection<UserDoc>("users").findOne({ username: d.username }, { projection: { _id: 1 } }));
@@ -85,13 +85,13 @@ export async function signup(_prev: FormState, formData: FormData): Promise<Form
   try {
     const res = await db.collection<Omit<UserDoc, "_id">>("users").insertOne({
       email: d.email, name: d.name, username: d.username, xp: 0, profilePublic: true,
-      passwordHash: await hashPassword(d.password), experience: d.experience, role: "user",
+      passwordHash: await hashPassword(randomToken(32)), experience: d.experience, role: "user",
       createdAt: now, termsAcceptedAt: now, termsVersion: TERMS_VERSION, sessionVersion: 0,
       passwordChangedAt: now, emailVerified: false,
     });
     const token = randomToken(32);
-    await db.collection("email_verifications").insertOne({ tokenHash: sha256(token), userId: res.insertedId, expiresAt: new Date(Date.now() + 24 * 3600_000) });
-    await queueEmail(d.email, "Verify your Baremetal email", `Use this link within 24 hours to verify your email:\n\n${absoluteUrl("/verify-email")}#${token}\n\nIf you did not request this account, ignore this email.`);
+    await db.collection("email_verifications").insertOne({ tokenHash: sha256(token), userId: res.insertedId, expiresAt: new Date(Date.now() + 24 * 3600_000), ...(next ? { next } : {}) });
+    await queueEmail(d.email, "Verify your Baremetal email", `Use this link within 24 hours to verify your email and choose your password:\n\n${absoluteUrl("/verify-email")}#${token}\n\nIf you did not request this account, ignore this email.`);
     await logAuthEvent("signup", { email: d.email, userId: res.insertedId.toHexString() });
   } catch (e) {
     const field = duplicateField(e);
@@ -104,7 +104,7 @@ export async function signup(_prev: FormState, formData: FormData): Promise<Form
       if (existing.emailVerified === false) {
         const token = randomToken(32);
         await db.collection("email_verifications").deleteMany({ userId: existing._id });
-        await db.collection("email_verifications").insertOne({ tokenHash: sha256(token), userId: existing._id, expiresAt: new Date(Date.now() + 24 * 3600_000) });
+        await db.collection("email_verifications").insertOne({ tokenHash: sha256(token), userId: existing._id, expiresAt: new Date(Date.now() + 24 * 3600_000), ...(next ? { next } : {}) });
         await queueEmail(existing.email, "Verify your Baremetal email", `A signup was requested for this address. To verify your existing account within 24 hours, use:\n\n${absoluteUrl("/verify-email")}#${token}\n\nIf this was not you, ignore this email.`);
       } else {
         await queueEmail(existing.email, "Baremetal signup requested", "Someone requested a signup using your email address. Your existing account has not changed. If this was you, sign in or request a password reset.");
@@ -271,6 +271,9 @@ export async function requestPasswordReset(_prev: FormState, formData: FormData)
   return done;
 }
 
+// Email verification sets the password once: the field has a show-password toggle, so a second copy only adds friction.
+const verifySchema = z.object({ token: z.string().min(20).max(100), password: z.string().min(1, "Choose a password") });
+
 const resetSchema = z
   .object({ token: z.string().min(20).max(100), password: z.string().min(1, "Choose a new password"), confirm: z.string() })
   .refine((d) => d.password === d.confirm, { path: ["confirm"], message: "Passwords don't match" });
@@ -317,10 +320,10 @@ export async function verifyEmail(_prev: FormState, formData: FormData): Promise
   if (!(await authRateLimit("verify-email", 10))) return { message: TOO_MANY };
   const token = String(formData.get("token") ?? "");
   if (token.length < 20 || token.length > 100) return { message: "This verification link is invalid or expired." };
-  const parsed = resetSchema.safeParse(Object.fromEntries(formData));
+  const parsed = verifySchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
   const db = await getDb();
-  const record = await db.collection("email_verifications").findOne({ tokenHash: sha256(token), expiresAt: { $gt: new Date() } });
+  const record = await db.collection<{ _id: ObjectId; userId: ObjectId; next?: string }>("email_verifications").findOne({ tokenHash: sha256(token), expiresAt: { $gt: new Date() } });
   if (!record) return { message: "This verification link is invalid, expired, or already used." };
   const user = await db.collection<UserDoc>("users").findOne({ _id: record.userId, emailVerified: false });
   if (!user) return { message: "This verification link is invalid or already used." };
@@ -331,5 +334,9 @@ export async function verifyEmail(_prev: FormState, formData: FormData): Promise
   if (!claimed.deletedCount) return { message: "This verification link is invalid or already used." };
   const result = await db.collection<UserDoc>("users").updateOne({ _id: user._id, emailVerified: false }, { $set: { emailVerified: true, passwordHash, passwordChangedAt: new Date(), ...(user.termsVersion === "pending" ? { termsAcceptedAt: new Date(), termsVersion: TERMS_VERSION } : {}) } });
   if (!result.matchedCount) return { message: "This verification link is invalid or already used." };
-  return { ok: true, message: "Email verified. You can now sign in." };
+  // The link was mailed to this address and the owner has just chosen the password, so this is a sign-in.
+  const { userAgent } = await requestContext();
+  await createSession(user, userAgent);
+  await logAuthEvent("login_success", { email: user.email, userId: user._id.toHexString() });
+  redirect(safeNext(record.next));
 }

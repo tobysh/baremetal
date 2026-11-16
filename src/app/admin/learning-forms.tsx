@@ -38,7 +38,7 @@ export function LearningEditor({ userId, xp, courses }: { userId: string; xp: nu
         </div>
         <div className="mt-auto flex min-h-11 flex-wrap items-center gap-3 pt-4"><SubmitButton pendingText="Saving progress…">Save progress</SubmitButton><Feedback state={progressState} /></div>
       </form>
-      <form action={xpAction} className="flex min-w-0 flex-col rounded-lg border border-border bg-surface p-5" aria-label="Adjust user XP">
+      <form action={xpAction} className="flex min-w-0 flex-col border-t border-border pt-5 lg:border-t-0 lg:pt-0" aria-label="Adjust user XP">
         <h3 className="mb-4 text-sm font-semibold">XP adjustment <span className="ml-2 font-normal text-muted">Current: {xp.toLocaleString("en-GB")}</span></h3>
         <div className="space-y-3">
         <input type="hidden" name="userId" value={userId} />

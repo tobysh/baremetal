@@ -2,7 +2,7 @@
 // Server-only in practice (uses fs); scripts import it directly.
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
-import { challengeIdOf, isChallengeId, isDifficulty, isPracticeId, practiceIdOf } from "../gamification";
+import { challengeIdOf, isDifficulty, isPracticeId, practiceIdOf } from "../gamification";
 import { compareTracks } from "./paths";
 import { parsePractice } from "./practice";
 import { parseLearningMetadata } from "./learning-metadata";
@@ -178,14 +178,25 @@ export function getLesson(trackSlug: string, lessonSlug: string) {
 
 /** Finds a lesson's exercise, or its challenge when the id ends in "#challenge". */
 export function findExercise(exerciseId: string) {
-  const wantChallenge = isChallengeId(exerciseId);
-  for (const track of getTracks()) {
-    for (const lesson of track.lessons) {
-      if (!wantChallenge && lesson.exercise.id === exerciseId) return { track, lesson, exercise: lesson.exercise, isChallenge: false };
-      if (wantChallenge && lesson.challenge?.exercise.id === exerciseId) return { track, lesson, exercise: lesson.challenge.exercise, isChallenge: true };
+  return exerciseIndex(getTracks()).get(exerciseId);
+}
+
+type FoundExercise = { track: Track; lesson: Track["lessons"][number]; exercise: Exercise; isChallenge: boolean };
+// One lookup table per loaded curriculum (a reload produces a new array, so the table is rebuilt with it).
+const exerciseIndexes = new WeakMap<readonly Track[], Map<string, FoundExercise>>();
+function exerciseIndex(tracks: readonly Track[]): Map<string, FoundExercise> {
+  let index = exerciseIndexes.get(tracks);
+  if (!index) {
+    index = new Map();
+    for (const track of tracks) {
+      for (const lesson of track.lessons) {
+        index.set(lesson.exercise.id, { track, lesson, exercise: lesson.exercise, isChallenge: false });
+        if (lesson.challenge) index.set(lesson.challenge.exercise.id, { track, lesson, exercise: lesson.challenge.exercise, isChallenge: true });
+      }
     }
+    exerciseIndexes.set(tracks, index);
   }
-  return undefined;
+  return index;
 }
 
 /** Finds the lesson behind a practice id (`<lesson id>#practice`); only lessons that have a practice.json match. */

@@ -35,7 +35,7 @@ test("empty analytics share one explanation; faults precede metrics; unified nav
       await expect(health.getByText(/1 admin without 2FA/)).toBeVisible();
       expect(await health.evaluate((node) => node.getBoundingClientRect().top)).toBeLessThan(await page.locator("#platform-metrics").evaluate((node) => node.getBoundingClientRect().top));
       await expect(health.getByRole("link", { name: "View configuration details" })).toBeVisible();
-      await expect(page.getByRole("navigation", { name: "Admin", exact: true }).getByRole("link")).toHaveCount(5);
+      await expect(page.getByRole("navigation", { name: "Admin", exact: true }).getByRole("link")).toHaveCount(6);
       await noOverflow(page);
       await page.getByRole("navigation", { name: "Admin", exact: true }).getByRole("link", { name: /^Operations/ }).click();
       await expect(page).toHaveURL(/\/admin\/operations$/);
