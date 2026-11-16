@@ -58,6 +58,7 @@ Per-IP limits are deliberately generous because schools and offices share addres
 |---|---|---|
 | `RUNNER_SOCKET` | none | Socket the service listens on (also required by the web app) |
 | `RUNNER_COMPILE_SLOTS`, `RUNNER_RUN_SLOTS` | `2`, `3` | Concurrent compiles / program runs. Size against the unit's `MemoryMax` |
+| `RUNNER_MAX_QUEUED`, `RUNNER_QUEUE_TIMEOUT_MS` | `24`, `30000` | Waiters allowed per pool (compile, run) and how long one waits before "runner busy" (HTTP 503 with `Retry-After: 5`). A request partway through, already compiled and waiting to run, is served before new arrivals. Raise both together with the slot counts. |
 | `RUNNER_COMPILE_BUDGET` | `60` | Compiles per account or IP per minute, each `set`-case recompile counting as one |
 | `RUNNER_INFLIGHT_USER`, `RUNNER_INFLIGHT_IP` | `2`, `6` | Queued + running requests per account / per anonymous IP |
 | `RUNNER_REQUEST_BYTES`, `RUNNER_RESPONSE_BYTES`, `RUNNER_REQUEST_TIMEOUT_MS` | see `runner-protocol.ts` | Wire-protocol bounds |

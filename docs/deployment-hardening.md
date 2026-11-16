@@ -44,7 +44,7 @@ sudo install -d -o baremetal-runner /var/cache/baremetal/gocache
 sudo -u baremetal-runner env GO_CACHE_SEED=/var/cache/baremetal/gocache GO_TOOLCHAIN_DIR=... npx tsx scripts/warm-go-cache.mts
 ```
 
-Set `GO_CACHE_SEED` in the runner service environment. It needs bubblewrap >= 0.10 (`--tmp-overlay`; check `bwrap --version`) and unprivileged overlayfs in user namespaces. Without the variable, or if the directory is missing, behaviour is unchanged. Re-run the warm-up after upgrading Go. The seed is only written by the warm-up; learner jobs mount it as the read-only lower layer (checked by checksum before and after a run).
+The Docker runner image does this itself on first start (`deploy/docker/runner-entrypoint.sh`, default `GO_CACHE_SEED=/var/cache/baremetal/gocache`; mount a volume there to keep it across restarts); the systemd layout still needs the manual step above. Set `GO_CACHE_SEED` in the runner service environment. It needs bubblewrap >= 0.10 (`--tmp-overlay`; check `bwrap --version`) and unprivileged overlayfs in user namespaces. Without the variable, or if the directory is missing, behaviour is unchanged. Re-run the warm-up after upgrading Go. The seed is only written by the warm-up; learner jobs mount it as the read-only lower layer (checked by checksum before and after a run).
 
 Measured on a development machine (one Go lesson, Test): cold about 3.5 s, with the seed about 0.3 s (0.14 s on repeat). The cache is about 200 MB.
 
@@ -128,7 +128,7 @@ Compilation now happens entirely on size-capped private tmpfs, with read-only in
 
 ## Account email delivery
 
-Signup now requires email verification; new users choose their final password using the verification email. Existing accounts without the verification field remain accepted. Verification tokens expire after 24 hours. Reset links use a fragment so the token is not sent in the initial page request; existing query links remain valid until they expire. SMTP is required for production signup and recovery.
+Signup requires email verification and collects no password: the account holds a random, unknown hash until the owner follows the emailed link, chooses a password once there and is signed in (so someone who signs up with another person's address can never set it). A validated `?next=` from the signup page is stored on the verification record and used as the post-verification landing page. Existing accounts without the verification field remain accepted. Verification tokens expire after 24 hours. Reset links use a fragment so the token is not sent in the initial page request; existing query links remain valid until they expire. SMTP is required for production signup and recovery.
 
 Account emails are queued with encrypted payloads, leased for delivery, and removed on success or after seven days. Requests trigger delivery after their response. Install `deploy/systemd/baremetal-email.service` and `baremetal-email.timer` (`systemctl enable --now baremetal-email.timer`); the timer runs the command below every minute under the web uid with the web environment file, so failures and restarts are retried. Without it, reset and verification mail stops after a restart. Only one drainer runs at a time (a process flag plus a 15 minute database lease in `locks`), so the timer and in-request delivery do not overlap. SMTP uses one pooled transport with connect, greeting, socket and DNS timeouts, and `queueEmail` refuses more than 10 messages per recipient per hour.
 

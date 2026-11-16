@@ -1,5 +1,5 @@
 // Runner queue fairness with a fake job: no compiler needed.
-// Run: RUNNER_COMPILE_SLOTS=1 node --import tsx scripts/security/runner-fairness.mts
+// Run: RUNNER_COMPILE_SLOTS=1 RUNNER_RUN_SLOTS=1 node --import tsx scripts/security/runner-fairness.mts
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { RunnerBusyError, withRunnerRequest, withRunnerSlot } from "../../src/lib/runner-engine";
@@ -31,6 +31,18 @@ if (Number(process.env.RUNNER_COMPILE_SLOTS) >= 2) {
   concurrentByUser = new Map(); maxByUser = new Map();
   await Promise.all([1, 2].map((i) => as("acct-c", "user", () => withRunnerSlot("compile", job(`c${i}`, "acct-c")))));
   assert.equal(maxByUser.get("acct-c"), 1, "one compile slot per account");
+}
+
+// 4. A request partway through (compiled, now waiting to run) goes ahead of a new arrival that queued earlier.
+//    Needs RUNNER_RUN_SLOTS=1. Without the priority, f would run last because it was served recently.
+if (Number(process.env.RUNNER_RUN_SLOTS) === 1) {
+  order.length = 0;
+  const x = as("acct-x", "user", () => withRunnerSlot("run", job("x", "acct-x")));
+  await delay(5);
+  const e = as("acct-e", "user", () => withRunnerSlot("run", job("e", "acct-e")));
+  const f = as("acct-f", "user", async () => { await withRunnerSlot("compile", async () => {}); await withRunnerSlot("run", job("f", "acct-f")); });
+  await Promise.all([x, e, f]);
+  assert.deepEqual(order, ["x", "f", "e"], `continuing request first, got ${order}`);
 }
 
 // 3. Compile budget: every compile counts.

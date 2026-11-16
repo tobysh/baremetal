@@ -42,6 +42,8 @@ jobs:
           python3 tests/deploy/uninstall.py
       - name: Unit tests (node:test)
         run: npm run test:unit
+      - name: Runner scheduling fairness (fake jobs, no compiler needed)
+        run: RUNNER_COMPILE_SLOTS=1 RUNNER_RUN_SLOTS=1 node --conditions=react-server --import tsx scripts/security/runner-fairness.mts
       - name: Legal pages match stored data and browser storage keys
         run: npm run check:legal
       - run: npm run check:learning

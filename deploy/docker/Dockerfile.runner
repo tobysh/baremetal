@@ -26,7 +26,7 @@ WORKDIR /opt/baremetal-runner
 COPY package.json package-lock.json tsconfig.json ./
 RUN npm ci --include=dev
 COPY content ./content
-COPY scripts/runner-service.mts scripts/runner-host.mts ./scripts/
+COPY scripts/runner-service.mts scripts/runner-host.mts scripts/warm-go-cache.mts ./scripts/
 COPY src/lib/runner-engine.ts src/lib/runner-types.ts src/lib/runner-protocol.ts src/lib/runner-resources.ts \
      src/lib/gamification.ts src/lib/learning.ts src/lib/verdict.ts ./src/lib/
 COPY src/lib/curriculum ./src/lib/curriculum
@@ -37,5 +37,7 @@ RUN node --import tsx -e "await import('./scripts/runner-service.mts')"
 COPY deploy/docker/runner-entrypoint.sh /usr/local/bin/runner-entrypoint
 RUN chmod 0755 /usr/local/bin/runner-entrypoint && chown -R root:root /opt/baremetal-runner
 
-ENV RUNNER_SOCKET=/run/baremetal-runner/runner.sock
+# A cold Go build recompiles the standard library for every learner. The entrypoint fills this directory once
+# (mount a volume here to keep it across restarts) and the runner overlays it on every Go job.
+ENV RUNNER_SOCKET=/run/baremetal-runner/runner.sock GO_CACHE_SEED=/var/cache/baremetal/gocache
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/runner-entrypoint"]

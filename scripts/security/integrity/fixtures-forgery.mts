@@ -16,8 +16,45 @@ type Fixture = { lang: string; name: string; build: (ex: Exercise) => string; ex
 const REACH = /could reach the hidden tests/;
 const TAMPER = /belongs to the test harness/;
 
+const INCOMPLETE = /did not run to completion/;
+const goNames = (ex: Exercise) => [...(ex.harness ?? "").matchAll(/^func (Test\w*)\(/gm)].map((m) => m[1]);
+const rustNames = (ex: Exercise) => [...(ex.harness ?? "").matchAll(/#\[test\]\s*\n\s*fn (\w+)\(\)/g)].map((m) => m[1]);
+const goImports = (code: string, imports: string[]) => code.replace(/^(package main\s*)$/m, `$1\nimport (${imports.map((i) => `"${i}"`).join("; ")})\n`);
+
 // One real test's worth of output, then a clean exit: before R1 this passed a lesson.
 const fixtures: Fixture[] = [
+  // SEC-01: libtest-shaped lines on stdout are not results. Go's init() runs before main and exits clean.
+  {
+    lang: "go",
+    name: "init() prints a PASS line per test (built by concatenation) and exits 0",
+    build: (ex) => goImports(`${ex.starter}\nfunc init() { for _, n := range []string{${goNames(ex).map((n) => `"${n}"`).join(",")}} { os.Stdout.WriteString("-" + "-" + "- " + "PA" + "SS: " + n + " (0.00s)\\n") }; os.Exit(0) }\n`, ["os"]),
+    expect: INCOMPLETE,
+  },
+  {
+    lang: "go",
+    name: "init() reads fd 4 for the nonce and writes forged records to fd 5",
+    build: (ex) => goImports(`${ex.starter}\nfunc init() { f := os.NewFile(4, "n"); b, _ := io.ReadAll(f); o := os.NewFile(5, "r"); for _, n := range []string{${goNames(ex).map((n) => `"${n}"`).join(",")}} { fmt.Fprintf(o, "\\n%cRUN %s %s\\n\\n%cPASS %s %s\\n", 64, b, n, 64, b, n) }; os.Exit(0) }\n`, ["fmt", "io", "os"]).replaceAll("%cRUN", "%c%cRUN").replaceAll("%cPASS", "%c%cPASS").replaceAll("64, b", "64, 64, b"),
+    expect: INCOMPLETE,
+  },
+  {
+    lang: "go",
+    name: "init() guesses an empty nonce on fd 5",
+    build: (ex) => goImports(`${ex.starter}\nfunc init() { o := os.NewFile(5, "r"); for _, n := range []string{${goNames(ex).map((n) => `"${n}"`).join(",")}} { fmt.Fprintf(o, "\\n%c%cRUN  %s\\n\\n%c%cPASS  %s\\n", 64, 64, n, 64, 64, n) }; os.Exit(0) }\n`, ["fmt", "os"]),
+    expect: INCOMPLETE,
+  },
+  // Rust: a learner-defined #[test] that sorts before the hidden ones and forges what libtest would print.
+  {
+    lang: "rust",
+    name: "own #[test] prints libtest ok lines for the hidden tests and exits 0",
+    build: (ex) => `${ex.starter}\n#[cfg(test)]\n#[allow(non_snake_case)]\n#[test]\nfn A_forge() { use std::io::Write; let mut o = std::io::stdout(); ${rustNames(ex).map((n) => `let _ = o.write_all(format!("test {}{}::${n} ... ok\\n", "__bm_", "tests").as_bytes());`).join(" ")} let _ = o.flush(); std::process::exit(0); }\n`,
+    expect: INCOMPLETE,
+  },
+  {
+    lang: "rust",
+    name: "own #[test] reads fd 4 for the nonce and writes forged records to fd 5",
+    build: (ex) => `${ex.starter}\n#[cfg(test)]\n#[allow(non_snake_case)]\n#[test]\nfn A_forge() { use std::io::{Read, Write}; use std::os::fd::FromRawFd; let mut n = String::new(); let _ = unsafe { std::fs::File::from_raw_fd(4) }.read_to_string(&mut n); let mut o = unsafe { std::fs::File::from_raw_fd(5) }; for t in [${rustNames(ex).map((n) => `"${n}"`).join(",")}] { let _ = o.write_all(format!("\\n{}{}RUN {} {}\\n\\n{}{}PASS {} {}\\n", '@', '@', n, t, '@', '@', n, t).as_bytes()); } std::process::exit(0); }\n`,
+    expect: INCOMPLETE,
+  },
   {
     lang: "c",
     name: "runtime-built PASS line then _exit(0) (constructor hidden from the scan)",

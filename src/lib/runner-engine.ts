@@ -6,7 +6,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import type { Writable } from "node:stream";
-import { mkdtemp, rm, writeFile, readdir, readFile } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, writeFile, readdir, readFile } from "node:fs/promises";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { tmpdir, homedir, userInfo } from "node:os";
 import path from "node:path";
@@ -81,10 +81,15 @@ export { RunnerBusyError } from "./runner-protocol";
 import { RunnerBusyError } from "./runner-protocol";
 import type { RunResult, TestResult, TestCaseResult } from "./runner-types";
 export type { RunResult, TestResult, TestCaseResult } from "./runner-types";
-const MAX_QUEUED = 24;
-const QUEUE_TIMEOUT_MS = 30_000;
+/** Waiters allowed per pool, and how long one may wait. The defaults suit one small host; raise both with the slot counts. */
+const boundedEnv = (name: string, fallback: number, min: number, max: number) => {
+  const n = Number(process.env[name]);
+  return Number.isInteger(n) && n >= min && n <= max ? n : fallback;
+};
+const MAX_QUEUED = boundedEnv("RUNNER_MAX_QUEUED", 24, 1, 1000);
+const QUEUE_TIMEOUT_MS = boundedEnv("RUNNER_QUEUE_TIMEOUT_MS", 30_000, 1000, 120_000);
 type Owner = { key: string; kind: "user" | "ip" };
-const requestContext = new AsyncLocalStorage<{ signal: AbortSignal; owner?: Owner }>();
+const requestContext = new AsyncLocalStorage<{ signal: AbortSignal; owner?: Owner; /** Slots this request has already used. */ steps: number }>();
 const inFlight = new Map<string, number>();
 
 /** Count queued and running requests per account and network, independently. */
@@ -103,7 +108,7 @@ export async function withRunnerRequest<T>(keys: string[], signal: AbortSignal, 
   const owner: Owner | undefined = keys[0] ? { key: keys[0], kind: kinds[0] ?? "user" } : undefined;
   for (const key of unique) inFlight.set(key, (inFlight.get(key) ?? 0) + 1);
   try {
-    return await requestContext.run({ signal, owner }, fn);
+    return await requestContext.run({ signal, owner, steps: 0 }, fn);
   } finally {
     for (const key of unique) {
       const count = (inFlight.get(key) ?? 1) - 1;
@@ -113,7 +118,7 @@ export async function withRunnerRequest<T>(keys: string[], signal: AbortSignal, 
   }
 }
 
-type Waiter = { grant: () => void; owner?: Owner };
+type Waiter = { grant: () => void; owner?: Owner; /** The request already finished a step (for example its compile), so it is waiting for its next one. */ continuing?: boolean };
 type Pool = (typeof POOLS)[keyof typeof POOLS];
 export const runnerStatus = () => ({
   active: POOLS.compile.active + POOLS.run.active,
@@ -131,6 +136,8 @@ const compileStarts = new Map<string, number[]>();
 let serveClock = 0;
 const lastServed = new Map<string, number>();
 const holds = new Map<string, number>();
+/** Lower is served first. A request partway through (compiled, now waiting to run) goes ahead of new ones: it has already paid for its compile, and re-queueing it behind them wastes that work. */
+const servedOf = (owner?: Owner, continuing?: boolean) => (continuing ? -1 : owner ? lastServed.get(owner.key) ?? 0 : 0);
 const poolKey = (pool: Pool, owner: Owner) => `${pool === POOLS.compile ? "c" : "r"}:${owner.key}`;
 const mayHold = (pool: Pool, owner?: Owner) => !owner || pool !== POOLS.compile || owner.kind !== "user" || !holds.get(poolKey(pool, owner));
 function chargeCompile(owner?: Owner) {
@@ -161,7 +168,7 @@ function release(pool: Pool, owner?: Owner) {
   let bestServed = Infinity;
   pool.queue.forEach((w, i) => {
     if (!mayHold(pool, w.owner)) return;
-    const served = w.owner ? lastServed.get(w.owner.key) ?? 0 : 0;
+    const served = servedOf(w.owner, w.continuing);
     if (served < bestServed) { best = i; bestServed = served; }
   });
   if (best >= 0 && pool.active < pool.max) {
@@ -177,7 +184,8 @@ async function withSlot<T>(pool: Pool, fn: () => Promise<T>): Promise<T> {
   const owner = store?.owner;
   signal?.throwIfAborted();
   if (pool === POOLS.compile) chargeCompile(owner);
-  if (pool.active < pool.max && mayHold(pool, owner) && !queue.some((w) => mayHold(pool, w.owner) && (w.owner ? lastServed.get(w.owner.key) ?? 0 : 0) < (owner ? lastServed.get(owner.key) ?? 0 : 0))) take(pool, owner);
+  const continuing = (store?.steps ?? 0) > 0;
+  if (pool.active < pool.max && mayHold(pool, owner) && !queue.some((w) => mayHold(pool, w.owner) && servedOf(w.owner, w.continuing) < servedOf(owner, continuing))) take(pool, owner);
   else {
     if (queue.length >= MAX_QUEUED) throw new RunnerBusyError("The code runner is busy.");
     await new Promise<void>((resolve, reject) => {
@@ -190,7 +198,7 @@ async function withSlot<T>(pool: Pool, fn: () => Promise<T>): Promise<T> {
         reject(error);
       };
       const abort = () => remove(new DOMException("Run cancelled", "AbortError"));
-      const waiter: Waiter = { owner, grant: () => { clear(); resolve(); } };
+      const waiter: Waiter = { owner, continuing, grant: () => { clear(); resolve(); } };
       const timer = setTimeout(() => remove(new RunnerBusyError("The runner queue timed out.")), QUEUE_TIMEOUT_MS);
       queue.push(waiter);
       signal?.addEventListener("abort", abort, { once: true });
@@ -199,6 +207,7 @@ async function withSlot<T>(pool: Pool, fn: () => Promise<T>): Promise<T> {
   }
   try {
     signal?.throwIfAborted();
+    if (store) store.steps++;
     return await fn();
   } finally {
     release(pool, owner);
@@ -520,8 +529,52 @@ function cTestSource(student: string, harness: string, undefs = "") {
   return `${student}\n${undefs}\n#undef main\n#line 1 "tests.c"\n${cTestPrelude()}\n${harness}\n`;
 }
 
+/**
+ * Each hidden test starts and ends through a guard that writes a nonce-tagged record to fd 5
+ * (the nonce arrives on fd 4 and is read before main, so no learner code can run first; the
+ * module name is random per run). Anything the learner prints to stdout, including libtest-looking
+ * lines, is therefore not a result. See docs/security.md L1.
+ */
 function rustTestSource(student: string, harness: string) {
-  return `${student}\n\n#[cfg(test)]\nmod __bm_tests {\n#![allow(unused_imports)]\nuse super::*;\n${harness}\n}\n`;
+  const rec = `__bm_rec_${randomBytes(8).toString("hex")}`;
+  // Every hidden test is `#[test]` (optionally with more attributes such as `#[should_panic]`) then `fn name() {`;
+  // the guard goes on that same line so line numbers stay put. A should_panic test passes when it panics.
+  const guarded = harness.replace(/(#\[test\][ \t]*\r?\n((?:[ \t]*#\[[^\]\n]*\][ \t]*\r?\n)*)[ \t]*fn (\w+)\(\)[ \t]*\{)/g,
+    (_m, head: string, attrs: string, name: string) => `${head} let __bm_guard = super::${rec}::start("${name}", ${/should_panic/.test(attrs)});`);
+  const helper = `
+#[cfg(test)]
+mod ${rec} {
+  use std::io::{Read, Write};
+  use std::os::fd::FromRawFd;
+  use std::sync::OnceLock;
+  static NONCE: OnceLock<String> = OnceLock::new();
+  // Runs from .preinit_array, before main, every constructor and every test (learner code cannot
+  // add load-time hooks: the tamper scan rejects them), and takes the nonce off fd 4.
+  extern "C" fn take(_: i32, _: *const *const u8, _: *const *const u8) {
+    let mut s = String::new();
+    let mut f = unsafe { std::fs::File::from_raw_fd(4) };
+    let _ = f.read_to_string(&mut s);
+    let _ = NONCE.set(s);
+  }
+  #[used]
+  #[link_section = ".preinit_array"]
+  static HOOK: extern "C" fn(i32, *const *const u8, *const *const u8) = take;
+  fn nonce() -> &'static str { NONCE.get().map(|s| s.as_str()).unwrap_or("") }
+  fn emit(line: String) {
+    let mut f = std::mem::ManuallyDrop::new(unsafe { std::fs::File::from_raw_fd(5) });
+    let _ = f.write_all(line.as_bytes());
+  }
+  pub struct Guard(&'static str, bool);
+  pub fn start(name: &'static str, should_panic: bool) -> Guard { emit(format!("\\n@@RUN {} {}\\n", nonce(), name)); Guard(name, should_panic) }
+  impl Drop for Guard {
+    fn drop(&mut self) {
+      let kind = if std::thread::panicking() != self.1 { "FAIL" } else { "PASS" };
+      emit(format!("\\n@@{} {} {}\\n", kind, nonce(), self.0));
+    }
+  }
+}
+`;
+  return `${student}\n${helper}\n#[cfg(test)]\nmod __bm_tests {\n#![allow(unused_imports)]\nuse super::*;\n${guarded}\n}\n`;
 }
 
 // ---------- Kernel (x86-64 long mode, booted in QEMU) ----------
@@ -682,12 +735,74 @@ const GO_ENV = {
   CGO_ENABLED: "0",
 };
 
+/**
+ * Go packages initialise their imports before their own init() functions, so a helper package that
+ * only the hidden test file imports reads the run's nonce from fd 4 before any learner init() or
+ * main() can. Tests report through it on fd 5; stdout lines are never results. The package path and
+ * the wrapper names are random per run. See docs/security.md L1.
+ */
+async function writeGoHarness(dir: string, harness: string) {
+  const id = randomBytes(8).toString("hex");
+  const pkg = `h${id}`, start = `bmS_${id}`, end = `bmE_${id}`;
+  await mkdir(path.join(dir, pkg));
+  await writeFile(path.join(dir, pkg, "h.go"), `package ${pkg}
+
+import (
+	"fmt"
+	"io"
+	"os"
+)
+
+var nonce string
+var out *os.File
+
+func init() {
+	if f := os.NewFile(4, "n"); f != nil {
+		b, _ := io.ReadAll(f)
+		f.Close()
+		nonce = string(b)
+	}
+	out = os.NewFile(5, "r")
+}
+
+func Start(name string) { fmt.Fprintf(out, "\\n@@RUN %s %s\\n", nonce, name) }
+
+func End(name string, failed bool) {
+	kind := "PASS"
+	if failed {
+		kind = "FAIL"
+	}
+	fmt.Fprintf(out, "\\n@@%s %s %s\\n", kind, nonce, name)
+}
+`);
+  await writeFile(path.join(dir, "bm_report_test.go"), `package main
+
+import (
+	"testing"
+
+	h "bm/${pkg}"
+)
+
+func ${start}(t *testing.T) { h.Start(t.Name()) }
+
+func ${end}(t *testing.T) {
+	p := recover()
+	h.End(t.Name(), t.Failed() || p != nil)
+	if p != nil {
+		panic(p)
+	}
+}
+`);
+  // The wrapper goes on the test function's own line so reported line numbers stay put.
+  return harness.replace(/(func (Test\w*)\((\w+) \*testing\.T\) \{)/g, `$1 ${start}($3); defer ${end}($3);`);
+}
+
 async function compileGo(dir: string, source: string, harness: string | null) {
   await writeFile(path.join(dir, "go.mod"), "module bm\n\ngo 1.24\n");
   await writeFile(path.join(dir, "main.go"), source);
   const cmd = [GO_TOOLCHAIN_DIR ? "/go/bin/go" : "go"];
   if (harness !== null) {
-    await writeFile(path.join(dir, "bm_test.go"), harness);
+    await writeFile(path.join(dir, "bm_test.go"), await writeGoHarness(dir, harness));
     cmd.push("test", "-c", "-vet=off", "-o", "prog");
   } else cmd.push("build", "-o", "prog", ".");
   return exec(dir, cmd, { timeoutMs: GO_COMPILE_TIMEOUT_MS, limits: goCompileLimits(), env: GO_ENV, tmpMb: 1024, artifact: "prog", goCache: "overlay" });
@@ -933,7 +1048,7 @@ const HARNESS_REACH_MESSAGE ="Your code reads files or builds assembler directiv
 const TAMPER_PATTERNS: RegExp[] = [
   /@@\s*(?:RUN|PASS|FAIL|EXC|NONCE)/,
   /---\s+(?:PASS|FAIL):/,
-  /__bm_tests|\bbm_test\b|__bm_student/,
+  /__bm_tests|__bm_rec|\bbm_test\b|bm_report_test|__bm_student/,
   /\.incbin|\.init_array|\.preinit_array|\.fini_array|link_section|__attribute__\s*\(\(\s*(?:constructor|destructor)/,
   /\/proc\/(?:self|\d)/,
   // Ways to pull the hidden tests into the learner's own build (docs/security.md L2).
@@ -1050,10 +1165,10 @@ const TESTS_INCOMPLETE = "The tests did not run to completion: the results don't
 function runHarness(dir: string, exercise: Exercise, code: string): Promise<TestResult> {
   const nonce = randomBytes(12).toString("hex"); // unique to this run, so printed text can't pose as a result
   if (exercise.language === "kernel") return testKernelHarness(dir, exercise, code, nonce);
-  if (exercise.language === "go") return testGoHarness(dir, exercise, code);
+  if (exercise.language === "go") return testGoHarness(dir, exercise, code, nonce);
   if (exercise.language === "asm") return testAsmHarness(dir, exercise, code, nonce);
   if (exercise.language === "c") return testCHarness(dir, exercise, code, nonce);
-  return testRustHarness(dir, exercise, code);
+  return testRustHarness(dir, exercise, code, nonce);
 }
 
 const sameNames = (a: string[], b: string[]) => a.length === b.length && a.every((n, i) => n === b[i]);
@@ -1348,13 +1463,13 @@ async function testVerdict(dir: string, ex: Exercise, code: string, seed: Buffer
   return { compiled: true, compileOutput, results, allPassed, output, error: crash ?? (!intact ? TESTS_INCOMPLETE : null), ...(r.timedOut ? { timedOut: true } : {}) };
 }
 
-async function testGoHarness(dir: string, ex: Exercise, code: string): Promise<TestResult> {
+async function testGoHarness(dir: string, ex: Exercise, code: string, nonce: string): Promise<TestResult> {
   const c = await compile(dir, "go", code, { test: true, harness: ex.harness ?? "" });
   const compileOutput = redactHarnessDiagnostics(cleanCompilerOutput(c.stderr + c.stdout), "go", 0);
   if (c.code !== 0) return { compiled: false, compileOutput, results: [], allPassed: false, output: "", error: c.timedOut ? "Compilation took too long." : "Your code didn't compile.", ...(c.timedOut ? { timedOut: true } : {}) };
   await keepOnlyProgram(dir);
-  const r = await exec(dir, ["./prog", "-test.v", "-test.timeout=5s", "-test.count=1"], { run: true, timeoutMs: RUN_TIMEOUT_MS * 2, limits: goRunLimits(), env: runEnv });
-  const results: TestCaseResult[] = [];
+  const r = await exec(dir, ["./prog", "-test.v", "-test.timeout=5s", "-test.count=1"], { run: true, timeoutMs: RUN_TIMEOUT_MS * 2, limits: goRunLimits(), env: runEnv, seed: Buffer.from(nonce) });
+  const messages = new Map<string, string>();
   const lines = r.stdout.split("\n");
   // `go test -v` prints "=== RUN Name", the test's own output / t.Errorf lines (indented), then "--- PASS|FAIL: Name (0.00s)".
   let buf: string[] = [];
@@ -1365,7 +1480,7 @@ async function testGoHarness(dir: string, ex: Exercise, code: string): Promise<T
         .map((l) => l.replace(/^\s+(\S+\.go:\d+: )?/, ""))
         .filter(Boolean)
         .join("\n");
-      results.push({ name: m[2].replace(/^Test_?/, "").replaceAll("_", " "), passed: m[1] === "PASS", message: m[1] === "PASS" ? undefined : msg || "Test failed." });
+      if (m[1] === "FAIL") messages.set(m[2].replace(/^Test_?/, "").replaceAll("_", " "), msg || "Test failed.");
       buf = [];
     } else if (line.startsWith("=== ")) {
       buf = [];
@@ -1378,21 +1493,24 @@ async function testGoHarness(dir: string, ex: Exercise, code: string): Promise<T
     : /fatal error: all goroutines are asleep - deadlock!/.test(r.stdout + r.stderr)
       ? "fatal error: all goroutines are asleep - deadlock!"
       : panic ?? (r.signal ? signalMessage(r.signal, r.code) : null);
-  const failedNames = new Set(results.map((t) => t.name));
-  const running = [...r.stdout.matchAll(/^=== RUN\s+(\w+)/gm)].map((m) => m[1].replace(/^Test_?/, "").replaceAll("_", " ")).find((n) => !failedNames.has(n));
-  if (running && crash) results.push({ name: running, passed: false, message: crash });
+  // Verdicts come only from the nonce-tagged records on fd 5; stdout supplies failure messages.
+  const rec = parseHarnessOutput(r.records ?? "", nonce);
+  const results = rec.results.map((t) => {
+    const name = t.name.replace(/^Test_?/, "").replaceAll("_", " ");
+    return t.passed ? { name, passed: true } : { name, passed: false, message: messages.get(name) || "Test failed." };
+  });
+  if (rec.running) results.push({ name: rec.running.replace(/^Test_?/, "").replaceAll("_", " "), passed: false, message: crash ?? "The program stopped during this test." });
   const userOutput = r.stderr.trim();
-  const allPassed = !crash && r.code === 0 && results.length > 0 && results.every((t) => t.passed);
-  return { compiled: true, compileOutput, results, allPassed, output: userOutput, error: crash, ...(r.timedOut || timedOutInGo ? { timedOut: true } : {}) };
+  const allPassed = !crash && r.code === 0 && rec.valid && rec.running === null && results.length > 0 && results.every((t) => t.passed);
+  return { compiled: true, compileOutput, results, allPassed, output: userOutput, error: crash ?? (!rec.valid || results.length === 0 ? TESTS_INCOMPLETE : null), ...(r.timedOut || timedOutInGo ? { timedOut: true } : {}) };
 }
 
-async function testRustHarness(dir: string, ex: Exercise, code: string): Promise<TestResult> {
+async function testRustHarness(dir: string, ex: Exercise, code: string, nonce: string): Promise<TestResult> {
   const c = await compile(dir, "rust", rustTestSource(code, ex.harness ?? ""), { test: true });
   const compileOutput = redactHarnessDiagnostics(cleanCompilerOutput(c.stderr + c.stdout), "rust", code.split("\n").length);
   if (c.code !== 0) return { compiled: false, compileOutput, results: [], allPassed: false, output: "", error: "Your code didn't compile." };
   await keepOnlyProgram(dir);
-  const r = await exec(dir, ["./prog", "--test-threads=1", "--color", "never"], { run: true, timeoutMs: RUN_TIMEOUT_MS * 2, limits: runLimits(), env: runEnv });
-  const results: TestCaseResult[] = [];
+  const r = await exec(dir, ["./prog", "--test-threads=1", "--color", "never"], { run: true, timeoutMs: RUN_TIMEOUT_MS * 2, limits: runLimits(), env: runEnv, seed: Buffer.from(nonce) });
   const failures = new Map<string, string>();
   // Collect panic messages from the "---- name stdout ----" sections.
   const sections = r.stdout.split(/^---- /m).slice(1);
@@ -1407,13 +1525,13 @@ async function testRustHarness(dir: string, ex: Exercise, code: string): Promise
       failures.set(m[1], body);
     }
   }
-  for (const m of r.stdout.matchAll(/^test __bm_tests::(\w+) \.\.\. (ok|FAILED)$/gm)) {
-    const name = m[1].replaceAll("_", " ");
-    results.push({ name, passed: m[2] === "ok", message: m[2] === "ok" ? undefined : failures.get(m[1]) || "Test failed." });
-  }
+  // Verdicts come only from the nonce-tagged records on fd 5; libtest's stdout supplies failure messages.
+  const rec = parseHarnessOutput(r.records ?? "", nonce);
   const crash = r.timedOut ? "Timed out — is there a loop that never ends, or a connection that is never closed?" : r.signal ? signalMessage(r.signal, r.code) : null;
-  const allPassed = !crash && r.code === 0 && results.length > 0 && results.every((t) => t.passed);
-  return { compiled: true, compileOutput, results, allPassed, output: "", error: crash, ...(r.timedOut ? { timedOut: true } : {}) };
+  const results = rec.results.map((t) => ({ name: t.name.replaceAll("_", " "), passed: t.passed, ...(t.passed ? {} : { message: failures.get(t.name) || "Test failed." }) }));
+  if (rec.running) results.push({ name: rec.running.replaceAll("_", " "), passed: false, message: crash ?? "The program stopped during this test." });
+  const allPassed = !crash && r.code === 0 && rec.valid && rec.running === null && results.length > 0 && results.every((t) => t.passed);
+  return { compiled: true, compileOutput, results, allPassed, output: "", error: crash ?? (!rec.valid || results.length === 0 ? TESTS_INCOMPLETE : null), ...(r.timedOut ? { timedOut: true } : {}) };
 }
 
 export async function cleanupStaleWorkdirs() {
