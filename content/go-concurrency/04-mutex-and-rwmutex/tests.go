@@ -47,15 +47,17 @@ func TestCounter_zero_value_and_sequential(t *testing.T) {
 
 func TestCounter_concurrent(t *testing.T) {
 	var c Counter
-	within(t, 5*time.Second, "concurrent Inc", func() {
-		hammer(50, func(int) {
-			for i := 0; i < 2000; i++ {
+	within(t, 10*time.Second, "concurrent Inc", func() {
+		// Long loops, so the goroutines really do run at the same time: a short loop finishes before the
+		// next goroutine even starts, and an unprotected c.n++ would then pass by luck.
+		hammer(8, func(int) {
+			for i := 0; i < 500000; i++ {
 				c.Inc()
 			}
 		})
 	})
-	if v := c.Value(); v != 100000 {
-		t.Errorf("after 50 goroutines x 2000 Inc, Value() = %d; want 100000 (lost updates mean a missing lock)", v)
+	if v := c.Value(); v != 4000000 {
+		t.Errorf("after 8 goroutines x 500000 Inc, Value() = %d; want 4000000 (lost updates mean a missing lock)", v)
 	}
 }
 

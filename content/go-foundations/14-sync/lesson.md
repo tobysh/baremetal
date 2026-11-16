@@ -60,3 +60,7 @@ Keep the locked section short and never copy a struct containing a mutex (use po
 ## Which to use?
 
 Use a channel to **transfer ownership** of data or to coordinate stages. Use a mutex to **protect state** that several goroutines read and write, like a cache or counters. Use a WaitGroup to **wait**.
+
+## What the tests can and cannot tell you
+
+The tests start several goroutines together and give each a long loop, which is how a missing lock shows up as a wrong total. They cannot prove your code is race-free: some races need an unlucky interleaving and can pass many runs. Run `go test -race` on your own machine to check properly (it needs cgo, which this sandbox does not have).

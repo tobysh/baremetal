@@ -48,3 +48,7 @@ func (c *Cache) Get(k string) (int, bool) {
 Never write while holding only a read lock. And a read-modify-write such as "increment the value for k" must be **one** `Lock` section, not an `RLock` read followed by a separate `Lock` write: another goroutine can slip in between.
 
 Run your tests with `go test -race` on your own machine to catch races early; here the tests simply hammer your code from many goroutines.
+
+## What the tests can and cannot tell you
+
+The tests start several goroutines together and have each do a long loop of work, then check that no update was lost and that nothing deadlocked. That reliably catches a **missing lock** on a hot path. It cannot prove your code is free of races: a race that needs one unlucky interleaving can pass many runs. The authoritative check is the race detector, `go test -race` on your own machine (it needs cgo, which this sandbox does not have), and it is worth running on every concurrent program you write.

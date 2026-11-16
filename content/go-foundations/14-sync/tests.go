@@ -19,19 +19,24 @@ func TestSafeCounter_counts_sequentially(t *testing.T) {
 func TestSafeCounter_survives_many_goroutines(t *testing.T) {
 	c := NewSafeCounter()
 	var wg sync.WaitGroup
-	for g := 0; g < 50; g++ {
+	// Few goroutines with long loops, so they really run at the same time: a short loop finishes before
+	// the next goroutine starts, and a missing lock would then go unnoticed.
+	start := make(chan struct{})
+	for g := 0; g < 8; g++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			for i := 0; i < 200; i++ {
+			<-start
+			for i := 0; i < 100000; i++ {
 				c.Inc("hits")
 				c.Inc("other")
 			}
 		}()
 	}
+	close(start)
 	wg.Wait()
-	if got := c.Value("hits"); got != 10000 {
-		t.Errorf("after 50 goroutines x 200 Inc, Value(\"hits\") = %d; want 10000 (lost updates mean a missing lock)", got)
+	if got := c.Value("hits"); got != 800000 {
+		t.Errorf("after 8 goroutines x 100000 Inc, Value(\"hits\") = %d; want 800000 (lost updates mean a missing lock)", got)
 	}
 }
 

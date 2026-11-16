@@ -51,3 +51,7 @@ for {
 ```
 
 Atomics protect one variable at a time. If two values must change together, use a mutex. And do not mix atomic and plain access to the same variable.
+
+## What the tests can and cannot tell you
+
+A check-then-act mistake, like "read the maximum, and store mine if it is bigger", is only wrong when another goroutine runs in the gap between the read and the store, and that gap is a few nanoseconds wide. The tests make it likely by recording the true maximum while other goroutines keep recording smaller values, over many rounds. They still cannot prove your code correct: they can only fail it. Reason about every shared variable yourself, and run `go test -race` locally (it needs cgo, which this sandbox does not have).
