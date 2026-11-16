@@ -1,0 +1,11 @@
+# Administrative learning corrections
+
+Users → an account → Edit learning progress supports completing or marking incomplete one published lesson or every lesson in a published course. Optional challenge and practice progress are separate. Each request requires an authenticated administrator with 2FA, rechecks the target account and rate limit, and records its reason in the administrative audit log. The existing protection against editing yourself or other admins remains.
+
+Progress edits preserve saved code, assistance/attempt evidence and earned XP. They neither simulate test runs nor award XP. New administrative completions are dated when entered, have zero attempts and no unaided seal; existing learning reports include these explicitly entered completions. A reset marks an existing lesson incomplete rather than deleting the learner's work. Review schedules follow the corrected completion status; historical review events and unlocked achievements remain.
+
+The XP form sets a corrected total with a compare-and-set check against the displayed value. Concurrent earned XP makes a stale correction fail rather than overwrite new activity. A signed `adminXpAdjustment` is atomically updated alongside the total, preserving the correction during XP recomputation. Original earned grants remain in the ledger. A reset completion retains its settled XP and cannot receive a second first-pass award. `xpSettledAt` preserves the ledger date across progress resets.
+
+First-pass decisions and administrative corrections share a per-account write lock so totals cannot race with corrections. Locks expire after two minutes to recover after a stopped process. Pending XP decisions and unsaved review events must settle before progress edits proceed. Multi-lesson edits on standalone MongoDB are ordered, idempotent per-lesson writes rather than an all-or-nothing transaction: after a database failure, retry the same correction to finish the remaining lessons and review schedules. Each changed progress record also stores the administrator, time and reason.
+
+`npm run recompute-xp -- --confirm-backup` preserves settled historical grants and signed manual adjustments. It refuses a rebuild that would produce a negative total, leaving that account for explicit review.

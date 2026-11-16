@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 
 export default function UsersPage({ searchParams }: PageProps<"/admin/users">) {
   return (
-    <Container className="py-12">
+    <Container className="max-w-[80rem] py-6">
       <h1 className="display text-3xl font-bold">Users</h1>
       <Suspense fallback={<Skeleton className="mt-8 h-72" />}>
         <UsersBody searchParams={searchParams} />

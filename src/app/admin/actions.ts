@@ -3,6 +3,8 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { ObjectId } from "mongodb";
+import { getTracks } from "@/lib/curriculum";
+import { editLearningProgress, editLearningXp } from "@/lib/admin-learning";
 import { z } from "zod";
 import { deleteUserData, issueEmailVerification, issuePasswordReset } from "@/lib/account-ops";
 import { logAdminAction, type AdminAction } from "@/lib/admin";
@@ -38,6 +40,9 @@ const done = (t: Target, action: AdminAction, message: string, note?: string): P
   logAdminAction(t.admin.id, action, t.user._id.toHexString(), note).then(() => {
     revalidatePath(`/admin/users/${t.user._id.toHexString()}`);
     revalidatePath("/admin/users");
+    revalidatePath("/dashboard", "layout");
+    revalidatePath("/learn", "layout");
+    revalidatePath("/leaderboard");
     return { ok: true, message };
   });
 
@@ -47,7 +52,7 @@ const createSchema = z.object({
   name: z.string().trim().min(1, "Enter a name").max(80),
   email: z.email("Enter a valid email address").max(254).transform((e) => e.trim().toLowerCase()),
   username: z.string().trim().toLowerCase().superRefine((v, ctx) => {
-    const problem = usernameProblem(v);
+    const problem = usernameProblem(v, { allowReserved: true });
     if (problem) ctx.addIssue({ code: "custom", message: problem });
   }),
 });
@@ -185,4 +190,37 @@ export async function purgeTutorAnswer(formData: FormData): Promise<void> {
   const res = await (await getDb()).collection("tutor_cache").deleteOne({ _id: new ObjectId(id) });
   if (res.deletedCount) await logAdminAction(admin.id, "tutor.purge_answer", undefined, id);
   revalidatePath("/admin");
+  revalidatePath("/admin/operations");
+}
+
+
+// ---------- Learning corrections ----------
+
+const correctionReason = z.string().trim().min(3, "Enter a reason (at least 3 characters)").max(200);
+
+export async function updateLearningProgress(_prev: FormState, formData: FormData): Promise<FormState> {
+  const g = await gate(formData);
+  if (!g.ok) return g.state;
+  const parsed = z.object({ scope: z.enum(["lesson", "course"]), target: z.string().min(1, "Choose a lesson or course"), status: z.enum(["started", "passed"]), reason: correctionReason }).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  const { scope, target, status, reason } = parsed.data;
+  const tracks = getTracks();
+  const lessons = tracks.flatMap((t) => t.lessons.filter((l) => scope === "course" ? t.slug === target : l.exercise.id === target).map((l) => ({ id: l.exercise.id, track: t.slug, starter: l.exercise.starter })));
+  if (!lessons.length) return { errors: { target: ["Choose a published lesson or course"] } };
+  let count: number;
+  try { count = await editLearningProgress(await getDb(), g.target.user._id, new ObjectId(g.target.admin.id), lessons, status, reason); }
+  catch (error) { return { message: error instanceof Error ? error.message : "Progress could not be updated. Try again." }; }
+  return done(g.target, "user.progress", `${count} ${count === 1 ? "lesson" : "lessons"} updated. XP unchanged.`, `${scope}: ${target}; ${status}; ${reason}`);
+}
+
+export async function updateLearningXp(_prev: FormState, formData: FormData): Promise<FormState> {
+  const g = await gate(formData);
+  if (!g.ok) return g.state;
+  const number = z.string().regex(/^\d+$/, "Enter a whole number").transform(Number).pipe(z.number().int().min(0).max(10_000_000));
+  const parsed = z.object({ xp: number, expectedXp: number, reason: correctionReason }).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  const { xp, expectedXp, reason } = parsed.data;
+  try { await editLearningXp(await getDb(), g.target.user._id, new ObjectId(g.target.admin.id), expectedXp, xp, reason); }
+  catch (error) { return { message: error instanceof Error ? error.message : "XP could not be updated. Try again." }; }
+  return done(g.target, "user.xp", `XP set to ${xp.toLocaleString("en-GB")}.`, `${expectedXp} → ${xp}; ${reason}`);
 }

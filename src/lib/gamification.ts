@@ -101,10 +101,10 @@ export function isReservedUsername(name: string): boolean {
   return parts.some((part) => [part, part.replace(/^\d+|\d+$/g, "")].filter(Boolean).some((x) => lookalikeForms(x).some((f) => RESERVED.has(f))));
 }
 
-/** Returns an error message, or null if the username is acceptable. Expects a lowercased value. */
-export function usernameProblem(name: string): string | null {
+/** Expects a lowercased value. Only authenticated admin creation may allow reserved names. */
+export function usernameProblem(name: string, { allowReserved = false }: { allowReserved?: boolean } = {}): string | null {
   if (name.length < 3 || name.length > 20) return "Usernames are 3–20 characters";
   if (!USERNAME_RE.test(name)) return "Use lowercase letters, numbers, - and _ (starting and ending with a letter or number)";
-  if (isReservedUsername(name)) return "That username is reserved";
+  if (!allowReserved && isReservedUsername(name)) return "That username is reserved";
   return null;
 }

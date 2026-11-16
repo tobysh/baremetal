@@ -16,6 +16,8 @@ export type UserDoc = {
   username?: string;
   /** Total XP, kept in step with passed lessons (see progress.ts / scripts/recompute-xp.mts). */
   xp?: number;
+  /** Signed manual XP corrections, preserved when earned XP is rebuilt. */
+  adminXpAdjustment?: number;
   /** Whether the profile appears on /u/<username> and the leaderboard. */
   profilePublic?: boolean;
   /** IANA time zone name; weeks for the weekly rhythm start on Monday in this zone. Unset until first seen. */
@@ -79,6 +81,10 @@ export type ProgressDoc = {
   xpAwarded?: number;
   /** A first pass whose XP decision was interrupted and needs reconciliation. */
   xpPending?: boolean;
+  /** An admin changed a previously settled completion. Keep its historical XP; never award it again. */
+  xpSettledByAdmin?: boolean;
+  xpSettledAt?: Date;
+  adminProgressEdit?: { by: ObjectId; at: Date; reason: string };
   /** First pass happened faster than a person can learn (see PASS_PACE), so no XP was granted. */
   xpWithheld?: boolean;
   /** Why XP was withheld: too many passes too fast, the rolling daily cap, or solved faster than the difficulty's floor. Reviewed with scripts/flagged-accounts.mts. */

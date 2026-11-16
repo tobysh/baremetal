@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 
 export default function SecurityPage({ searchParams }: PageProps<"/admin/security">) {
   return (
-    <Container className="py-12">
+    <Container className="max-w-[80rem] py-6">
       <h1 className="display text-3xl font-bold">Security log</h1>
       <p className="mt-2 text-muted">Sign-in events are kept 90 days; admin actions one year. IP addresses are shown as a short keyed hash.</p>
       <Suspense fallback={<Skeleton className="mt-8 h-96" />}>

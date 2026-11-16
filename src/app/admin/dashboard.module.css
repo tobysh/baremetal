@@ -1,0 +1,40 @@
+/* Admin rhythm: 4px base; 16px rows, 24px sections, 32px groups.
+   Theme colours come from globals.css. Breakpoints match Tailwind sm/lg. */
+.dashboard { --admin-gap: 1.5rem; display: grid; gap: var(--admin-gap); min-width: 0; }
+.dashboard h2 { font-size: 1rem; line-height: 1.5; font-weight: 600; }
+.dashboard section, .tables > *, .metrics > * { min-width: 0; }
+.dashboard p, .dashboard li { overflow-wrap: anywhere; }
+.section { border-top: 1px solid var(--border); padding-top: var(--admin-gap); }
+.metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin: 1rem 0; }
+.metrics > div { padding: .75rem 1rem; border: 1px solid var(--border); border-radius: .5rem; background: var(--surface); }
+.metrics dt { font-size: .8125rem; color: var(--muted); }
+.metrics dd { margin-top: .25rem; font-size: 1.875rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.metrics dd.metricDetail { font-size: .875rem; font-weight: 400; line-height: 1.5; }
+.tables { display: grid; gap: var(--admin-gap); }
+.dashboard table { table-layout: fixed; }
+.dashboard th:last-child, .dashboard td:last-child { width: 30%; padding-left: .75rem; overflow-wrap: anywhere; }
+.statusList li { display: grid; gap: .25rem .75rem; padding: .625rem 0; border-bottom: 1px solid var(--border); font-size: .8125rem; }
+.statusList strong { font-weight: 500; }
+.dashboard summary { cursor: pointer; padding: .75rem 0; font-size: .875rem; color: var(--muted); }
+.dashboard :is(a, button, summary):focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 2px; }
+.empty { padding: 1rem; border: 1px solid var(--border); border-radius: .5rem; background: var(--surface); }
+.empty p { margin-top: .375rem; color: var(--muted); font-size: .875rem; }
+@media (min-width: 640px) {
+  .statusList li { grid-template-columns: 9rem 11rem minmax(0, 1fr); }
+}
+@media (min-width: 1024px) {
+  .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tables { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.navigation { display: flex; gap: 1.75rem; overflow-x: auto; border-bottom: 1px solid var(--border); }
+.navLink { position: relative; display: inline-flex; flex-shrink: 0; align-items: center; min-height: 44px; border-bottom: 2px solid transparent; color: var(--muted); font-size: .875rem; font-weight: 500; }
+.navLink:hover { color: var(--text); }
+.navLink[aria-current] { color: var(--accent); border-bottom-color: var(--accent); }
+.navLink:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.toolbar > p { margin-right: auto; font-size: .8125rem; }
+.secondaryButton { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; padding: .5rem .875rem; border: 1px solid var(--border); border-radius: .5rem; font-size: .8125rem; }
+.secondaryButton:hover { border-color: var(--accent); }
+.healthAlert a { max-width: 100%; overflow-wrap: anywhere; }
+.healthAlert { border: 1px solid var(--accent); border-radius: .5rem; background: var(--accent-soft); padding: .75rem 1rem; }

@@ -3,7 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { Card, Container, Skeleton } from "@/components/ui";
+import { Container, Skeleton } from "@/components/ui";
+import { getTracks } from "@/lib/curriculum";
+import { getProgressMap } from "@/lib/progress";
+import { LearningEditor } from "../../learning-forms";
 import { getAdminUser, listAdminAudit } from "@/lib/admin";
 import { requireAdmin } from "@/lib/auth";
 import { fmt, StatusBadge } from "../../admin-ui";
@@ -13,7 +16,7 @@ export const metadata: Metadata = { title: "Admin: account", description: "Accou
 
 export default function UserPage({ params }: PageProps<"/admin/users/[id]">) {
   return (
-    <Container className="py-12">
+    <Container className="max-w-[80rem] py-6">
       <p className="text-sm"><Link href="/admin/users" className="text-accent underline underline-offset-2">All users</Link></p>
       <Suspense fallback={<Skeleton className="mt-6 h-96" />}>
         <UserBody params={params} />
@@ -29,6 +32,8 @@ async function UserBody({ params }: { params: PageProps<"/admin/users/[id]">["pa
   const [u, audit] = await Promise.all([getAdminUser(id), listAdminAudit({ targetId: id, limit: 20 })]);
   if (!u) notFound();
   const editable = u.role !== "admin" && u.id !== admin.id;
+  const progress = editable ? await getProgressMap(id) : new Map();
+  const courses = editable ? getTracks().map((t) => ({ slug: t.slug, title: t.title, lessons: t.lessons.map((l) => ({ id: l.exercise.id, title: l.title, passed: progress.get(l.exercise.id)?.status === "passed" })) })) : [];
   const rows: [string, string][] = [
     ["Email", `${u.email}${u.emailVerified ? "" : " (not verified)"}`],
     ["Name", u.name],
@@ -54,7 +59,7 @@ async function UserBody({ params }: { params: PageProps<"/admin/users/[id]">["pa
           {u.suspension.reason ? `. Note: ${u.suspension.reason}` : ""}
         </p>
       )}
-      <Card as="section" className="p-6">
+      <section className="min-w-0 border-t border-border pt-5">
         <h2 className="sr-only">Details</h2>
         <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
           {rows.map(([k, v]) => (
@@ -64,10 +69,10 @@ async function UserBody({ params }: { params: PageProps<"/admin/users/[id]">["pa
             </div>
           ))}
         </dl>
-      </Card>
+      </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card as="section" className="p-6">
+        <section className="min-w-0 border-t border-border pt-5">
           <h2 className="display-sm font-semibold">Progress</h2>
           {u.progress.tracks.length === 0 ? <p className="mt-3 text-sm text-muted">No track started yet.</p> : (
             <ul className="mt-3 space-y-1 text-sm">
@@ -91,9 +96,9 @@ async function UserBody({ params }: { params: PageProps<"/admin/users/[id]">["pa
           )}
           <p className="mt-4 text-sm text-muted">Tutor questions: {u.progress.tutorQuestions}</p>
           {u.profilePublic && u.username && <p className="mt-2 text-sm"><Link href={`/u/${u.username}`} className="text-accent underline underline-offset-2">Public profile</Link></p>}
-        </Card>
+        </section>
 
-        <Card as="section" className="p-6">
+        <section className="min-w-0 border-t border-border pt-5">
           <h2 className="display-sm font-semibold">Active sessions ({u.activeSessions})</h2>
           {u.sessions.length === 0 ? <p className="mt-3 text-sm text-muted">No active sessions.</p> : (
             <ul className="mt-3 space-y-3 text-sm">
@@ -109,18 +114,20 @@ async function UserBody({ params }: { params: PageProps<"/admin/users/[id]">["pa
             </ul>
           )}
           <p className="mt-3 text-xs text-muted">IP addresses are not stored with sessions; see security events for hashed addresses.</p>
-        </Card>
+        </section>
       </div>
 
-      <Card as="section" className="p-6">
+      {editable && <LearningEditor userId={u.id} xp={u.xp} courses={courses} />}
+
+      <section className="min-w-0 border-t border-border pt-5">
         <h2 className="display-sm font-semibold">Actions</h2>
         <div className="mt-4">
           {editable ? <UserActions userId={u.id} email={u.email} status={u.status} unverified={!u.emailVerified} /> : <p className="text-sm text-muted">Admin accounts can only be changed from the command line (<code>npm run make-admin</code>).</p>}
         </div>
-      </Card>
+      </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card as="section" className="p-6">
+        <section className="min-w-0 border-t border-border pt-5">
           <h2 className="display-sm font-semibold">Recent security events</h2>
           <p className="mt-1 text-sm"><Link href={`/admin/security?q=${encodeURIComponent(u.email)}`} className="text-accent underline underline-offset-2">All events for this user</Link></p>
           {u.events.length === 0 ? <p className="mt-3 text-sm text-muted">Nothing in the last 90 days.</p> : (
@@ -133,8 +140,8 @@ async function UserBody({ params }: { params: PageProps<"/admin/users/[id]">["pa
               ))}
             </ul>
           )}
-        </Card>
-        <Card as="section" className="p-6">
+        </section>
+        <section className="min-w-0 border-t border-border pt-5">
           <h2 className="display-sm font-semibold">Admin actions on this account</h2>
           <p className="mt-1 text-sm"><Link href={`/admin/security?q=${encodeURIComponent(u.email)}`} className="text-accent underline underline-offset-2">All events for this user</Link></p>
           {audit.length === 0 ? <p className="mt-3 text-sm text-muted">None recorded.</p> : (
@@ -147,7 +154,7 @@ async function UserBody({ params }: { params: PageProps<"/admin/users/[id]">["pa
               ))}
             </ul>
           )}
-        </Card>
+        </section>
       </div>
     </div>
   );

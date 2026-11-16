@@ -78,7 +78,7 @@ try {
   const unitFiles = (await readdir(path.join(app, "tests/unit"))).filter((file) => file.endsWith(".test.mts")).sort();
   await run(["--conditions=react-server", "--import", "tsx", "--test", ...unitFiles.map((file) => path.join("tests/unit", file))]);
   // Tests requiring no web server still use the same isolated database.
-  for (const script of ["scripts/auth-crypto-regression.mts", "scripts/tutor/cost-checks.mts", "scripts/tutor/leak-checks.mts", "scripts/tutor/reservation-checks.mts", "scripts/tutor/abort-checks.mts", "scripts/tutor/stream-guard-checks.mts", "scripts/checks/review.mts", "scripts/security/seals.mts", "scripts/security/accounting-health.mts", "scripts/security/backup-restore.mts", "scripts/security/integrity/assembly-driver.mts", "scripts/security/quick-fixes.mts", "scripts/security/xp-atomic.mts"]) {
+  for (const script of ["scripts/auth-crypto-regression.mts", "scripts/tutor/cost-checks.mts", "scripts/tutor/leak-checks.mts", "scripts/tutor/reservation-checks.mts", "scripts/tutor/abort-checks.mts", "scripts/tutor/stream-guard-checks.mts", "scripts/checks/review.mts", "scripts/security/seals.mts", "scripts/security/accounting-health.mts", "scripts/security/backup-restore.mts", "scripts/security/integrity/assembly-driver.mts", "scripts/security/quick-fixes.mts", "scripts/security/xp-atomic.mts", "scripts/checks/admin-learning.mts"]) {
     await run(["--conditions=react-server", "--import", "tsx", script]);
   }
   await run(["--import", "tsx", "scripts/security/markdown.mts"]);

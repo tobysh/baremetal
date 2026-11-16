@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { Card, Container, Skeleton } from "@/components/ui";
+import { Container, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { getLearningReport } from "@/lib/learning-report";
 import { getStuckReport, top, type StuckRow } from "@/lib/stuck";
@@ -10,14 +10,14 @@ import { getStuckReport, top, type StuckRow } from "@/lib/stuck";
 export const metadata: Metadata = {
   title: "Admin: where learners get stuck",
   description: "Lessons with the lowest pass rates, most attempts, most hints and most tutor use.",
-  alternates: { canonical: "/admin/stuck" },
+  alternates: { canonical: "/admin/learning" },
   robots: { index: false, follow: false },
 };
 
 export default function StuckPage() {
   return (
-    <Container className="py-12">
-      <h1 className="display text-3xl font-bold">Where learners get stuck</h1>
+    <Container className="max-w-[80rem] py-6">
+      <h1 className="display text-3xl font-bold">Learning</h1>
       <p className="mt-2 text-muted">
         <Link href="/admin" className="text-accent underline underline-offset-2">
           Back to analytics
@@ -66,11 +66,11 @@ async function StuckBody() {
     },
   ];
   return (
-    <div className="mt-8 space-y-6">
+    <div className="mt-6 space-y-6">
       <p className="text-sm text-muted">
         Lessons with fewer than {r.minLearners} learners are left out ({r.hidden} hidden), so no row describes one person. {r.rows.length} of {r.totalLessons} lessons are ranked.
       </p>
-      <section aria-labelledby="learning-cohorts" className="panel min-w-0 p-5">
+      <section aria-labelledby="learning-cohorts" className="min-w-0 border-t border-border pt-4">
         <h2 id="learning-cohorts" className="display-sm text-xl font-semibold">Learning cohorts</h2>
         <p className="mt-2 text-sm text-muted">Signed-in learners grouped by the UTC week they first started each course. Completion is cumulative; later learning activity means another recorded start or first pass 7–13 days after starting this course. It is a lower bound on activity, not login retention. No new tracking is collected.</p>
         <p className="mt-2 text-sm text-muted">{cohorts.hidden} cohorts below {cohorts.minLearners} learners hidden. {cohorts.excluded} learner/course records excluded because start dates are incomplete or invalid. Time to first pass covers learners with a valid recorded pass date.</p>
@@ -84,9 +84,10 @@ async function StuckBody() {
           </tr>)}</tbody>
         </table></div>}
       </section>
+      <p className="text-sm text-muted">A low pass rate indicates incomplete lessons, not failed runs or abandonment. Rankings respect the minimum learner sample above.</p>
       <div className="grid gap-6 lg:grid-cols-2">
         {sections.map((s) => (
-          <Card key={s.title} as="section" className="p-6">
+          <section key={s.title} className="min-w-0 border-t border-border pt-4">
             <h2 className="display-sm font-semibold">{s.title}</h2>
             <p className="mt-1 text-sm text-muted">{s.note}</p>
             {s.rows.length === 0 ? (
@@ -96,28 +97,28 @@ async function StuckBody() {
                 <caption className="sr-only">{s.title}</caption>
                 <thead>
                   <tr className="text-left text-muted">
-                    <th scope="col" className="py-1.5 font-medium">Lesson</th>
+                    <th scope="col" className="py-2.5 font-medium">Lesson</th>
                     {s.cols.map(([h]) => (
-                      <th scope="col" key={h} className="py-1.5 text-right font-medium">{h}</th>
+                      <th scope="col" key={h} className="py-2.5 text-right font-medium">{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {s.rows.map((x) => (
                     <tr key={x.id} className="border-t border-border">
-                      <td className="py-1.5 pr-2">
+                      <td className="py-2.5 pr-2">
                         <Link href={x.href} className="underline underline-offset-2 hover:text-accent">{x.title}</Link>
                         <span className="block text-xs text-muted">{x.track}</span>
                       </td>
                       {s.cols.map(([h, f]) => (
-                        <td key={h} className="py-1.5 text-right tabular-nums">{f(x)}</td>
+                        <td key={h} className="py-2.5 text-right tabular-nums">{f(x)}</td>
                       ))}
                     </tr>
                   ))}
                 </tbody>
               </table>
             )}
-          </Card>
+          </section>
         ))}
       </div>
     </div>

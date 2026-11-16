@@ -37,8 +37,8 @@ type Ledger = { userId: ObjectId; source: "practice" | "challenge" | "lesson"; r
 type Plan = { xp: number; progress: { _id: ObjectId; set: Document; unset?: Document }[]; ledger: Ledger[]; reviews: { exerciseId: string; first: Date }[] };
 
 async function planUser(user: Document): Promise<Plan> {
-  const passed = await db.collection("progress").find({ userId: user._id, status: "passed" }, { projection: { exerciseId: 1, xpWithheld: 1, xpPending: 1, passedAt: 1 } }).toArray();
-  const plan: Plan = { xp: 0, progress: [], ledger: [], reviews: [] };
+  const passed = await db.collection("progress").find({ userId: user._id, $or: [{ status: "passed" }, { xpSettledByAdmin: true }] }, { projection: { exerciseId: 1, status: 1, xpWithheld: 1, xpPending: 1, passedAt: 1, xpAwarded: 1, xpSettledByAdmin: 1, xpSettledAt: 1 } }).toArray();
+  const plan: Plan = { xp: user.adminXpAdjustment ?? 0, progress: [], ledger: [], reviews: [] };
   for (const p of passed) {
     const set: Document = {};
     const unset: Document = {};
@@ -49,14 +49,15 @@ async function planUser(user: Document): Promise<Plan> {
       if (decision.flag) { set.xpWithheld = true; set.xpFlag = decision.flag; }
       unset.xpPending = "";
     }
-    const award = p.xpWithheld ? 0 : (xpByExercise.get(p.exerciseId) ?? 0);
+    const award = p.xpSettledByAdmin ? p.xpAwarded ?? 0 : p.xpWithheld ? 0 : (xpByExercise.get(p.exerciseId) ?? 0);
     set.xpAwarded = award;
     plan.xp += award;
     plan.progress.push({ _id: p._id, set, unset });
-    if (award > 0) plan.ledger.push({ userId: user._id, source: isPracticeId(p.exerciseId) ? "practice" : isChallengeId(p.exerciseId) ? "challenge" : "lesson", ref: p.exerciseId, xp: award, at: p.passedAt ?? new Date(0) });
+    if (award > 0) plan.ledger.push({ userId: user._id, source: isPracticeId(p.exerciseId) ? "practice" : isChallengeId(p.exerciseId) ? "challenge" : "lesson", ref: p.exerciseId, xp: award, at: p.xpSettledAt ?? p.passedAt ?? new Date(0) });
     // Make sure every passed lesson has a place in the review schedule.
-    if (!isChallengeId(p.exerciseId) && !isPracticeId(p.exerciseId) && xpByExercise.has(p.exerciseId)) plan.reviews.push({ exerciseId: p.exerciseId, first: p.passedAt ?? new Date() });
+    if (p.status === "passed" && !isChallengeId(p.exerciseId) && !isPracticeId(p.exerciseId) && xpByExercise.has(p.exerciseId)) plan.reviews.push({ exerciseId: p.exerciseId, first: p.passedAt ?? new Date() });
   }
+  if (plan.xp < 0) throw new Error(`XP corrections would produce a negative total for ${user._id}; review this account before recomputing.`);
   return plan;
 }
 
@@ -88,7 +89,7 @@ async function applyPlan(user: Document, plan: Plan, session?: ClientSession) {
 }
 
 let changed = 0;
-for await (const user of db.collection("users").find({}, { projection: { _id: 1, xp: 1, xpQuota: 1 } })) {
+for await (const user of db.collection("users").find({}, { projection: { _id: 1, xp: 1, xpQuota: 1, adminXpAdjustment: 1 } })) {
   const plan = await planUser(user);
   if (transactional) {
     const session = client.startSession();

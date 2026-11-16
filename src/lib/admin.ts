@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { connect } from "node:net";
 import { io } from "next/cache";
 import { ObjectId, type Filter } from "mongodb";
@@ -25,10 +26,14 @@ export type AdminAction =
   | "user.revoke_sessions"
   | "user.revoke_session"
   | "user.delete"
-  | "tutor.purge_answer";
+  | "tutor.purge_answer"
+  | "user.progress"
+  | "user.xp";
 
 export const ADMIN_ACTION_LABEL: Record<AdminAction, string> = {
   "user.create": "Created account",
+  "user.progress": "Changed learning progress",
+  "user.xp": "Adjusted XP",
   "user.reset_link": "Sent password reset link",
   "user.resend_verification": "Resent verification email",
   "user.lock": "Locked account",
@@ -418,7 +423,7 @@ function probeSocket(path: string): Promise<boolean> {
   });
 }
 
-export async function getSystemHealth(): Promise<Health> {
+export const getSystemHealth = cache(async function getSystemHealth(): Promise<Health> {
   await io();
   const started = Date.now();
   const db = await getDb();
@@ -451,7 +456,7 @@ export async function getSystemHealth(): Promise<Health> {
     secret: { ok: (process.env.AUTH_SECRET?.length ?? 0) >= 32 },
     accounts: { total, unverified, suspended, adminsWithout2fa: admins.filter((a) => !a.twoFactor?.enabled).length },
   };
-}
+});
 
 // ---------- Tutor cost ----------
 

@@ -23,7 +23,7 @@ async function NavWithHealth() {
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <Container className="pt-8">
+      <Container className="max-w-[80rem] pt-5">
         <Suspense fallback={<Skeleton className="h-10" />}>
           <NavWithHealth />
         </Suspense>

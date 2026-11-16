@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { ObjectId } from "mongodb";
 
+import { withLearningWriteLock } from "./learning-write-lock";
 import { getDb } from "./db";
 import { REVIEW_INTERVALS_DAYS } from "./progress-constants";
 import { dueAfter } from "./review-math";
@@ -71,6 +72,10 @@ export const PRACTICE_MIN_SOLVE_MS = 4_000;
 /** A claimed first pass is recorded before its atomic per-user XP decision.
  * A crash between those writes leaves xpPending for administrative reconciliation. */
 export async function recordAttempt(o: AttemptInput): Promise<AttemptOutcome> {
+  return withLearningWriteLock(await getDb(), new ObjectId(o.userId), () => recordAttemptLocked(o));
+}
+
+async function recordAttemptLocked(o: AttemptInput): Promise<AttemptOutcome> {
   const now = new Date();
   const c = await col();
   const userId = new ObjectId(o.userId);
@@ -84,6 +89,14 @@ export async function recordAttempt(o: AttemptInput): Promise<AttemptOutcome> {
   const after = attemptUpdate.value;
   if (!o.passed) {
     await c.updateOne({ ...filter, startKnown: false }, { $set: { startKnown: true } });
+    return { firstPass: false, xpAwarded: 0, totalXp: null };
+  }
+
+  // Resetting progress never makes an already settled pass eligible for another XP award.
+  if (after?.xpSettledByAdmin) {
+    const changed = await c.updateOne({ ...filter, status: { $ne: "passed" } },
+      { $set: { status: "passed", passedAt: now, updatedAt: now } });
+    if (changed.modifiedCount) await scheduleFirstReview(userId, o.exerciseId, now);
     return { firstPass: false, xpAwarded: 0, totalXp: null };
   }
 

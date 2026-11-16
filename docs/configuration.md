@@ -89,3 +89,40 @@ Set on the broker/launcher units; names and status are in [shell-deployment.md](
 | `E2E_ORIGIN`, `TEST_BASE_URL`, `REGRESSION_PORT`, `LOAD_ORIGIN` | e2e, regression and load scripts |
 | `PLAYWRIGHT_CHROMIUM_EXECUTABLE` | Use an installed Chromium for `npm run test:browser` |
 | `BM_*` | Hostile-workload suite for the shell (`scripts/shell/hostile/README.md`) |
+
+## Admin dashboard
+
+The admin dashboard requires an admin account with two-factor authentication. Its
+Overview scans in this order: actionable health faults, core metrics and learner
+activity, traffic trends and datasets, tutor usage and spend, then an operations
+summary. Operations (`/admin?tab=operations`) expands the seven service checks and
+contains security counts and cached tutor answer inspection/removal. Date ranges
+(7, 30, 90 or 180 days) persist between views; daily CSV export uses the same range.
+Token and spend breakdowns, daily chart data and healthy checks use native keyboard
+accessible disclosures. Missing traffic datasets share one explanation listing each
+unavailable metric. Zero activity never generates a synthetic trend.
+
+Dashboard module inventory and presentation:
+
+| Module | Classification | Presentation |
+| --- | --- | --- |
+| Pageviews, daily visitors, sign-ups, lessons passed | KPI (4) | Unboxed responsive strip with prior-period comparison and observed event trends |
+| Database, SMTP, email queue, code runner, AI tutor, auth secret, accounts | Status (7) | Dense fault-first rows; healthy checks in details |
+| Daily pageviews and visitors | Chart (1) | Unboxed trend with disclosed data table; shared empty state when absent |
+| Top pages, top referrers, devices | Table (3) | Unboxed tables; unavailable datasets named in shared empty state |
+| Tutor tokens and cost estimate | Table/detail (2) | Concise usage/spend strip with full disclosed breakdowns |
+| Security events | Table (1) | Overview counts; full table in Operations |
+| Popular tutor answers | Detail / empty state (1) | Operations rows with reply disclosure and existing removal action |
+
+This replaces 19 independent bordered dashboard containers with sections and shared
+rules. Cached answer entries also use rows. Spacing uses a 4px base, 24px section
+gaps and compact rows; metrics use 30px tabular values and 13px labels. The shared
+theme supplies border, text, semantic status and focus colours in light and dark
+modes. Sections have no surface or radius; focus rings use a 2px radius. At 640px
+status rows become columns; at 1024px metric strips use four columns and datasets
+two columns. Narrow layouts use two metric columns and stacked status rows.
+
+Local code execution is explicitly a development-only condition. In production,
+a missing runner socket is a fault. Other missing configuration remains actionable
+in either environment. If data retrieval fails, the dashboard reports unknown
+health/analytics and offers a retry instead of displaying zeroes as measurements.
