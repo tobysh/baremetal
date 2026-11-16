@@ -492,7 +492,7 @@ export function Workspace({
           {/* Rendered right after Reset so the next Tab reaches Undo, though it is positioned over the page. */}
           {undoReset !== null && <UndoToast onUndo={() => { onChange(undoReset); setUndoReset(null); }} onDismiss={() => setUndoReset(null)} />}
           {busy && (
-            <button type="button" onClick={cancelRun} className="inline-flex h-11 items-center rounded-lg border border-border px-3 text-sm font-medium hover:bg-surface-2 sm:h-9">
+            <button type="button" onClick={cancelRun} className="inline-flex h-11 items-center rounded-lg border border-field px-3 text-sm font-medium hover:bg-surface-2 sm:h-9">
               Cancel
             </button>
           )}
@@ -503,7 +503,7 @@ export function Workspace({
               disabled={!!busy}
               title={`Compile and run your own main() (${mod}+Shift+Enter)`}
               aria-keyshortcuts={mod === "⌘" ? "Meta+Shift+Enter" : "Control+Shift+Enter"}
-              className={`inline-flex h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-surface-2 disabled:opacity-60 sm:h-9${ring("run")}`}
+              className={`inline-flex h-11 items-center gap-2 rounded-lg border border-field px-3 text-sm font-medium hover:bg-surface-2 disabled:opacity-60 sm:h-9${ring("run")}`}
             >
               {busy === "run" ? "Running…" : "Run"}
             </button>
@@ -514,7 +514,7 @@ export function Workspace({
                 onClick={retest}
                 disabled={!!busy}
                 title="Run the tests again"
-                className="inline-flex h-11 items-center rounded-lg border border-border px-3 text-sm font-medium hover:bg-surface-2 disabled:opacity-60 sm:h-9"
+                className="inline-flex h-11 items-center rounded-lg border border-field px-3 text-sm font-medium hover:bg-surface-2 disabled:opacity-60 sm:h-9"
               >
                 {busy === "test" ? "Testing…" : "Re-test"}
               </button>

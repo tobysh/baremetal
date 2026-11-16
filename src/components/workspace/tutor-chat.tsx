@@ -42,6 +42,9 @@ export function TutorChat({
   const [elapsed, setElapsed] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // The in-flight request, so Stop (and leaving the page) ends the call instead of leaving it running and billed.
+  const abortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
@@ -79,9 +82,13 @@ export function TutorChat({
     setInput("");
     setMessages((m) => [...m, { role: "user", content: message }, { role: "assistant", content: "" }]);
     track("tutor_open");
+    const controller = new AbortController();
+    abortRef.current = controller;
+    let reply = "";
     try {
       const res = await fetch("/api/tutor", {
         method: "POST",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ exerciseId, message, ...getContext() }),
       });
@@ -95,7 +102,6 @@ export function TutorChat({
       }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
-      let reply = "";
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -106,10 +112,14 @@ export function TutorChat({
       if (reply.includes(ERROR_MARKER)) throw new Error(reply.split(ERROR_MARKER)[1]);
       setAnnouncement("Tutor replied");
     } catch (e) {
-      setError((e as Error).message);
+      const stopped = (e as Error).name === "AbortError";
+      if (stopped) setAnnouncement("Stopped");
+      else setError((e as Error).message);
+      // Nothing arrived yet: take the question back out of the thread and into the box. A partial reply is kept.
       setMessages((m) => (m.at(-1)?.role === "assistant" && !m.at(-1)?.content ? m.slice(0, -2) : m));
-      setInput(message);
+      if (!stopped || !reply) setInput(message);
     } finally {
+      if (abortRef.current === controller) abortRef.current = null;
       setBusy(false);
     }
   }
@@ -223,6 +233,11 @@ export function TutorChat({
           <button type="submit" disabled={busy || !input.trim()} className="min-h-11 rounded-lg bg-accent px-3 text-sm font-medium text-accent-ink disabled:opacity-50 sm:h-9 sm:min-h-0">
             {busy ? "…" : "Send"}
           </button>
+          {busy && (
+            <button type="button" onClick={() => abortRef.current?.abort()} className="min-h-11 rounded-lg border border-field px-3 text-sm hover:bg-surface-2 sm:h-9 sm:min-h-0">
+              Stop
+            </button>
+          )}
           {messages.length > 0 && (confirmClear ? (
             <div className="flex items-center gap-1 text-xs">
               <button type="button" onClick={clear} className="min-h-11 rounded-md px-2 text-err hover:bg-err-soft sm:min-h-8">Delete</button>
