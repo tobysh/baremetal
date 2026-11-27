@@ -1,0 +1,15 @@
+{
+  "kind": "choice",
+  "prompt": "You changed a writable root-run job's command and `POST /backup/run` returned `202`. Which of these must hold before you report a finding (select all that apply)?",
+  "choices": [
+    "`GET /root/proof` returned 200 with a `LAB-PROOF:` body",
+    "The run returned 202",
+    "A fresh `GET /backup/config` equals the original and a fresh `GET /identity` says `user`",
+    "The `PUT` that restored the config returned 200"
+  ],
+  "answer": [
+    0,
+    2
+  ],
+  "explain": "Impact is shown by the root-only marker, not by the run status, and cleanup is shown by fresh reads of the state, not by the status of the restoring request. A server can accept a restore and still leave the changed value in place."
+}

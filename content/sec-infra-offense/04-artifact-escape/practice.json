@@ -1,0 +1,12 @@
+{
+  "kind": "choice",
+  "prompt": "The vulnerable server checks that the raw requested path starts with `/srv/artifacts/` and only then resolves `..`. Which request escapes the root and reaches `/private/key`?",
+  "choices": [
+    "`/private/key`",
+    "`/srv/artifacts/../../private/key`",
+    "`/private/key/../srv/artifacts`",
+    "`/srv/artifacts/private/key`"
+  ],
+  "answer": 1,
+  "explain": "It starts with the allowed prefix, so the raw check passes. Resolving `..` twice leaves `/srv/artifacts` and then `/srv`, ending at `/`, so the rest names `/private/key`. The first choice fails the raw prefix check; the last stays inside the root. A patched server resolves first and would refuse it."
+}

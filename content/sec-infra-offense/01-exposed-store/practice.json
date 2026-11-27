@@ -1,0 +1,12 @@
+{
+  "kind": "choice",
+  "prompt": "A scan of the lab shows a port whose banner is `labkv/1.0`. Which of these is evidence of an **exposed data store** (select all that apply)?",
+  "choices": [
+    "The banner says `labkv/1.0`",
+    "`GET /keys` returns 200 with a list of key names and no token was sent",
+    "`GET /value/<key>` returns 200 with a `LAB-PROOF:` body and no token was sent",
+    "The port number is a common one for key-value stores"
+  ],
+  "answer": [1, 2],
+  "explain": "A banner and a port number are clues that tell you where to look. Unauthenticated access to the key list and to a protected value is the finding. Only the value carrying a fresh marker proves the data was actually readable."
+}

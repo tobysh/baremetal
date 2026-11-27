@@ -1,0 +1,13 @@
+{
+  "kind": "predict",
+  "prompt": "The toy agent interprets `\"backup \" + label`, split on `;`. You send the label below. What is the agent's last emitted proof afterwards?",
+  "code": "label = \"nightly; emit LAB-PROOF:r1\"\n\n// interpreted string:\n// backup nightly; emit LAB-PROOF:r1",
+  "choices": [
+    "Nothing: `backup nightly; emit LAB-PROOF:r1` is one backup command",
+    "`LAB-PROOF:r1`, because the semicolon starts a second command",
+    "`nightly`",
+    "`backup nightly`"
+  ],
+  "answer": 1,
+  "explain": "The semicolon ends the first command, so ` emit LAB-PROOF:r1` is interpreted as its own command. A patched agent treats the whole label as data and would emit nothing, which is why you must read `/last-proof` instead of trusting the job reply."
+}
