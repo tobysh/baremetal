@@ -19,6 +19,7 @@ content/
                             — or —  driver.c (C/assembly; external transcript verdict, see below)
       challenge.md          optional harder variant (see below)
       challenge-starter.<ext>, challenge-solution.<ext>, challenge-tests.<ext> | challenge-cases.json
+  paths.json                the recommended long courses, built from core tracks (see "Recommended long courses")
   legal/                    Terms, Privacy and Cookie notices (rendered at /terms, /privacy, /cookies)
   .lesson-ids.json          snapshot of published lesson ids (see "Stable ids")
 ```
@@ -38,14 +39,47 @@ The `//` comments below are explanatory only; real JSON can't contain them.
   "language": "c",              // c | rust | go | asm | kernel
   "path": "c",                  // start | c | rust | go | low | security  (src/lib/curriculum/paths.ts)
   "order": 1,                   // position within the path; unique per path, and a prerequisite in the same path must have a lower order
-  "core": true,                 // optional; marks the main route through the path (shown as "Core course"), everything else is an elective
+  "core": true,                 // optional; a chapter of a recommended long course (content/paths.json); everything else is a specialist course
   "prerequisite": "c-data",     // optional track slug; recommendations and the course map use it
   "outcomes": ["Concrete things a learner can do after finishing."],
   "draft": true                 // optional; hides the whole course (see "Drafts")
 }
 ```
 
-The track slug is the folder name. `npm run verify:content` validates prerequisites (missing slugs and cycles fail).
+The track slug is the folder name (`path` is reserved: it is the `/learn/path/<course>` route). `npm run verify:content` validates prerequisites (missing slugs and cycles fail).
+
+## Recommended long courses (`content/paths.json`)
+
+The catalogue at `/learn` opens on a few long courses, one per path, and lists the rest as specialist courses. A long course owns no lessons: its chapters are existing core tracks, in order, so lesson ids, lesson URLs and progress are those of the tracks, and a pass counts in both places. Each course has a page at `/learn/path/<id>` with combined progress and a Continue button, and each chapter's track page says "Part N of <course>".
+
+```jsonc
+{
+  "courses": [
+    {
+      "id": "rust",                       // URL segment, lowercase kebab-case
+      "path": "rust",                     // a path id from paths.ts
+      "title": "Rust: Ownership to Fearless Concurrency",
+      "summary": "One or two sentences (card text and meta description).",
+      "description": "A paragraph for the course page.",
+      "outcomes": ["Concrete things a learner can do after finishing."],
+      "prerequisite": "c-memory",         // optional track slug, shown as advice before the course starts
+      "chapters": [
+        { "track": "first-steps", "optional": true },   // offered to beginners, not counted in totals or progress
+        { "track": "rust-foundations" },
+        { "track": "rust-traits" }
+      ]
+    }
+  ]
+}
+```
+
+Rules, checked when the curriculum loads (so `npm run dev`, `verify:content` and `check:learning` all fail on a mistake):
+
+- Every chapter must be a track with `"core": true`, and every core track must be a required (non-optional) chapter of exactly one course. Making a track core therefore means adding it to a course here, and the reverse.
+- Chapters from the same path must follow their `order`. A chapter whose track is a draft is skipped; an unknown slug is an error.
+- Required chapters are numbered from 1; an optional chapter is shown as "Before you start (optional)".
+- After a learner finishes a required chapter, the recommendation is the course's next unfinished chapter (`nextCourse` in `src/lib/learning.ts`), not the next specialist course in the path. After the last chapter it falls back to the path's next course whose prerequisite is done.
+- On a long-course page a chapter whose track `prerequisite` is outside the earlier chapters (for example the kernel chapter needing Systems Programming in C) shows it as "Best after ...".
 
 ## `lesson.md`
 
@@ -120,6 +154,8 @@ educational quality or learning outcomes.
 ## `task.md` and `hints.md`
 
 `task.md` states exactly what to write: function signatures, input and output formats, edge cases the tests will exercise. Everything the hidden tests demand must be derivable from the task.
+
+The task strip above the editor shows the task's first paragraph and, when that paragraph ends in a colon, the block it introduces if it is short (a code block of up to 8 lines, up to 4 list items, at most 280 characters); the rest is behind "View task". So open with the objective, and put a short expected output right after an introducing colon.
 
 `hints.md` needs **at least two hints**, ordered from a nudge to nearly the answer, separated by a line containing only `===`. They are served one at a time through `/api/hint`. Hints should not paste the full solution.
 
@@ -301,7 +337,7 @@ Security lessons use **synthetic data and simulated systems only**: fictional ta
 npm run verify:content -- <track>   # every solution passes; every starter compiles but fails; summaries ≤ 160 chars; ≥ 2 hints; ids unique
 npm run verify:content              # the whole curriculum (needs gcc, rustc, go, bubblewrap, qemu-system-x86_64)
 npm run check:ids                   # no published id disappeared
-npm run check:learning              # prerequisites and recommendations still resolve
+npm run check:learning              # prerequisites, recommendations and long courses still resolve
 npm run check:curriculum            # draft isolation and strict loading
 ```
 

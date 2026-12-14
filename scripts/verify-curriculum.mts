@@ -9,8 +9,10 @@ import { referenceTranscript, testExercise } from "../src/lib/runner";
 import { toPublicExercise } from "../src/lib/curriculum/types";
 
 import { validateLearningPaths } from "../src/lib/learning";
+import { getLongCourses } from "../src/lib/curriculum/long-courses";
 
 validateLearningPaths(getTracks());
+getLongCourses(getTracks()); // validates content/paths.json against the tracks' core flags
 const only = process.argv[2];
 let failed = 0;
 const ids = new Set<string>();

@@ -59,7 +59,7 @@ docs/                    this documentation
 
 | Area | Files | Notes |
 |---|---|---|
-| Curriculum | `curriculum/index.ts`, `types.ts`, `paths.ts`, `learning.ts` | Loads and validates `content/`; `learning.ts` computes recommendations and prerequisite checks |
+| Curriculum | `curriculum/index.ts`, `types.ts`, `paths.ts`, `long-courses.ts`, `learning.ts` | Loads and validates `content/`; `long-courses.ts` resolves the recommended long courses in `content/paths.json`; `learning.ts` computes recommendations and prerequisite checks |
 | Execution | `runner-client.ts`, `runner-protocol.ts`, `runner-engine.ts`, `runner-resources.ts`, `runner-types.ts`, `runner.ts` | Client used by the web app, wire protocol (zod-validated), the sandbox engine, per-job cgroups. `runner.ts` is a thin re-export of the engine for scripts |
 | Accounts | `auth.ts`, `crypto.ts`, `totp.ts`, `captcha.ts`, `password*.ts`, `email.ts`, `redirects.ts`, `consent.ts` | scrypt, hashed session tokens, TOTP, lockouts, PoW CAPTCHA, encrypted email queue |
 | HTTP hardening | `http.ts`, `rate-limit.ts`, `security.ts` | `sameOrigin`, bounded `readJson`, per-key rate limits, trusted-proxy IP handling |
@@ -79,6 +79,7 @@ Everything a learner sees comes from files under `content/<track>/`. `src/lib/cu
 - **Lesson ids (`track/slug`) are progress keys.** `content/.lesson-ids.json` is a snapshot, and `npm run check:ids` fails if a published id disappears. Renumbering folder prefixes is safe; changing a slug or `id:` loses learner progress.
 - **Drafts.** `"draft": true` in `track.json` (whole course) or `draft: true` in a lesson's frontmatter keeps unfinished work on disk but out of the catalogue, search, recommendations, static routes and exercise lookup. Missing files in *published* content are hard errors, by design.
 - **Paths.** Tracks group into learning paths (`start`, `c`, `rust`, `go`, `low`, `security`) via `path` and `order` in `track.json`; `paths.ts` defines the list. Optional `prerequisite` links drive recommendations and are validated at verification time.
+- **Long courses.** `content/paths.json` composes one recommended long course per path from the core tracks, in order (`src/lib/curriculum/long-courses.ts`, page `/learn/path/[course]`). A long course has no lessons or progress of its own: it reads the chapters' progress documents, so nothing about ids or URLs changes. Non-core tracks are the "Specialist" courses. See [content-authoring.md](content-authoring.md#recommended-long-courses-contentpathsjson).
 - **Challenges.** A lesson can carry an optional harder variant (`challenge.md`, `challenge-*` files). Its exercise id is `<lesson id>#challenge` and it is stored as an ordinary progress document.
 
 ## Running learner code
@@ -161,7 +162,8 @@ This repo uses Cache Components, partial prerendering and Turbopack, and **Next 
 - **Lesson layout** (`workspace/lesson-layout.tsx`): below 1024px the lesson text and the code workspace are two tabs ("Read lesson", "Code & feedback"), and a horizontal swipe on the text or panels switches them (touches starting in the editor, code blocks or form fields are ignored). Desktop keeps the resizable split pane.
 - **Symbol bar** (`workspace/symbol-bar.tsx`, `snippets.ts`): on coarse-pointer devices, while the editor is focused and no hardware keyboard has been detected (a modifier chord or navigation key; in memory only, nothing stored), a toolbar is docked above the on-screen keyboard using `visualViewport`. It has snippet chips per language (CodeMirror snippets with tab stops; the Tab key jumps to the next stop), symbols, Tab, undo/redo and a drag pad that moves the caret. The editor also turns off autocapitalise/autocorrect/spellcheck.
 - **Help sheet** (`workspace/help-sheet.tsx`): a phone-only floating "Help" button opens a bottom sheet with the authored hints and one-tap tutor prompts.
-- **Lesson-type filter**: `/learn` and `/learn/[track]` take `?type=` (validated by `parseTypeFilter`). Both pages always render the full catalogue; a small Suspense-wrapped part reads the param and emits CSS that hides non-matching courses or lessons, so the pages stay cacheable and indexable. Types with no lessons get no chip, and canonicals ignore filter params. Each syllabus row shows its types as icon plus text.
+- **Catalogue tabs**: `/learn` takes `?view=` (`specialist` or `all`; the default is the recommended long courses). Old filter links without a view open "All courses". The page renders the long-course cards and the full catalogue every time; a Suspense-wrapped part reads the param, marks the active tab and emits CSS that hides the other panel (and, on Specialist, core tracks and paths with no specialist course). Nothing is stored; the tab lives only in the URL.
+- **Lesson-type filter**: `/learn` (on the Specialist and All courses tabs) and `/learn/[track]` take `?type=` (validated by `parseTypeFilter`). Both pages always render the full catalogue; a small Suspense-wrapped part reads the param and emits CSS that hides non-matching courses or lessons, so the pages stay cacheable and indexable. Types with no lessons get no chip, and canonicals ignore filter and view params. Each syllabus row shows its types as icon plus text.
 
 ## Theme
 

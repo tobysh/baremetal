@@ -1,6 +1,7 @@
 import { Badge, ButtonLink, ProgressBar } from "@/components/ui";
 import { lessonPath } from "@/lib/curriculum";
 import { unfinishedLesson } from "@/lib/learning";
+import { longCourseState, type LongCourse } from "@/lib/curriculum/long-courses";
 import type { Track } from "@/lib/curriculum/types";
 import type { ProgressDoc } from "@/lib/models";
 
@@ -24,6 +25,28 @@ export function CourseProgress({ track, progress = new Map(), signedIn = true }:
         <ProgressBar value={state.done / Math.max(1, track.lessons.length)} label={`${track.title} progress`} />
       </>}
       {state.next && <ButtonLink href={lessonPath(track.slug, state.next.slug)} variant={state.started && !state.complete ? "primary" : "secondary"} className="w-full">{state.action}<span aria-hidden="true"> →</span></ButtonLink>}
+    </div>
+  );
+}
+
+/** Combined progress over a long course's required chapters, and the button to its next unfinished lesson. */
+export function LongCourseProgress({ course, progress = new Map(), signedIn = true }: { course: LongCourse; progress?: Map<string, ProgressDoc>; signedIn?: boolean }) {
+  const state = longCourseState(course, progress);
+  return (
+    <div className="space-y-4">
+      {signedIn && <>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <Badge tone={state.complete ? "ok" : state.started ? "accent" : "neutral"}>{state.status}</Badge>
+          <span className="text-muted tabular-nums">{state.done} / {state.total} lessons</span>
+        </div>
+        <ProgressBar value={state.done / Math.max(1, state.total)} label={`${course.title} progress`} />
+      </>}
+      {state.next && <>
+        <ButtonLink href={lessonPath(state.next.track.slug, state.next.lesson.slug)} variant={state.started && !state.complete ? "primary" : "secondary"} className="w-full">
+          {state.action}<span aria-hidden="true"> →</span>
+        </ButtonLink>
+        {state.started && !state.complete && <p className="text-sm text-text-2">Next: <span className="font-medium text-text">{state.next.lesson.title}</span> <span className="text-muted">({state.next.track.title})</span></p>}
+      </>}
     </div>
   );
 }

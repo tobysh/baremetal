@@ -12,6 +12,7 @@ import { DifficultyBadge } from "@/components/gamification";
 import { Badge, Container, Skeleton } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { getTrack, getTracks, lessonPath } from "@/lib/curriculum";
+import { longCourseOf, longCoursePath, optionalIn } from "@/lib/curriculum/long-courses";
 import { unfinishedLesson } from "@/lib/learning";
 import { getProgressMap } from "@/lib/progress";
 import { SITE, absoluteUrl } from "@/lib/site";
@@ -47,6 +48,8 @@ async function TrackContent({ params, searchParams }: { params: PageProps<"/lear
   const tracks = getTracks();
   const prereq = track.prerequisite ? tracks.find((t) => t.slug === track.prerequisite) : undefined;
   const totalMinutes = track.lessons.reduce((m, l) => m + l.minutes, 0);
+  const owner = longCourseOf(track.slug);
+  const alsoIn = optionalIn(track.slug);
 
   return (
     <Container className="py-8 sm:py-12">
@@ -72,7 +75,8 @@ async function TrackContent({ params, searchParams }: { params: PageProps<"/lear
             "@type": "BreadcrumbList",
             itemListElement: [
               { "@type": "ListItem", position: 1, name: "Courses", item: absoluteUrl("/learn") },
-              { "@type": "ListItem", position: 2, name: track.title, item: absoluteUrl(`/learn/${track.slug}`) },
+              ...(owner ? [{ "@type": "ListItem", position: 2, name: owner.course.title, item: absoluteUrl(longCoursePath(owner.course.id)) }] : []),
+              { "@type": "ListItem", position: owner ? 3 : 2, name: track.title, item: absoluteUrl(`/learn/${track.slug}`) },
             ],
           },
         ]}
@@ -81,18 +85,24 @@ async function TrackContent({ params, searchParams }: { params: PageProps<"/lear
         <Link href="/learn" className="hover:text-text">
           Courses
         </Link>{" "}
-        / <span aria-current="page">{track.title}</span>
+        / {owner && <><Link href={longCoursePath(owner.course.id)} className="hover:text-text">{owner.course.title}</Link> / </>}<span aria-current="page">{track.title}</span>
       </nav>
       <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-14">
         <div>
           <div className="flex flex-wrap gap-2">
-            {track.core && <Badge tone="accent">Core course</Badge>}
+            {owner ? <Badge tone="accent">Part {owner.part} of {owner.of}</Badge> : <Badge>Specialist course</Badge>}
             <Badge>{track.level}</Badge>
             <Badge>{LANGUAGE_LABEL[track.language]}</Badge>
             <Badge>{track.lessons.length} lessons</Badge>
           </div>
           <h1 className="display mt-4 text-3xl font-bold sm:text-4xl">{track.title}</h1>
           <p className="mt-4 max-w-2xl text-lg text-muted">{track.description}</p>
+          {owner && (
+            <p className="mt-4 max-w-2xl rounded-xl border border-border bg-accent-soft px-4 py-3 text-sm text-text-2">
+              Part {owner.part} of <Link className="font-medium text-accent underline underline-offset-2" href={longCoursePath(owner.course.id)}>{owner.course.title}</Link>, one of our recommended long courses.
+              {alsoIn.length > 0 && <> It is also the optional first chapter of {alsoIn.map((c, i) => <span key={c.id}>{i > 0 && (i === alsoIn.length - 1 ? " and " : ", ")}<Link className="text-accent underline underline-offset-2" href={longCoursePath(c.id)}>{c.title}</Link></span>)}, for anyone who has never programmed.</>}
+            </p>
+          )}
           <section className="mt-6" aria-label="What you will learn"><h2 className="display-sm text-lg font-semibold">What you will be able to do</h2><ul className="mt-2 list-disc space-y-2 pl-5 text-text-2">{track.outcomes.map((outcome) => <li key={outcome}>{outcome}</li>)}</ul></section>
           {prereq && (
             <p className="mt-4 text-sm text-muted">

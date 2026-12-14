@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { getTracks, lessonPath } from "@/lib/curriculum";
+import { getLongCourses, longCoursePath } from "@/lib/curriculum/long-courses";
 import { absoluteUrl } from "@/lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -7,6 +8,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: absoluteUrl("/"), changeFrequency: "weekly", priority: 1 },
     { url: absoluteUrl("/learn"), changeFrequency: "weekly", priority: 0.9 },
+    ...getLongCourses(tracks).map((c) => ({ url: absoluteUrl(longCoursePath(c.id)), changeFrequency: "monthly" as const, priority: 0.85 })),
     ...tracks.map((t) => ({ url: absoluteUrl(`/learn/${t.slug}`), changeFrequency: "monthly" as const, priority: 0.8 })),
     ...tracks.flatMap((t) => t.lessons.map((l) => ({ url: absoluteUrl(lessonPath(t.slug, l.slug)), changeFrequency: "monthly" as const, priority: 0.7 }))),
     { url: absoluteUrl("/signup"), changeFrequency: "yearly", priority: 0.5 },
