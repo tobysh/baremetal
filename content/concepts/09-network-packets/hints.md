@@ -1,3 +1,3 @@
-Which one resends lost pieces?
+An array of strings indexed by packet number does the sorting for you.
 ===
-Use `if` and `else`.
+An empty slot is one whose first character is 0.

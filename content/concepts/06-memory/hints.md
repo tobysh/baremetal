@@ -1,3 +1,3 @@
-Check both ends.
+`count` is both how many items there are and the next free position.
 ===
-Combine two comparisons with `&&`.
+Check for full or empty before touching the array.

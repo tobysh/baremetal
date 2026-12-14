@@ -1,3 +1,3 @@
-Only protected things need the kernel.
+Each turn runs the smaller of the slice and what the task still needs.
 ===
-Use `if` and `else`.
+Count how many tasks are unfinished and loop until that is zero.

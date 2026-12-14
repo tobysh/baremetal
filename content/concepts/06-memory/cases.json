@@ -1,37 +1,17 @@
 [
   {
-    "name": "index = 2",
-    "set": {
-      "index": "2"
-    },
-    "expected": "inside\n"
+    "name": "last in, first out",
+    "stdin": "push 1\npush 2\npush 3\npop\npop\npop\n",
+    "expected": "3\n2\n1\n"
   },
   {
-    "name": "index = 0",
-    "set": {
-      "index": "0"
-    },
-    "expected": "inside\n"
+    "name": "too many",
+    "stdin": "push 1\npush 2\npush 3\npush 4\npush 5\npop\n",
+    "expected": "overflow\n4\n"
   },
   {
-    "name": "index = 3",
-    "set": {
-      "index": "3"
-    },
-    "expected": "inside\n"
-  },
-  {
-    "name": "index = 4",
-    "set": {
-      "index": "4"
-    },
-    "expected": "outside\n"
-  },
-  {
-    "name": "index = -1",
-    "set": {
-      "index": "-1"
-    },
-    "expected": "outside\n"
+    "name": "empty",
+    "stdin": "pop\npush 9\npop\npop\n",
+    "expected": "empty\n9\nempty\n"
   }
 ]

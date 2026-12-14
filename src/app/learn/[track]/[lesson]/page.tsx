@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { JsonLd } from "@/components/json-ld";
 import { LessonSkeleton } from "@/components/skeletons";
 import { Markdown } from "@/components/markdown";
+import { HelpfulLessons } from "@/components/helpful-lessons";
 import { DifficultyBadge } from "@/components/gamification";
 import { Badge, ProgressBar, Skeleton } from "@/components/ui";
 import { LessonWorkspace } from "@/components/workspace/lesson-workspace";
@@ -22,6 +23,7 @@ import { recommendLearning } from "@/lib/learning";
 import { getProgress, getProgressMap, getReviewFor, getTutorThread } from "@/lib/progress";
 import { SITE, absoluteUrl } from "@/lib/site";
 import { LANGUAGE_LABEL } from "@/lib/curriculum/types";
+import type { Helpful } from "@/lib/curriculum/learning-metadata";
 
 export function generateStaticParams() {
   return getTracks().flatMap((t) => t.lessons.map((l) => ({ track: t.slug, lesson: l.slug })));
@@ -121,6 +123,11 @@ async function Lesson({ params, searchParams }: { params: PageProps<"/learn/[tra
           <div className="mt-3 max-w-xs"><ProgressBar value={(index + 1) / track.lessons.length} label={`Lesson ${index + 1} of ${track.lessons.length} in ${track.title}`} /></div>
           <h1 className="display mt-3 text-3xl font-bold">{lesson.title}</h1>
           <p className="mt-2 text-muted">{lesson.summary}</p>
+          {lesson.learning?.helpful && (
+            <Suspense fallback={<HelpfulLessons items={lesson.learning.helpful} />}>
+              <PersonalHelpfulLessons items={lesson.learning.helpful} />
+            </Suspense>
+          )}
           <Markdown className="mt-6 max-w-[68ch]" glossaryTrack={track.slug}>{lesson.body}</Markdown>
           <section aria-labelledby="task" className="mt-10 panel p-5">
             <h2 id="task" className="display-sm text-lg font-bold">
@@ -168,6 +175,13 @@ async function Lesson({ params, searchParams }: { params: PageProps<"/learn/[tra
       </p>
     </div>
   );
+}
+
+async function PersonalHelpfulLessons({ items }: { items: Helpful[] }) {
+  const user = await getCurrentUser();
+  const progress = user ? await getProgressMap(user.id) : null;
+  const passed = new Set([...(progress?.values() ?? [])].filter((p) => p.status === "passed").map((p) => p.exerciseId));
+  return <HelpfulLessons items={items} passed={passed} />;
 }
 
 async function LessonSeals({ exerciseId, hasChallenge }: { exerciseId: string; hasChallenge: boolean }) {

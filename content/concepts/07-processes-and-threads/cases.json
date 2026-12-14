@@ -1,16 +1,17 @@
 [
   {
-    "name": "locked = 1",
-    "set": {
-      "locked": "1"
-    },
-    "expected": "7\n"
+    "name": "one after the other",
+    "stdin": "AABB\nBBAA\n",
+    "expected": "2\n2\n"
   },
   {
-    "name": "locked = 0",
-    "set": {
-      "locked": "0"
-    },
-    "expected": "6\n"
+    "name": "interleaved",
+    "stdin": "ABAB\nBAAB\n",
+    "expected": "1\n1\n"
+  },
+  {
+    "name": "mixed",
+    "stdin": "ABBA\nAABB\nBABA\n",
+    "expected": "1\n2\n1\n"
   }
 ]

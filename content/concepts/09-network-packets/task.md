@@ -1,3 +1,3 @@
-`must_arrive` is 1 for a file download and 0 for a live voice call that can skip a lost piece. Print `TCP` or `UDP`.
+The first line is how many pieces the message has (1 to 20). Each following line is a received packet: its number (starting at 1) and a word. Packets may arrive in any order and more than once; keep the first copy. If all pieces arrived print the words in order separated by spaces. Otherwise print `missing <number>` for each absent piece.
 
-Keep the variable `must_arrive`: your program is also run with other values.
+Several different inputs are tried.

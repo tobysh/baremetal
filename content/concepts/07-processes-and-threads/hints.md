@@ -1,3 +1,3 @@
-Use `if` and `else`.
+A thread's first letter reads, its second writes.
 ===
-With the lock, both additions happen one after the other.
+Use arrays of size 2, with index 0 for A and 1 for B.

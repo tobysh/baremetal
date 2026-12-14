@@ -1,13 +1,29 @@
 ---
 title: Data must stay data
 summary: Fix a format-string boundary so percent directives in user text are printed literally.
-minutes: 25
+minutes: 28
 difficulty: easy
 tags: security, defensive-programming
 id: sec-c-bugs/format-strings
 mode: harness
 ---
 The first argument of `printf` is a miniature program. `%s` fetches a pointer, `%x` fetches an integer, and `%n` writes through a pointer. Calling `printf(user_text)` lets untrusted text choose operations and consume arguments that were never supplied. It is a format-string vulnerability even if the buffer containing the text is perfectly bounded.
+
+## How `printf` finds its arguments
+
+It cannot count what you passed. It reads the format string and, for each `%`, takes the next argument from wherever arguments are kept (registers, then the stack). If you passed none, it takes whatever is there.
+
+| Attacker types | Effect |
+|---|---|
+| `%x %x %x` | Prints values from registers and the stack, leaking data |
+| `%s` | Treats a leftover value as an address and reads from it, often crashing |
+| `%n` | Writes the number of characters printed so far to an address |
+
+## The general idea
+
+This is one example of **injection**: input that should be data gets interpreted as instructions. SQL injection and cross-site scripting follow the same pattern.
+
+## This exercise
 
 Keep the format a literal you control and pass the text as a value: `printf("%s", user_text)`. The same rule applies to `snprintf`; a bounded destination does not make an uncontrolled format safe. Here we build a bounded log message using a literal `"%s"` format. Percent signs, newlines and empty strings stay ordinary bytes.
 

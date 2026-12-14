@@ -1,0 +1,8 @@
+{
+  "helpful": [
+    {
+      "lesson": "concepts/network-packets",
+      "why": "packets, ports, TCP, UDP and DNS"
+    }
+  ]
+}

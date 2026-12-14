@@ -1,16 +1,17 @@
 [
   {
-    "name": "stage = 1",
-    "set": {
-      "stage": "1"
-    },
-    "expected": "compiler\n"
+    "name": "all defined",
+    "stdin": "def main\nuse helper\ndef helper\n",
+    "expected": "linked\n"
   },
   {
-    "name": "stage = 2",
-    "set": {
-      "stage": "2"
-    },
-    "expected": "linker\n"
+    "name": "one missing",
+    "stdin": "def main\nuse save\nuse load\ndef load\n",
+    "expected": "undefined reference to save\n"
+  },
+  {
+    "name": "used twice",
+    "stdin": "use b\nuse a\nuse b\n",
+    "expected": "undefined reference to b\nundefined reference to a\n"
   }
 ]

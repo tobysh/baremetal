@@ -1,3 +1,3 @@
-Use `if` and `else`.
+Read all the lines into arrays first.
 ===
-`stage == 1` is the compiler.
+A name already reported, or used earlier, should not be reported again.

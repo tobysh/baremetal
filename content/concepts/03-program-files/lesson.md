@@ -1,7 +1,7 @@
 ---
 title: What is inside a program file?
 summary: Headers, sections and the entry point: the layout of an executable.
-minutes: 10
+minutes: 20
 difficulty: easy
 tags: basics, concepts
 id: concepts/program-files
@@ -41,3 +41,7 @@ if (offset + size > file_length) {
 ```
 
 (Real code also has to make sure the addition cannot overflow.)
+
+## Why sections exist
+
+Code and data need different treatment. Code must run but should not be changed; data changes but should never run. Grouping them lets the loader give each group its own permissions, and lets the processor stop a program that tries to run its data.

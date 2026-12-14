@@ -1,3 +1,3 @@
-Only one of the two uses a key.
+`^` is XOR in C.
 ===
-Use `if` and `else`.
+`printf("%02x", value)` prints two hex digits.

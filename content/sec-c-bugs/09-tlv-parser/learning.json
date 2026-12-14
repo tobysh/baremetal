@@ -1,0 +1,8 @@
+{
+  "helpful": [
+    {
+      "lesson": "c-networking/byte-order",
+      "why": "big and little endian"
+    }
+  ]
+}

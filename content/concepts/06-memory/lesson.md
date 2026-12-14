@@ -1,7 +1,7 @@
 ---
 title: Memory, addresses, the stack and the heap
 summary: Where a running program keeps its data.
-minutes: 10
+minutes: 30
 difficulty: easy
 tags: basics, concepts
 id: concepts/memory
@@ -38,3 +38,7 @@ Returning `&local` would be a bug: that memory is reused once the function ends.
 - **Memory leak:** never giving it back.
 
 Many security flaws start as one of these.
+
+## How the stack works
+
+Each function call pushes a **frame** holding its local variables and the place to return to. Returning pops it. The last call made is the first to finish, so a stack is enough to track them. It has a fixed size: recursion that never stops fills it, which is a **stack overflow**.

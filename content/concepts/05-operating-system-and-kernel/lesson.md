@@ -1,7 +1,7 @@
 ---
 title: The operating system and the kernel
 summary: What sits between your program and the hardware.
-minutes: 10
+minutes: 30
 difficulty: easy
 tags: basics, concepts
 id: concepts/operating-system-and-kernel
@@ -33,3 +33,7 @@ printf("hello\n");
 ```
 
 A crash in one program ends that program. A crash in the kernel takes down the whole machine.
+
+## How programs take turns
+
+A processor core runs one thing at a time. A hardware timer interrupts it many times a second, which hands control back to the kernel. The kernel saves the state of the running program and picks the next. The switching is fast enough that programs seem to run at once. The simplest rule, **round robin**, gives each in turn a fixed slice of time.

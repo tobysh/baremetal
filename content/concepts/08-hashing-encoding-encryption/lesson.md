@@ -1,7 +1,7 @@
 ---
 title: Encoding, hashing and encryption
 summary: Three things that look alike and do different jobs.
-minutes: 10
+minutes: 20
 difficulty: easy
 tags: basics, concepts
 id: concepts/hashing-encoding-encryption
@@ -28,3 +28,7 @@ An **HMAC** is a hash made with a secret key, proving who produced a message.
 ```
 
 Use well-tested libraries for real encryption rather than writing your own.
+
+## Why a key makes the difference
+
+Anyone who knows an encoding can undo it, because there is nothing secret in the method. Encryption is designed so that the method can be public and only the key is secret. The XOR in this exercise shows the idea of a key and nothing more: one repeated byte can be broken by trying all 256.

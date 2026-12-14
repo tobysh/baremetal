@@ -1,7 +1,7 @@
 ---
 title: Compiling and linking
 summary: How source code becomes a program you can run.
-minutes: 10
+minutes: 30
 difficulty: easy
 tags: basics, concepts
 id: concepts/compiling-and-linking
@@ -33,3 +33,7 @@ A **symbol** is the name of a function or variable that the linker uses to match
 ```bash
 gcc -Wall main.c helper.c -o program
 ```
+
+## Why linking is a separate step
+
+Each source file is compiled on its own, so the compiler cannot see where functions in other files will end up. It leaves a gap and a note saying which name belongs there. The linker, which sees every object file, fills the gaps. This also means changing one file only requires recompiling that file.

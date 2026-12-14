@@ -1,7 +1,7 @@
 ---
 title: Processes and threads
 summary: A running program, and the flows of work inside it.
-minutes: 10
+minutes: 30
 difficulty: easy
 tags: basics, concepts
 id: concepts/processes-and-threads
@@ -28,3 +28,7 @@ unlock
 ```
 
 If two threads each hold a lock the other wants, neither can continue: a **deadlock**.
+
+## Why an update gets lost
+
+`counter = counter + 1` looks like one step but is three: read the value, add one, write it back. The scheduler can switch threads between any of them. If both threads read before either writes, both write the same number.

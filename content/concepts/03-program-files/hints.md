@@ -1,3 +1,3 @@
-A section that ends exactly at 100 still fits.
+The end of a section is `offset + size`.
 ===
-Use `<=`.
+A section ending exactly at the file length is fine.

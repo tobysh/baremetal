@@ -1,0 +1,17 @@
+[
+  {
+    "name": "mixed",
+    "stdin": "suid root /usr/bin/passwd\nsuid root /usr/bin/find\nsudo guest NOPASSWD /usr/bin/vim\nsudo guest PASSWD /bin/bash\n",
+    "expected": "suid /usr/bin/find\nsudo guest /usr/bin/vim\n"
+  },
+  {
+    "name": "caps and groups",
+    "stdin": "cap cap_setuid /opt/tool\ncap cap_net_raw /bin/ping\ngroup guest docker\ngroup guest audio\n",
+    "expected": "capability /opt/tool\ndocker guest\n"
+  },
+  {
+    "name": "clean",
+    "stdin": "suid guest /home/guest/bash\nsudo guest NOPASSWD /usr/bin/systemctl\n",
+    "expected": "no findings\n"
+  }
+]

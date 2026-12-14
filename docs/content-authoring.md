@@ -368,3 +368,7 @@ Lessons refer to these by name and link the first lesson that introduces each. D
 ## Glossary links
 
 The first use of each term in `src/lib/glossary.ts` is linked automatically in a lesson's body and task, so don't add those links by hand. When a lesson introduces a technical term that isn't listed, add it there with a plain definition and, if one exists, the lesson that teaches it. Give ambiguous words a `tracks` list.
+
+## Helpful before this lesson
+
+Add `helpful` to a lesson's `learning.json` to suggest up to three lessons to read first: `[{ "lesson": "track/slug", "why": "few words" }]`. They appear in a collapsed section on the lesson page and lock nothing. Choose lessons this one really depends on, not every lesson that shares a term.

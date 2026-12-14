@@ -1,3 +1,3 @@
-`needs_secrecy` is 1 when data must be kept secret, and 0 when it only needs to travel as text. Print `encrypt` or `encode`.
+Each input line is a key (0 to 255) and a word. XOR every byte of the word with the key, then print the result encoded as two lowercase hex digits per byte. A key of 0 is plain hex encoding, with no secrecy at all.
 
-Keep the variable `needs_secrecy`: your program is also run with other values.
+Several different inputs are tried.

@@ -1,0 +1,12 @@
+{
+  "helpful": [
+    {
+      "lesson": "concepts/memory",
+      "why": "addresses, the stack and the heap"
+    },
+    {
+      "lesson": "c-networking/byte-order",
+      "why": "big and little endian"
+    }
+  ]
+}
