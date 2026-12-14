@@ -1,0 +1,23 @@
+[
+  {
+    "name": "end = 80",
+    "set": {
+      "end": "80"
+    },
+    "expected": "ok\n"
+  },
+  {
+    "name": "end = 100",
+    "set": {
+      "end": "100"
+    },
+    "expected": "ok\n"
+  },
+  {
+    "name": "end = 101",
+    "set": {
+      "end": "101"
+    },
+    "expected": "truncated\n"
+  }
+]

@@ -1,0 +1,16 @@
+[
+  {
+    "name": "needs_hardware = 1",
+    "set": {
+      "needs_hardware": "1"
+    },
+    "expected": "system call\n"
+  },
+  {
+    "name": "needs_hardware = 0",
+    "set": {
+      "needs_hardware": "0"
+    },
+    "expected": "no system call\n"
+  }
+]

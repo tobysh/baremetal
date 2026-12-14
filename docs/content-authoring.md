@@ -364,3 +364,7 @@ Lessons refer to these by name and link the first lesson that introduces each. D
 - Include a public example the learner can actually run (a `main` that exercises the function) so they can explore before testing.
 - Check that new exercises don't need toolchain features the runner lacks. For example, C cannot be linked into Rust or Go lessons today ([language-interop-feasibility.md](language-interop-feasibility.md)).
 - Record the limits of any simulation: a model demonstrates its stated model, not a real system.
+
+## Glossary links
+
+The first use of each term in `src/lib/glossary.ts` is linked automatically in a lesson's body and task, so don't add those links by hand. When a lesson introduces a technical term that isn't listed, add it there with a plain definition and, if one exists, the lesson that teaches it. Give ambiguous words a `tracks` list.

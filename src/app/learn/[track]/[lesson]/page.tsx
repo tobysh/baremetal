@@ -121,12 +121,12 @@ async function Lesson({ params, searchParams }: { params: PageProps<"/learn/[tra
           <div className="mt-3 max-w-xs"><ProgressBar value={(index + 1) / track.lessons.length} label={`Lesson ${index + 1} of ${track.lessons.length} in ${track.title}`} /></div>
           <h1 className="display mt-3 text-3xl font-bold">{lesson.title}</h1>
           <p className="mt-2 text-muted">{lesson.summary}</p>
-          <Markdown className="mt-6 max-w-[68ch]">{lesson.body}</Markdown>
+          <Markdown className="mt-6 max-w-[68ch]" glossaryTrack={track.slug}>{lesson.body}</Markdown>
           <section aria-labelledby="task" className="mt-10 panel p-5">
             <h2 id="task" className="display-sm text-lg font-bold">
               Your task
             </h2>
-            <Markdown className="mt-3 max-w-[68ch]">{exercise.task}</Markdown>
+            <Markdown className="mt-3 max-w-[68ch]" glossaryTrack={track.slug}>{exercise.task}</Markdown>
             <LessonJump target="code" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink hover:brightness-110">
               Start coding →
             </LessonJump>

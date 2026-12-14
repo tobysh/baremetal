@@ -1,0 +1,37 @@
+[
+  {
+    "name": "index = 2",
+    "set": {
+      "index": "2"
+    },
+    "expected": "inside\n"
+  },
+  {
+    "name": "index = 0",
+    "set": {
+      "index": "0"
+    },
+    "expected": "inside\n"
+  },
+  {
+    "name": "index = 3",
+    "set": {
+      "index": "3"
+    },
+    "expected": "inside\n"
+  },
+  {
+    "name": "index = 4",
+    "set": {
+      "index": "4"
+    },
+    "expected": "outside\n"
+  },
+  {
+    "name": "index = -1",
+    "set": {
+      "index": "-1"
+    },
+    "expected": "outside\n"
+  }
+]

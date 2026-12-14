@@ -1,0 +1,16 @@
+[
+  {
+    "name": "needs_secrecy = 1",
+    "set": {
+      "needs_secrecy": "1"
+    },
+    "expected": "encrypt\n"
+  },
+  {
+    "name": "needs_secrecy = 0",
+    "set": {
+      "needs_secrecy": "0"
+    },
+    "expected": "encode\n"
+  }
+]

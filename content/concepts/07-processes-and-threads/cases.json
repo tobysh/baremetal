@@ -1,0 +1,16 @@
+[
+  {
+    "name": "locked = 1",
+    "set": {
+      "locked": "1"
+    },
+    "expected": "7\n"
+  },
+  {
+    "name": "locked = 0",
+    "set": {
+      "locked": "0"
+    },
+    "expected": "6\n"
+  }
+]

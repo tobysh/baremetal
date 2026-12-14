@@ -1,0 +1,16 @@
+[
+  {
+    "name": "must_arrive = 1",
+    "set": {
+      "must_arrive": "1"
+    },
+    "expected": "TCP\n"
+  },
+  {
+    "name": "must_arrive = 0",
+    "set": {
+      "must_arrive": "0"
+    },
+    "expected": "UDP\n"
+  }
+]
