@@ -1,0 +1,31 @@
+[
+  {
+    "kind": "typed",
+    "prompt": "The `in_word` state machine counts a word every time a non-space follows a space (or the start). How many words does it count in `\"  go  fast  \"`? Type the number.",
+    "accepted": [
+      "2"
+    ],
+    "explain": "Only the starts count: `g` after spaces and `f` after spaces. Extra spaces at the ends and in the middle never add words."
+  },
+  {
+    "kind": "typed",
+    "prompt": "A Caesar shift of 3 sends `'y'` to which letter? Type the letter.",
+    "accepted": [
+      "b"
+    ],
+    "caseSensitive": true,
+    "explain": "`'y'` is position 24; 24 + 3 = 27, and `27 % 26` is 1, which is `'b'`. The remainder wraps the alphabet around."
+  },
+  {
+    "kind": "predict",
+    "prompt": "What is `-3 % 26` in C?",
+    "choices": [
+      "-3",
+      "23",
+      "3",
+      "0"
+    ],
+    "answer": 0,
+    "explain": "In C the result of `%` takes the sign of the left operand, so `-3 % 26` is -3, not 23. That is why a negative shift is first brought into range with `((shift % 26) + 26) % 26`."
+  }
+]

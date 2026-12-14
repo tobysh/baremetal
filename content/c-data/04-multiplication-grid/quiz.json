@@ -1,0 +1,35 @@
+[
+  {
+    "kind": "predict",
+    "prompt": "What does this print? The `[` and `]` show the edges.",
+    "code": "printf(\"[%4d]\", 42);",
+    "choices": [
+      "[42]",
+      "[  42]",
+      "[42  ]",
+      "[0042]"
+    ],
+    "answer": 1,
+    "explain": "`%4d` prints the number right-aligned in a field of four characters, so two spaces come before the two digits."
+  },
+  {
+    "kind": "typed",
+    "prompt": "A grid is printed with `rows = 3` and `cols = 4`. How many times does the inner `printf` run in total? Type the number.",
+    "accepted": [
+      "12"
+    ],
+    "explain": "The inner loop runs 4 times for each of the 3 rows: 3 * 4 = 12."
+  },
+  {
+    "kind": "choice",
+    "prompt": "Where does the `printf(\"\\n\");` that ends a row belong?",
+    "choices": [
+      "Inside the outer loop, after the inner loop",
+      "Inside the inner loop, after the number",
+      "Before both loops",
+      "After both loops"
+    ],
+    "answer": 0,
+    "explain": "The newline must happen once per row. After the inner loop has printed every cell of a row it ends the line; inside the inner loop it would put each cell on its own line."
+  }
+]

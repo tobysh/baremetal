@@ -1,0 +1,65 @@
+[
+  {
+    "kind": "predict",
+    "prompt": "Follow the calls. `swap` returns `(b, a)`, `rect` has named results `area` and `perimeter`, and `sum` is variadic.",
+    "code": "x, y := swap(\"left\", \"right\")\narea, per := rect(3, 4)\nn := sum(1, 2, 3)",
+    "trace": [
+      {
+        "label": "`x` holds",
+        "choices": [
+          "\"left\"",
+          "\"right\""
+        ],
+        "answer": 1
+      },
+      {
+        "label": "`area` holds",
+        "choices": [
+          "12",
+          "14",
+          "7"
+        ],
+        "answer": 0
+      },
+      {
+        "label": "`per` holds",
+        "choices": [
+          "12",
+          "14",
+          "7"
+        ],
+        "answer": 1
+      },
+      {
+        "label": "`n` holds",
+        "choices": [
+          "6",
+          "3",
+          "123"
+        ],
+        "answer": 0
+      }
+    ],
+    "explain": "`swap` returns its arguments reversed, so `x` is \"right\". With `w = 3` and `h = 4` the area is 12 and the perimeter is `2 * (3 + 4)`, 14. The three arguments of `sum` arrive as a slice and add up to 6."
+  },
+  {
+    "kind": "choice",
+    "prompt": "You have `xs := []int{4, 5}` and a function `sum(nums ...int)`. How do you pass the slice?",
+    "choices": [
+      "`sum(xs...)`",
+      "`sum(xs)`",
+      "`sum(...xs)`",
+      "`sum(*xs)`"
+    ],
+    "answer": 0,
+    "explain": "A trailing `...` spreads the slice into separate arguments. Passing `xs` alone is a type error because a `[]int` is not an `int`."
+  },
+  {
+    "kind": "typed",
+    "prompt": "What does `sum()` return when called with no arguments? Type the number.",
+    "accepted": [
+      "0"
+    ],
+    "explain": "`nums` is an empty slice, the loop never runs and `total` is still its starting 0."
+  }
+]

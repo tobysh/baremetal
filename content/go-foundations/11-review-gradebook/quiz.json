@@ -1,0 +1,35 @@
+[
+  {
+    "kind": "choice",
+    "prompt": "A student has no scores. What does `Report` do with that student?",
+    "choices": [
+      "Skips them and continues with the others",
+      "Stops and returns an error",
+      "Gives them an \"F\"",
+      "Panics"
+    ],
+    "answer": 0,
+    "explain": "No scores means no average, which is not a failure of the whole report. `Average` returns `ErrNoScores`, and `Report` decides that it can be ignored."
+  },
+  {
+    "kind": "choice",
+    "prompt": "A student has a score of 101. What does `Report` return?",
+    "choices": [
+      "`nil` and an error naming the student that still wraps `ErrBadScore`",
+      "The report without that student",
+      "An `\"F\"` for that student",
+      "A panic"
+    ],
+    "answer": 0,
+    "explain": "Bad data stops the report. Wrapping with `%w` keeps the cause so a caller can still check `errors.Is(err, ErrBadScore)`."
+  },
+  {
+    "kind": "typed",
+    "prompt": "`Standard.Label` for an average of exactly 90 returns which label? Type it.",
+    "accepted": [
+      "A"
+    ],
+    "caseSensitive": true,
+    "explain": "\"90 and above\" includes 90, so the comparison is `>= 90`, not `> 90`."
+  }
+]

@@ -1,0 +1,57 @@
+[
+  {
+    "kind": "predict",
+    "prompt": "Run `prefix_sums` and `count_peaks` by hand on `{2, 5, 1, 4}`.",
+    "code": "int a[4] = {2, 5, 1, 4};\nint out[4];\nprefix_sums(a, 4, out);",
+    "trace": [
+      {
+        "label": "`out[1]` holds",
+        "choices": [
+          "5",
+          "7",
+          "3"
+        ],
+        "answer": 1
+      },
+      {
+        "label": "`out[2]` holds",
+        "choices": [
+          "8",
+          "6",
+          "1"
+        ],
+        "answer": 0
+      },
+      {
+        "label": "`out[3]` holds",
+        "choices": [
+          "12",
+          "4",
+          "10"
+        ],
+        "answer": 0
+      }
+    ],
+    "explain": "Each output is the sum of everything up to and including that position: 2, then 2 + 5 = 7, then 7 + 1 = 8, then 8 + 4 = 12. Keeping a running total means each step is one addition."
+  },
+  {
+    "kind": "typed",
+    "prompt": "How many peaks (strictly greater than both neighbours) does `{1, 3, 2, 5, 4, 4, 6}` have? Type the number.",
+    "accepted": [
+      "2"
+    ],
+    "explain": "3 (between 1 and 2) and 5 (between 2 and 4) are peaks. The 4s are not, since the second 4 is not strictly greater than the first, and 6 is at the end with only one neighbour."
+  },
+  {
+    "kind": "choice",
+    "prompt": "What is the second largest **distinct** value of `{9, 9, 4, 2}`?",
+    "choices": [
+      "9",
+      "4",
+      "2",
+      "there is none"
+    ],
+    "answer": 1,
+    "explain": "The two 9s are the same value, so the runner-up must be strictly smaller than the best: 4. A single \"best so far\" variable is not enough; keep a second one for the runner-up."
+  }
+]

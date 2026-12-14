@@ -1,0 +1,29 @@
+[
+  {
+    "kind": "choice",
+    "prompt": "Which first parameter lets a method modify the struct?",
+    "choices": [
+      "`&mut self`",
+      "`&self`",
+      "`self: &i32`",
+      "No parameter"
+    ],
+    "answer": 0,
+    "explain": "`&self` reads, `&mut self` changes and `self` consumes the value."
+  },
+  {
+    "kind": "bug",
+    "prompt": "This fails with \"cannot borrow `c` as mutable\". Which line has to change?",
+    "code": "let c = Counter::new(5);\nc.tick();\nprintln!(\"{}\", c.get());",
+    "bugLine": 1,
+    "explain": "Calling a `&mut self` method needs a mutable variable: `let mut c = Counter::new(5);`."
+  },
+  {
+    "kind": "typed",
+    "prompt": "`Counter::new(2)` has no `self`. What do we call such a function? Type the two words.",
+    "accepted": [
+      "associated function"
+    ],
+    "explain": "A function without `self` in an `impl` block is an associated function, called with `::`. There are no special constructors; `new` is a convention."
+  }
+]

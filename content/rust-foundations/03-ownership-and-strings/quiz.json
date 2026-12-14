@@ -1,0 +1,50 @@
+[
+  {
+    "kind": "choice",
+    "prompt": "After `let a = String::from(\"hi\"); let b = a;` why can't you print `a`?",
+    "choices": [
+      "Ownership moved to `b`, so `a` is no longer valid",
+      "`a` was copied and the copy is deleted",
+      "`a` is borrowed by `b`",
+      "Strings cannot be printed twice"
+    ],
+    "answer": 0,
+    "explain": "A `String` owns heap memory, so assignment moves it instead of copying. Only one owner exists at a time, which is what prevents a double free."
+  },
+  {
+    "kind": "predict",
+    "prompt": "Look at the text `\"héllo\"`, where `é` takes two bytes.",
+    "code": "let s = \"héllo\";",
+    "trace": [
+      {
+        "label": "`s.len()` is",
+        "choices": [
+          "5",
+          "6"
+        ],
+        "answer": 1
+      },
+      {
+        "label": "`s.chars().count()` is",
+        "choices": [
+          "5",
+          "6"
+        ],
+        "answer": 0
+      }
+    ],
+    "explain": "`len()` counts bytes and `chars()` walks characters. That is also why `s[i]` indexing is not allowed."
+  },
+  {
+    "kind": "choice",
+    "prompt": "Which parameter type accepts the most callers (a literal, a `String` and part of a `String`)?",
+    "choices": [
+      "`&str`",
+      "`String`",
+      "`&String`",
+      "`&mut String`"
+    ],
+    "answer": 0,
+    "explain": "A `&String` converts to `&str` automatically, and literals and slices already are `&str`, so `&str` takes them all."
+  }
+]

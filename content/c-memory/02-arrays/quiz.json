@@ -1,0 +1,29 @@
+[
+  {
+    "kind": "typed",
+    "prompt": "`int scores[4]` has four elements. What is the largest valid index? Type the number.",
+    "accepted": [
+      "3"
+    ],
+    "explain": "Counting starts at 0, so the valid indexes are 0, 1, 2 and 3. Reading `scores[4]` is undefined behaviour: C does not check."
+  },
+  {
+    "kind": "bug",
+    "prompt": "This should add up `len` numbers. Which line reads past the end of the array?",
+    "code": "int sum(const int *a, size_t len) {\n    int total = 0;\n    for (size_t i = 0; i <= len; i++) {\n        total += a[i];\n    }\n    return total;\n}",
+    "bugLine": 3,
+    "explain": "With `<=` the last pass uses `i == len`, which is one past the final element, so it reads memory the array does not own. For `len` elements the condition is `i < len`."
+  },
+  {
+    "kind": "choice",
+    "prompt": "Inside `int first_or_zero(const int *arr, size_t len)`, what is `sizeof arr` on a 64-bit machine?",
+    "choices": [
+      "8, the size of one pointer",
+      "12, if the caller passed 3 ints",
+      "4, the size of one int",
+      "It depends on `len`"
+    ],
+    "answer": 0,
+    "explain": "The array decayed to a pointer to its first element, and that pointer is all the function holds. It cannot know the length, which is why the length is passed separately."
+  }
+]

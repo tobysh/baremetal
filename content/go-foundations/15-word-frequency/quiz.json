@@ -1,0 +1,35 @@
+[
+  {
+    "kind": "typed",
+    "prompt": "`strings.FieldsFunc` splits wherever the function returns true. How many words does this call return? Type the number.",
+    "code": "strings.FieldsFunc(\"it's a dog-run!\", func(r rune) bool {\n\treturn !unicode.IsLetter(r) && r != '\\''\n})",
+    "accepted": [
+      "4"
+    ],
+    "explain": "Everything that is not a letter or an apostrophe separates words: `it's`, `a`, `dog`, `run`."
+  },
+  {
+    "kind": "choice",
+    "prompt": "Why must the program sort the counts before printing, instead of just ranging over the map?",
+    "choices": [
+      "Maps iterate in random order",
+      "Maps cannot be printed",
+      "Maps are always sorted by value",
+      "`range` only works on slices"
+    ],
+    "answer": 0,
+    "explain": "Iteration order over a map is random on purpose, so output would differ from run to run. Sort, and break count ties with the word, to make it deterministic."
+  },
+  {
+    "kind": "choice",
+    "prompt": "`items[:n]` is used to keep the top `n`. What can go wrong?",
+    "choices": [
+      "It panics when `n` is bigger than `len(items)`",
+      "It returns the bottom `n`",
+      "It copies the slice",
+      "It sorts the slice"
+    ],
+    "answer": 0,
+    "explain": "Clamp `n` first, for example `n = min(n, len(items))`."
+  }
+]

@@ -1,0 +1,53 @@
+[
+  {
+    "kind": "predict",
+    "prompt": "Follow the shared array.",
+    "code": "nums := []int{10, 20, 30}\npart := nums[1:3]\npart[0] = 99",
+    "trace": [
+      {
+        "label": "`len(part)` is",
+        "choices": [
+          "1",
+          "2",
+          "3"
+        ],
+        "answer": 1
+      },
+      {
+        "label": "`nums[1]` is now",
+        "choices": [
+          "20",
+          "99",
+          "10"
+        ],
+        "answer": 1
+      }
+    ],
+    "explain": "`part` is a window onto the same array, covering `nums[1]` and `nums[2]`. Writing `part[0]` therefore changes `nums[1]`. Use `copy` when you need an independent slice."
+  },
+  {
+    "kind": "predict",
+    "prompt": "What does this print?",
+    "code": "ages := map[string]int{\"ana\": 31}\nv, ok := ages[\"dan\"]\nfmt.Println(v, ok)",
+    "choices": [
+      "0 false",
+      "31 true",
+      "0 true",
+      "it panics"
+    ],
+    "answer": 0,
+    "explain": "A missing key reads as the zero value, and the comma-ok form reports `ok` as false so you can tell it apart from a stored 0."
+  },
+  {
+    "kind": "choice",
+    "prompt": "Which line gives you a slice that does **not** share memory with `src`?",
+    "choices": [
+      "`dst := make([]int, len(src)); copy(dst, src)`",
+      "`dst := src[:]`",
+      "`dst := src[0:len(src)]`",
+      "`dst := src`"
+    ],
+    "answer": 0,
+    "explain": "Re-slicing and assigning both keep the same underlying array. `copy` into a fresh slice duplicates the elements."
+  }
+]

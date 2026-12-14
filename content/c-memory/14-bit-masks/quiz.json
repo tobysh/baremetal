@@ -1,0 +1,52 @@
+[
+  {
+    "kind": "predict",
+    "prompt": "Apply the three moves to `x = 10` (binary 1010) in turn.",
+    "code": "unsigned x = 10;\nx = x | (1u << 0);\nx = x & ~(1u << 1);\nx = x ^ (1u << 3);",
+    "trace": [
+      {
+        "label": "After line 2 (set bit 0), `x` is",
+        "choices": [
+          "11",
+          "9",
+          "1"
+        ],
+        "answer": 0
+      },
+      {
+        "label": "After line 3 (clear bit 1), `x` is",
+        "choices": [
+          "9",
+          "11",
+          "8"
+        ],
+        "answer": 0
+      },
+      {
+        "label": "After line 4 (toggle bit 3), `x` is",
+        "choices": [
+          "8",
+          "1",
+          "9"
+        ],
+        "answer": 1
+      }
+    ],
+    "explain": "1010 with bit 0 set is 1011 (11). Clearing bit 1 gives 1001 (9). Toggling bit 3 flips the leading 1 to 0, leaving 0001 (1)."
+  },
+  {
+    "kind": "typed",
+    "prompt": "What decimal number is `1u << 3`? Type the number.",
+    "accepted": [
+      "8"
+    ],
+    "explain": "A single 1 shifted left three places is binary 1000, which is 8: the mask for bit 3."
+  },
+  {
+    "kind": "bug",
+    "prompt": "`bit_is_off` should return 1 when bit `n` of `x` is 0. Which line is wrong?",
+    "code": "int bit_is_off(unsigned x, int n) {\n    unsigned m = 1u << n;\n    return x & m == 0;\n}",
+    "bugLine": 3,
+    "explain": "`==` binds tighter than `&`, so this means `x & (m == 0)`, which is always 0. Parenthesise: `(x & m) == 0`."
+  }
+]

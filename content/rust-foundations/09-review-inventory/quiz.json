@@ -1,0 +1,38 @@
+[
+  {
+    "kind": "choice",
+    "prompt": "`count` returns the quantity of an item or 0 if it is missing. Which shape does that?",
+    "choices": [
+      "`iter().find(...)` then `map` and `unwrap_or(0)`",
+      "`iter_mut().push(...)`",
+      "`unwrap()` on the result of `find`",
+      "`sum()` of all quantities"
+    ],
+    "answer": 0,
+    "explain": "`find` gives an `Option`, `map` pulls out the quantity, and `unwrap_or(0)` handles the missing case without panicking."
+  },
+  {
+    "kind": "choice",
+    "prompt": "A struct that keeps a name should hold which type?",
+    "choices": [
+      "`String`",
+      "`&str`",
+      "`&mut str`",
+      "`str`"
+    ],
+    "answer": 0,
+    "explain": "A struct that stores text owns it, so it needs a `String` (made with `name.to_string()`), while a function that only reads takes `&str`."
+  },
+  {
+    "kind": "choice",
+    "prompt": "`add` should increase an existing item or push a new one. Which tool finds the item to change?",
+    "choices": [
+      "`iter_mut().find(...)`",
+      "`iter().find(...)`",
+      "`len()`",
+      "`first()`"
+    ],
+    "answer": 0,
+    "explain": "Changing the quantity needs a mutable reference, which `iter_mut` provides. Finish using it before pushing, or the borrow checker objects."
+  }
+]

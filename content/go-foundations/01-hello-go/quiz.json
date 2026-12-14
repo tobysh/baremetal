@@ -1,0 +1,37 @@
+[
+  {
+    "kind": "choice",
+    "prompt": "Which of these stop a Go program from compiling? Select all that apply.",
+    "choices": [
+      "Importing a package you never use",
+      "Declaring a local variable you never use",
+      "Declaring `var ready bool` without giving it a value",
+      "Leaving out semicolons at the ends of lines"
+    ],
+    "answer": [
+      0,
+      1
+    ],
+    "explain": "Go refuses unused imports and unused local variables. A variable without a value is fine because every type has a zero value (`false` for a `bool`), and Go has no semicolons to forget."
+  },
+  {
+    "kind": "typed",
+    "prompt": "What value does `var ready bool` hold before anything is assigned to it? Type it.",
+    "accepted": [
+      "false"
+    ],
+    "explain": "Every Go type has a zero value (`0`, `\"\"`, `false`, `nil`), so variables are never uninitialised garbage like in C."
+  },
+  {
+    "kind": "choice",
+    "prompt": "`year := 2009` works inside a function. Where is `:=` not allowed?",
+    "choices": [
+      "Outside any function, at package level",
+      "Inside `main`",
+      "Inside a loop",
+      "Inside an `if`"
+    ],
+    "answer": 0,
+    "explain": "The short form declares and assigns, but only inside functions. At package level you write `var year = 2009`. The type of `year` is inferred as `int`."
+  }
+]

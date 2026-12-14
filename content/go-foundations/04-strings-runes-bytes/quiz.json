@@ -1,0 +1,57 @@
+[
+  {
+    "kind": "predict",
+    "prompt": "Look at the string `s := \"héllo\"`. `é` takes two bytes in UTF-8.",
+    "code": "s := \"héllo\"",
+    "trace": [
+      {
+        "label": "`len(s)` is",
+        "choices": [
+          "5",
+          "6",
+          "7"
+        ],
+        "answer": 1
+      },
+      {
+        "label": "`utf8.RuneCountInString(s)` is",
+        "choices": [
+          "5",
+          "6",
+          "7"
+        ],
+        "answer": 0
+      },
+      {
+        "label": "`s[1]` is",
+        "choices": [
+          "a whole character `é`",
+          "one byte, the first of `é`"
+        ],
+        "answer": 1
+      }
+    ],
+    "explain": "`len` and indexing count bytes. Five characters, one of which takes two bytes, make 6 bytes but 5 runes. `s[1]` is the first byte of `é`, not a character."
+  },
+  {
+    "kind": "choice",
+    "prompt": "Why can `s[:3]` on a string like `\"héllo\"` give broken text?",
+    "choices": [
+      "It cuts at byte positions and can split a multi-byte character in half",
+      "Slicing a string always copies it",
+      "`s[:3]` is a compile error",
+      "Strings are slices of runes"
+    ],
+    "answer": 0,
+    "explain": "Slicing counts bytes. To cut by characters, convert to `[]rune` first, slice that and convert back."
+  },
+  {
+    "kind": "typed",
+    "prompt": "What does `string('a' + 2)` produce? Type the one-letter result.",
+    "accepted": [
+      "c"
+    ],
+    "caseSensitive": true,
+    "explain": "A rune literal is a number, so `'a' + 2` is the rune `'c'`. Arithmetic on runes is fine."
+  }
+]

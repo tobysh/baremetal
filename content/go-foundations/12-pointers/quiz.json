@@ -1,0 +1,49 @@
+[
+  {
+    "kind": "predict",
+    "prompt": "Follow the pointer.",
+    "code": "x := 10\np := &x\n*p = 20",
+    "trace": [
+      {
+        "label": "After line 3, `x` is",
+        "choices": [
+          "10",
+          "20",
+          "the address of `x`"
+        ],
+        "answer": 1
+      },
+      {
+        "label": "`p` has type",
+        "choices": [
+          "`int`",
+          "`*int`",
+          "`&int`"
+        ],
+        "answer": 1
+      }
+    ],
+    "explain": "`p := &x` holds the address of `x`, and `*p = 20` writes through it into the same variable."
+  },
+  {
+    "kind": "typed",
+    "prompt": "What is the zero value of a pointer? Type it.",
+    "accepted": [
+      "nil"
+    ],
+    "caseSensitive": true,
+    "explain": "A pointer that points at nothing is `nil`, and dereferencing it panics with a nil pointer error."
+  },
+  {
+    "kind": "predict",
+    "prompt": "After `incrementValue(a)` where `func incrementValue(n int) { n++ }` and `a := 1`, what is `a`?",
+    "choices": [
+      "1",
+      "2",
+      "0",
+      "it does not compile"
+    ],
+    "answer": 0,
+    "explain": "Go copies every argument, so the function changes only its own copy. Pass `&a` and write `*n++` to change the caller's variable."
+  }
+]

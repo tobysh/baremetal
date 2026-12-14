@@ -1,0 +1,61 @@
+[
+  {
+    "kind": "predict",
+    "prompt": "Follow the records. Each `Entry` is `{id, score}`.",
+    "code": "Entry board[3] = {{1, 70}, {2, 95}, {3, 80}};\nboard[2].score = board[2].score + 5;\nEntry tmp = board[0];\nboard[0] = board[1];\nboard[1] = tmp;",
+    "trace": [
+      {
+        "label": "After line 2, `board[2].score` holds",
+        "choices": [
+          "80",
+          "85",
+          "75"
+        ],
+        "answer": 1
+      },
+      {
+        "label": "After line 4, `board[0].id` holds",
+        "choices": [
+          "1",
+          "2",
+          "3"
+        ],
+        "answer": 1
+      },
+      {
+        "label": "After line 5, `board[1].score` holds",
+        "choices": [
+          "95",
+          "70",
+          "80"
+        ],
+        "answer": 1
+      }
+    ],
+    "explain": "Assigning a whole struct copies every field, so the three-line swap works on whole records. Afterwards the order is `{2, 95}`, `{1, 70}`, `{3, 85}`."
+  },
+  {
+    "kind": "choice",
+    "prompt": "Insertion sort moves a record past only **strictly** smaller scores. What does that guarantee?",
+    "choices": [
+      "Records with equal scores stay in their original order",
+      "The array ends up lowest score first",
+      "The sort is faster than any other",
+      "Equal scores are removed"
+    ],
+    "answer": 0,
+    "explain": "Because an equal score is never passed, two records with the same score keep the order they had. That is what \"stable\" means, and it is what keeps ties in input order in a ranking."
+  },
+  {
+    "kind": "predict",
+    "prompt": "`void bump(Entry e)` takes a single struct by value and does `e.score += 5;`. After `bump(board[0]);` what happened to `board[0].score` in the caller?",
+    "choices": [
+      "It increased by 5",
+      "It is unchanged",
+      "It became 5",
+      "The program does not compile"
+    ],
+    "answer": 1,
+    "explain": "A single struct passed by value is a copy, so the function changes only its own copy. Passing an array of structs and a length lets the function change the caller's records."
+  }
+]

@@ -1,0 +1,56 @@
+[
+  {
+    "kind": "predict",
+    "prompt": "Run `count_char(s, c)` by hand: it walks the string and adds one when the character matches.",
+    "code": "int a = count_char(\"banana\", 'a');\nint n = count_char(\"banana\", 'n');\nint z = count_char(\"banana\", 'z');",
+    "trace": [
+      {
+        "label": "`a` holds",
+        "choices": [
+          "2",
+          "3",
+          "6"
+        ],
+        "answer": 1
+      },
+      {
+        "label": "`n` holds",
+        "choices": [
+          "2",
+          "1",
+          "3"
+        ],
+        "answer": 0
+      },
+      {
+        "label": "`z` holds",
+        "choices": [
+          "0",
+          "-1",
+          "1"
+        ],
+        "answer": 0
+      }
+    ],
+    "explain": "Unlike `strlen` the counter only grows on a match: three a's, two n's and none for z. A character that never appears gives 0, not -1."
+  },
+  {
+    "kind": "typed",
+    "prompt": "Which function from `<ctype.h>` tests whether a character is a letter or a digit? Type its name.",
+    "accepted": [
+      "isalnum"
+    ],
+    "caseSensitive": true,
+    "explain": "`isalnum` (cast the argument to `unsigned char`, as with `tolower`). The phrase palindrome moves past every character for which it is false."
+  },
+  {
+    "kind": "predict",
+    "prompt": "A phrase palindrome ignores everything that is not a letter or digit. What does it say about `\"ab, ba\"`?",
+    "choices": [
+      "Palindrome",
+      "Not a palindrome"
+    ],
+    "answer": 0,
+    "explain": "Skipping the comma and space leaves \"abba\", which reads the same both ways. `left` and `right` each step past ignored characters before comparing."
+  }
+]

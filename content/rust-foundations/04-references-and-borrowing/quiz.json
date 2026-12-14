@@ -1,0 +1,47 @@
+[
+  {
+    "kind": "predict",
+    "prompt": "Follow the mutable reference.",
+    "code": "fn add_one(n: &mut i32) {\n    *n += 1;\n}\nlet mut x = 5;\nadd_one(&mut x);",
+    "trace": [
+      {
+        "label": "After the call, `x` is",
+        "choices": [
+          "5",
+          "6",
+          "the address of `x`"
+        ],
+        "answer": 1
+      },
+      {
+        "label": "The `*` in `*n += 1` means",
+        "choices": [
+          "follow the reference to the value",
+          "multiply",
+          "take a new reference"
+        ],
+        "answer": 0
+      }
+    ],
+    "explain": "`&mut x` lends `x` exclusively, and `*n` follows the reference to the number itself, as with a C pointer."
+  },
+  {
+    "kind": "bug",
+    "prompt": "This does not compile. Which line breaks the aliasing rule?",
+    "code": "let mut v = vec![1, 2, 3];\nlet first = &v[0];\nv.push(4);\nprintln!(\"{}\", first);",
+    "bugLine": 3,
+    "explain": "`first` is a shared borrow that is still used on line 4, so `v.push(4)` cannot take the exclusive `&mut` it needs. `push` may reallocate, which would leave `first` dangling."
+  },
+  {
+    "kind": "choice",
+    "prompt": "At any moment a value may have",
+    "choices": [
+      "any number of `&` references or exactly one `&mut`, never both",
+      "one `&` and one `&mut` together",
+      "exactly one `&` at a time",
+      "any number of both"
+    ],
+    "answer": 0,
+    "explain": "Shared readers or one exclusive writer. The same rule rules out data races."
+  }
+]

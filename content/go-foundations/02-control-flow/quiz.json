@@ -1,0 +1,33 @@
+[
+  {
+    "kind": "typed",
+    "prompt": "What is `total` after this runs? Type the number.",
+    "code": "total := 0\nfor i, v := range []int{5, 6, 7} {\n\tif i == 1 {\n\t\tcontinue\n\t}\n\ttotal += v\n}",
+    "accepted": [
+      "12"
+    ],
+    "explain": "`continue` skips the pass where `i` is 1, so the 6 is never added: 5 + 7 = 12."
+  },
+  {
+    "kind": "typed",
+    "prompt": "How many times does the loop body run? Type the number.",
+    "code": "n := 40\nfor n > 1 {\n\tn /= 2\n}",
+    "accepted": [
+      "5"
+    ],
+    "explain": "`for n > 1` is Go's while. n goes 40, 20, 10, 5, 2 inside the body and becomes 1 after the last halving, which ends the loop."
+  },
+  {
+    "kind": "predict",
+    "prompt": "What does this print?",
+    "code": "switch 2 {\ncase 2:\n\tfmt.Print(\"a\")\ncase 3:\n\tfmt.Print(\"b\")\n}",
+    "choices": [
+      "a",
+      "ab",
+      "b",
+      "nothing"
+    ],
+    "answer": 0,
+    "explain": "A Go `case` does not fall through to the next one, so only `a` is printed. There is no `break` to forget."
+  }
+]

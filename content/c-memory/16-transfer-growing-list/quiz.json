@@ -1,0 +1,34 @@
+[
+  {
+    "kind": "choice",
+    "prompt": "The numbers arrive until the input ends, and you do not know how many. What is the right way to store them?",
+    "choices": [
+      "A block that is grown with `realloc` when the count reaches the capacity",
+      "A fixed array of 100 elements",
+      "A `char` array",
+      "One variable that is overwritten each time"
+    ],
+    "answer": 0,
+    "explain": "A fixed array fails at the 101st number by writing memory the program does not own. Keep the count separate from the capacity and grow when they meet."
+  },
+  {
+    "kind": "typed",
+    "prompt": "The numbers are `2 4 9`. How many are above the exact average? Type the number.",
+    "accepted": [
+      "1"
+    ],
+    "explain": "The sum is 15 and the count is 3, so the average is 5. Only 9 is above it: 9 * 3 = 27 > 15, while 4 * 3 = 12 and 2 * 3 = 6 are not."
+  },
+  {
+    "kind": "choice",
+    "prompt": "Why are `sum` and the product `x * n` kept in `long long`?",
+    "choices": [
+      "A long series of large numbers could overflow an `int`",
+      "`long long` is faster",
+      "`int` cannot hold negative numbers",
+      "`scanf` requires it"
+    ],
+    "answer": 0,
+    "explain": "Adding many large values, or multiplying a large value by the count, can exceed what an `int` holds, and signed overflow is undefined behaviour."
+  }
+]

@@ -1,0 +1,31 @@
+[
+  {
+    "kind": "choice",
+    "prompt": "Why is `if (a == b)` the wrong way to test whether two `char` arrays hold the same text?",
+    "choices": [
+      "It compares where the arrays live, not what they hold",
+      "It only works for strings longer than one character",
+      "It compares only the first character",
+      "It is a syntax error"
+    ],
+    "answer": 0,
+    "explain": "An array name stands for its location, so `==` asks whether both names point at the same box. Two arrays holding \"cat\" are at different places, so the answer is false. Compare character by character."
+  },
+  {
+    "kind": "typed",
+    "prompt": "Both strings are walked with this loop. What is `i` when it stops for `a = \"cat\"` and `b = \"car\"`? Type the number.",
+    "code": "int i = 0;\nwhile (a[i] != '\\0' && a[i] == b[i]) {\n    i++;\n}",
+    "accepted": [
+      "2"
+    ],
+    "explain": "Positions 0 and 1 match ('c' and 'a'). At index 2 the characters are 't' and 'r', which differ, so the loop ends with `i` equal to 2. That pair then decides the order."
+  },
+  {
+    "kind": "typed",
+    "prompt": "How many bytes must `dst` have to hold a copy of `\"hello\"`? Type the number.",
+    "accepted": [
+      "6"
+    ],
+    "explain": "Five letters plus the terminator `'\\0'`. A destination of 5 bytes would have the terminator written past its end."
+  }
+]

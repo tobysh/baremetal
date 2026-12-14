@@ -1,0 +1,35 @@
+[
+  {
+    "kind": "predict",
+    "prompt": "What does this print?",
+    "code": "func (a Account) Bonus() { a.Balance += 10 }\n\nacct := Account{Owner: \"Ana\", Balance: 100}\nacct.Bonus()\nfmt.Println(acct.Balance)",
+    "choices": [
+      "100",
+      "110",
+      "10",
+      "0"
+    ],
+    "answer": 0,
+    "explain": "A value receiver is a copy, so `Bonus` raises the copy's balance and throws it away. Declare it as `(a *Account)` to change the caller's struct."
+  },
+  {
+    "kind": "typed",
+    "prompt": "`acct := Account{Owner: \"Ana\"}`. What does `acct.Balance` hold? Type the number.",
+    "accepted": [
+      "0"
+    ],
+    "explain": "Fields that are not mentioned get their zero value, which is 0 for an `int`."
+  },
+  {
+    "kind": "choice",
+    "prompt": "Which field is visible to other packages?",
+    "choices": [
+      "`Owner`",
+      "`owner`",
+      "Both",
+      "Neither: fields are always private"
+    ],
+    "answer": 0,
+    "explain": "Names starting with a capital letter are exported, and lowercase ones are private to the package. This applies to fields, methods, functions and types."
+  }
+]

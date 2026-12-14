@@ -1,0 +1,40 @@
+[
+  {
+    "kind": "predict",
+    "prompt": "What does this print?",
+    "code": "for i := 1; i <= 3; i++ {\n\tdefer fmt.Print(i, \" \")\n}",
+    "choices": [
+      "3 2 1 ",
+      "1 2 3 ",
+      "1 1 1 ",
+      "nothing"
+    ],
+    "answer": 0,
+    "explain": "Deferred calls run last-in, first-out when the function returns, so the last one scheduled prints first."
+  },
+  {
+    "kind": "predict",
+    "prompt": "What does this print?",
+    "code": "x := 1\ndefer fmt.Println(\"deferred x =\", x)\nx = 2",
+    "choices": [
+      "deferred x = 1",
+      "deferred x = 2",
+      "nothing",
+      "it does not compile"
+    ],
+    "answer": 0,
+    "explain": "The arguments of a deferred call are evaluated when the `defer` statement runs, not when the call happens. A closure would see the new value."
+  },
+  {
+    "kind": "choice",
+    "prompt": "Where does `recover()` have an effect?",
+    "choices": [
+      "Only inside a deferred function",
+      "Anywhere in the function that panicked",
+      "Only in `main`",
+      "Only inside `if err != nil`"
+    ],
+    "answer": 0,
+    "explain": "Panicking runs the deferred calls, and a `recover` there stops the panic and returns its value. Called anywhere else it returns `nil`."
+  }
+]

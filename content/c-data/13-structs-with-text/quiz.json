@@ -1,0 +1,34 @@
+[
+  {
+    "kind": "typed",
+    "prompt": "`char name[16];` inside a struct can hold at most how many characters of text? Type the number.",
+    "accepted": [
+      "15"
+    ],
+    "explain": "Sixteen bytes in total, and one is needed for the terminator `'\\0'`, so 15 characters."
+  },
+  {
+    "kind": "choice",
+    "prompt": "Which test correctly asks whether the names of two items are equal?",
+    "choices": [
+      "`strcmp(a.name, b.name) == 0`",
+      "`a.name == b.name`",
+      "`a.name = b.name`",
+      "`a.name - b.name`"
+    ],
+    "answer": 0,
+    "explain": "`==` on char arrays compares where they live, not what they hold. `strcmp` returns 0 when the texts match (or you can write your own loop)."
+  },
+  {
+    "kind": "predict",
+    "prompt": "`Item a` has the name \"pen\". After `Item b = a; b.name[0] = 'X';` what is `a.name`?",
+    "choices": [
+      "\"Xen\"",
+      "\"pen\"",
+      "\"X\"",
+      "undefined"
+    ],
+    "answer": 1,
+    "explain": "A struct that contains an array owns all of its bytes, so `Item b = a;` copies the text too. After that b has its own copy, and changing b leaves a alone."
+  }
+]

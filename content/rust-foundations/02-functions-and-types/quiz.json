@@ -1,0 +1,35 @@
+[
+  {
+    "kind": "typed",
+    "prompt": "What type does `fn f(n: i32) -> i32 { n * 2; }` give the body, as the compiler reports it? Type the two-character type that replaces `i32`.",
+    "accepted": [
+      "()"
+    ],
+    "explain": "The semicolon turns `n * 2` into a statement that produces nothing, so the block's value is `()`. The compiler says \"expected `i32`, found `()`\". Remove the semicolon."
+  },
+  {
+    "kind": "choice",
+    "prompt": "`let a: i32 = 5; let b: i64 = a + 10;` fails to compile. What fixes it?",
+    "choices": [
+      "`let b: i64 = a as i64 + 10;`",
+      "`let b: i64 = a + 10.0;`",
+      "`let b: i64 = (a, 10);`",
+      "Nothing, Rust never mixes sizes"
+    ],
+    "answer": 0,
+    "explain": "Rust never converts numeric types silently. Convert explicitly with `as`."
+  },
+  {
+    "kind": "predict",
+    "prompt": "What does this evaluate to?",
+    "code": "let n = 7;\nlet label = if n % 2 == 0 { \"even\" } else { \"odd\" };",
+    "choices": [
+      "\"odd\"",
+      "\"even\"",
+      "a compile error",
+      "7"
+    ],
+    "answer": 0,
+    "explain": "`if` is an expression, so it produces a value, and both branches must have the same type. 7 % 2 is 1, so the `else` branch is taken."
+  }
+]

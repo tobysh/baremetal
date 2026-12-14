@@ -1,0 +1,52 @@
+[
+  {
+    "kind": "predict",
+    "prompt": "Follow the swap through the boxes.",
+    "code": "int a[4] = {1, 2, 3, 4};\nint tmp = a[0];\na[0] = a[3];\na[3] = tmp;",
+    "trace": [
+      {
+        "label": "After line 3, `a[0]` holds",
+        "choices": [
+          "1",
+          "4",
+          "3"
+        ],
+        "answer": 1
+      },
+      {
+        "label": "After line 4, `a[3]` holds",
+        "choices": [
+          "4",
+          "1",
+          "3"
+        ],
+        "answer": 1
+      },
+      {
+        "label": "`tmp` is still needed because",
+        "choices": [
+          "`a[0]` was overwritten before `a[3]` got its old value",
+          "`a[3]` is empty",
+          "arrays cannot be assigned directly"
+        ],
+        "answer": 0
+      }
+    ],
+    "explain": "`tmp` keeps the old `a[0]` safe while the box is overwritten. Without it both boxes would end up holding 4 and the 1 would be lost."
+  },
+  {
+    "kind": "typed",
+    "prompt": "The reversing loop swaps `a[left]` and `a[right]` while `left < right`, starting at both ends. How many swaps does it make on an array of 5 elements? Type the number.",
+    "accepted": [
+      "2"
+    ],
+    "explain": "The pairs are (0, 4) and (1, 3). Then `left` and `right` both reach 2, `left < right` is false and the loop stops. The middle element stays where it is."
+  },
+  {
+    "kind": "bug",
+    "prompt": "This should remove every `v` from the array and leave the survivors at the front. Which line is wrong?",
+    "code": "int keep = 0;\nfor (int i = 0; i < n; i++) {\n    if (a[i] != v) {\n        a[i] = a[keep];\n        keep++;\n    }\n}",
+    "bugLine": 4,
+    "explain": "The survivor `a[i]` must be copied forward into the next free place, so the line is `a[keep] = a[i];`. Written the other way round it overwrites the value being read with whatever sits at `keep`."
+  }
+]

@@ -1,0 +1,30 @@
+[
+  {
+    "kind": "choice",
+    "prompt": "Why does `println!` end with an exclamation mark?",
+    "choices": [
+      "It is a macro, not a normal function",
+      "It prints in capitals",
+      "It cannot fail",
+      "It prints without a newline"
+    ],
+    "answer": 0,
+    "explain": "The `!` marks a macro call. `println!` prints a line and adds the newline for you."
+  },
+  {
+    "kind": "bug",
+    "prompt": "This should count up, but it does not compile (\"cannot assign twice to immutable variable\"). Which line has to change?",
+    "code": "let count = 1;\ncount = 2;\nprintln!(\"{}\", count);",
+    "bugLine": 1,
+    "explain": "Variables are immutable by default. The declaration must say `let mut count = 1;` before the value can change."
+  },
+  {
+    "kind": "typed",
+    "prompt": "Which keyword after `let` allows a variable to be changed later? Type it.",
+    "accepted": [
+      "mut"
+    ],
+    "caseSensitive": true,
+    "explain": "`let mut count = 1;` makes the binding mutable. Use it only when a value really changes."
+  }
+]
