@@ -56,6 +56,7 @@ The site works without a tutor provider. All variables are listed in [docs/confi
 | `npm run check:ids`, `check:theme`, `check:learning`, `check:curriculum` | Fast guards (stable lesson ids, design tokens, prerequisites, drafts) |
 | `npm run test:runner`, `test:regressions`, `test:browser` | Runner transport, isolated full-stack and Playwright suites |
 | `npm run test:e2e -- http://localhost:3100` | Auth and security checks against a running server |
+| `npm run user:list`, `user:search`, `user:add`, `user:password`, `user:disable-2fa`, `user:remove` | Manage local accounts (`npm run user` shows the arguments) |
 | `npm run make-admin -- <email>` | Grant admin |
 | `npm run recompute-xp`, `backfill-achievements` | Maintenance (site stopped!) |
 | `npm run backup-db`, `restore-db` | Database backup and restore |
