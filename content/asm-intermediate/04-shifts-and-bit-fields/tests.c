@@ -37,7 +37,7 @@ int main(void) {
     r = set_bits(0x1234, 60, 4, 0xA); CHECK("set_bits at the top", r == 0xA000000000001234ULL, "got 0x%lx", r);
     ok = 1;
     for (int i = 0; i < 400 && ok; i++) {
-        uint64_t x = rnd(), v = rnd(); unsigned lo = rnd() % 64, len = rnd() % (65 - lo);
+        uint64_t x = rnd(), v = rnd(); unsigned lo = rnd() % 64, len = rnd() % (lo ? 65 - lo : 64); /* len < 64 */
         uint64_t m = mask(len) << lo;
         uint64_t e = (x & ~m) | ((v << lo) & m);
         if (set_bits(x, lo, len, v) != e) { ok = 0; bx = x; bl = lo; bn = len; }

@@ -31,7 +31,14 @@ __asm__(
 extern void map_inplace(long *a, size_t n, long (*f)(long));
 extern long fold(const long *a, size_t n, long init, long (*f)(long, long));
 
-#define SCRIBBLE() __asm__ volatile("" ::: "rax","rcx","rdx","rsi","rdi","r8","r9","r10","r11","xmm0","xmm1","xmm2","memory")
+/* Really overwrites every caller-saved integer register (and a few xmm ones),
+   so a caller that keeps state in them fails. */
+#define SCRIBBLE() __asm__ volatile( \
+    "movabs $0x5c5c5c5c5c5c5c5c, %%rax\n\t" \
+    "mov %%rax, %%rcx\n\tmov %%rax, %%rdx\n\tmov %%rax, %%rsi\n\tmov %%rax, %%rdi\n\t" \
+    "mov %%rax, %%r8\n\tmov %%rax, %%r9\n\tmov %%rax, %%r10\n\tmov %%rax, %%r11\n\t" \
+    "movq %%rax, %%xmm0\n\tmovq %%rax, %%xmm1\n\tmovq %%rax, %%xmm2" \
+    ::: "rax","rcx","rdx","rsi","rdi","r8","r9","r10","r11","xmm0","xmm1","xmm2","memory")
 static long calls;
 __attribute__((noinline)) static long dbl(long x)  { calls++; SCRIBBLE(); return x * 2; }
 __attribute__((noinline)) static long neg(long x)  { calls++; SCRIBBLE(); return -x; }
