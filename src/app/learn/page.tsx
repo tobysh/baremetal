@@ -7,8 +7,8 @@ import { Container, ProgressBar, Skeleton } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { getTracks } from "@/lib/curriculum";
 import { recommendLearning } from "@/lib/learning";
-import { PATHS, groupByPath } from "@/lib/curriculum/paths";
-import { getLongCourse, getLongCourses, hoursLabel, levelRange, longCourseLessons, longCourseMinutes, longCourseOf, longCoursePath, numberedChapters, requiredChapters, type LongCourse } from "@/lib/curriculum/long-courses";
+import { groupByPath } from "@/lib/curriculum/paths";
+import { getLongCourse, getLongCourses, hoursLabel, longCourseLessons, longCourseMinutes, longCourseOf, longCoursePath, requiredChapters, type LongCourse } from "@/lib/curriculum/long-courses";
 import { getProgressMap } from "@/lib/progress";
 import { SITE, absoluteUrl } from "@/lib/site";
 import { LANGUAGE_LABEL, type Track } from "@/lib/curriculum/types";
@@ -78,7 +78,7 @@ export default async function LearnPage({ searchParams }: PageProps<"/learn">) {
       <div data-panel="recommended">
         <Suspense fallback={<Skeleton className="mt-8 h-40 w-full" />}><RecommendedLearning /></Suspense>
         <h2 className="display-sm mt-10 text-2xl font-bold">Recommended courses</h2>
-        <p className="mt-1 max-w-2xl text-muted">Each one is a complete route through a language or topic, built from our core courses in order. Progress is shared: a lesson you pass counts in the long course and in its chapter.</p>
+        <p className="mt-1 max-w-2xl text-muted">Each is a complete route through one language or topic.</p>
         <ol className="mt-6 grid gap-4 lg:grid-cols-2">
           {courses.map((c, i) => <LongCourseCard key={c.id} course={c} featured={i === 0} tracks={tracks} />)}
         </ol>
@@ -132,34 +132,16 @@ function LongCourseCard({ course, featured, tracks }: { course: LongCourse; feat
   const required = requiredChapters(course);
   const lessons = longCourseLessons(course).length;
   const prereq = course.prerequisite ? tracks.find((t) => t.slug === course.prerequisite) : undefined;
-  const pathTitle = PATHS.find((p) => p.id === course.path)?.title ?? course.path;
   return (
     <li data-long-course={course.id} className={`panel flex flex-col p-5 sm:p-6${featured ? " lg:col-span-2" : ""}`}>
-      <p className="text-sm font-semibold text-accent">{featured ? "Start here if you are new" : pathTitle}</p>
-      <h3 className="display mt-1 text-2xl font-bold"><Link href={longCoursePath(course.id)} className="hover:text-accent">{course.title}</Link></h3>
+      <h3 className="display text-2xl font-bold"><Link href={longCoursePath(course.id)} className="hover:text-accent">{course.title}</Link></h3>
       <p className="mt-2 max-w-3xl text-text-2">{course.summary}</p>
-      <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-muted">
-        <span>{levelRange(required.map((c) => c.track))}</span><span aria-hidden="true">·</span>
-        <span>{required.length} chapters</span><span aria-hidden="true">·</span>
-        <span>{lessons} lessons, about {hoursLabel(longCourseMinutes(course))} h</span>
+      <p className="mt-3 text-sm text-muted">
+        {required.length} chapters · {lessons} lessons · about {hoursLabel(longCourseMinutes(course))} h
+        {prereq && <> · best after <Link href={`/learn/${prereq.slug}`} className="text-accent underline underline-offset-2">{prereq.title}</Link></>}
       </p>
-      {prereq && <p className="mt-1 text-sm text-muted">Best after <Link href={`/learn/${prereq.slug}`} className="text-accent underline underline-offset-2">{prereq.title}</Link>.</p>}
-      <ol aria-label={`${course.title} chapters`} className={`mt-4 space-y-1.5 text-sm${featured ? " sm:columns-2 sm:gap-8" : ""}`}>
-        {numberedChapters(course).map(({ track, optional, part }) => {
-          return (
-            <li key={track.slug} className="flex break-inside-avoid items-baseline gap-2">
-              <span className="w-5 shrink-0 font-mono text-xs text-muted">{part ?? "0"}</span>
-              <span className="min-w-0">
-                <Link href={`/learn/${track.slug}`} className="text-text-2 hover:text-accent">{track.title}</Link>
-                <span className="text-muted"> · {optional ? "optional, if you have never programmed" : `${track.lessons.length} lessons`}</span>
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-      <div className="mt-auto grid gap-3 pt-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-        <Suspense fallback={<Skeleton className="h-11 w-full" />}><LongCourseCardProgress id={course.id} /></Suspense>
-        <Link href={longCoursePath(course.id)} className="inline-flex min-h-11 items-center text-sm text-accent underline underline-offset-2">See all chapters<span className="sr-only"> of {course.title}</span></Link>
+      <div className="mt-auto pt-5">
+        <Suspense fallback={<Skeleton className="h-11 w-40" />}><LongCourseCardProgress id={course.id} /></Suspense>
       </div>
     </li>
   );
@@ -346,7 +328,7 @@ async function TrackProgress({ slug }: { slug: string }) {
 async function LongCourseCardProgress({ id }: { id: string }) {
   const course = getLongCourse(id)!;
   const { user, progress } = await progressFor();
-  return <LongCourseProgress course={course} progress={progress} signedIn={!!user} />;
+  return <LongCourseProgress course={course} progress={progress} signedIn={!!user} compact />;
 }
 
 async function RecommendedLearning() {
