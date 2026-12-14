@@ -1,0 +1,12 @@
+{
+  "helpful": [
+    {
+      "lesson": "c-memory/bit-masks",
+      "why": "testing individual bits"
+    },
+    {
+      "lesson": "sec-crypto/hex",
+      "why": "reading bytes as hex"
+    }
+  ]
+}

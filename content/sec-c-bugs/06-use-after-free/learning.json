@@ -1,0 +1,12 @@
+{
+  "helpful": [
+    {
+      "lesson": "c-memory/heap-memory",
+      "why": "malloc and free"
+    },
+    {
+      "lesson": "concepts/memory",
+      "why": "addresses, the stack and the heap"
+    }
+  ]
+}

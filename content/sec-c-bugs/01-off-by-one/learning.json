@@ -1,0 +1,12 @@
+{
+  "helpful": [
+    {
+      "lesson": "concepts/memory",
+      "why": "addresses, the stack and the heap"
+    },
+    {
+      "lesson": "c-data/char-arrays",
+      "why": "how C stores strings"
+    }
+  ]
+}

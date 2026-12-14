@@ -1,0 +1,13 @@
+{
+  "title": "Key Ideas",
+  "summary": "Plain-language introductions to the ideas the other courses build on: programs, memory, the operating system, networks, encryption and malware.",
+  "description": "Short lessons that explain what things are before you have to use them. Each one has a small C exercise where you only change a few lines. Read them in order, or jump to the one you need from the glossary.",
+  "level": "Beginner",
+  "language": "c",
+  "path": "start",
+  "order": 2,
+  "prerequisite": "first-steps",
+  "outcomes": [
+    "Explain the core terms used across the other courses."
+  ]
+}

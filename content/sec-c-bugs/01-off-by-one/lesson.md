@@ -1,13 +1,32 @@
 ---
 title: Off by One
 summary: A loop that runs one step too far writes a byte past the end of a buffer. Learn why a single byte is enough to be dangerous, and fix a copy loop.
-minutes: 20
+minutes: 23
 difficulty: easy
 tags: buffer-overflow, off-by-one
 id: sec-c-bugs/off-by-one
 mode: harness
 ---
 Welcome to the security path. In this course you play both sides: first you read code and spot the bug, then you fix it. Everything here is toy code in a sandbox, and the point is always the same, to learn what goes wrong so you never write it.
+
+## Why C lets this happen
+
+An array in C is just a run of bytes. `buf[i]` means "start at `buf` and step `i` elements along". The program keeps no record of where the array ends, so nothing checks `i`.
+
+## Why the last index is `n - 1`
+
+An index is a distance from the start, and the first element is at distance 0. Eight elements sit at distances 0 to 7:
+
+```
+index:   0   1   2   3   4   5   6   7 | 8
+       [ a | d | m | i | n |\0 |   |   ]| next variable
+```
+
+## Strings need one more
+
+A C string has no stored length. Functions read until they meet a zero byte. If the zero is missing or lands outside the array, they keep reading into whatever follows.
+
+## This exercise
 
 C does not check array bounds. If you write to `buf[8]` when `buf` has 8 elements, nothing stops you: the byte lands on whatever happens to live next to the array. That is called a **buffer overflow**, and it is the oldest family of security bugs there is.
 

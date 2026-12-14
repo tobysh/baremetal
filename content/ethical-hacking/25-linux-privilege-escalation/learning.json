@@ -1,0 +1,16 @@
+{
+  "helpful": [
+    {
+      "lesson": "ethical-hacking/law-and-ethics",
+      "why": "what you are allowed to test"
+    },
+    {
+      "lesson": "c-linux-internals/permission-bits",
+      "why": "Linux mode bits"
+    },
+    {
+      "lesson": "ethical-hacking/privesc-misconfig",
+      "why": "auditing writable files that root runs"
+    }
+  ]
+}

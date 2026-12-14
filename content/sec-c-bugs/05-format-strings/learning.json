@@ -1,0 +1,8 @@
+{
+  "helpful": [
+    {
+      "lesson": "c-data/char-arrays",
+      "why": "how C stores strings"
+    }
+  ]
+}

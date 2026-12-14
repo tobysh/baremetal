@@ -1,0 +1,17 @@
+[
+  {
+    "name": "two spaces",
+    "stdin": "SYSTEM|C:\\Program Files\\My App\\agent.exe\n",
+    "expected": "C:\\Program.exe\nC:\\Program Files\\My.exe\n"
+  },
+  {
+    "name": "quoted and limited",
+    "stdin": "SYSTEM|\"C:\\Program Files\\Safe\\a.exe\"\nguest|C:\\My Tools\\b.exe\n",
+    "expected": "no unquoted paths\n"
+  },
+  {
+    "name": "mixed",
+    "stdin": "SYSTEM|C:\\Tools\\run.exe\nSYSTEM|C:\\Acme Corp\\svc.exe\n",
+    "expected": "C:\\Acme.exe\n"
+  }
+]

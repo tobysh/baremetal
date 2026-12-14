@@ -1,0 +1,12 @@
+{
+  "helpful": [
+    {
+      "lesson": "ethical-hacking/law-and-ethics",
+      "why": "what you are allowed to test"
+    },
+    {
+      "lesson": "concepts/network-packets",
+      "why": "packets, ports, TCP, UDP and DNS"
+    }
+  ]
+}

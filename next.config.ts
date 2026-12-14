@@ -24,6 +24,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  experimental: {
+    agentUpgrade: "security",
+  },
   // Dev only: lets a phone on the LAN load /_next/* dev resources (HMR); otherwise the page never hydrates.
   allowedDevOrigins: (process.env.DEV_ORIGINS ?? "192.168.5.150").split(",").map((o) => o.trim()).filter(Boolean),
   // Don't publish source maps for browser bundles in production.

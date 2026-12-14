@@ -1,0 +1,8 @@
+{
+  "helpful": [
+    {
+      "lesson": "concepts/memory",
+      "why": "addresses, the stack and the heap"
+    }
+  ]
+}

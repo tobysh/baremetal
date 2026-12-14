@@ -1,0 +1,12 @@
+{
+  "helpful": [
+    {
+      "lesson": "ethical-hacking/persistence",
+      "why": "spotting startup changes"
+    },
+    {
+      "lesson": "concepts/operating-system-and-kernel",
+      "why": "what the kernel controls"
+    }
+  ]
+}

@@ -1,30 +1,20 @@
 import "server-only";
 import { goalOf } from "./rhythm";
-import { randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
-import { promisify } from "node:util";
+import { timingSafeEqual } from "node:crypto";
 import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { ObjectId } from "mongodb";
 import { getDb } from "./db";
+import { LEGACY_PARAMS, SCRYPT_MAXMEM, SCRYPT_N, SCRYPT_P, SCRYPT_R, hashPassword, scrypt, scryptOpts } from "./password-hash";
 import { randomToken, sha256 } from "./crypto";
 import type { ExperienceLevel, SessionDoc, UserDoc } from "./models";
 import { isSuspended } from "./suspension";
 import { PENDING_2FA_COOKIE, SECURE_COOKIES, SESSION_COOKIE } from "./session-cookie";
 import { killUser as killShells } from "./shell/kill";
 
-const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number, opts: object) => Promise<Buffer>;
-// New hashes: N=2^17, r=8 (128 MiB, a few hundred ms). The parameters are stored in the hash so they can be raised
-// later; hashes without them (`scrypt$salt$key`) were made with N=2^15 and still verify, then are rehashed on login.
-const SCRYPT_N = 131072;
-const SCRYPT_R = 8;
-const SCRYPT_P = 1;
-const LEGACY_PARAMS = { N: 32768, r: 8, p: 1 };
-const SCRYPT_MAXMEM = 256 * 1024 * 1024;
-const scryptOpts = (p: { N: number; r: number; p: number }) => ({ ...p, maxmem: SCRYPT_MAXMEM });
-
-export { SESSION_COOKIE, PENDING_2FA_COOKIE };
+export { SESSION_COOKIE, PENDING_2FA_COOKIE, hashPassword };
 const SESSION_DAYS = 30;
 /** A session unused for this long is dead, even if it has not reached its expiry. */
 const IDLE_MS = 14 * 86_400_000;
@@ -42,12 +32,6 @@ const cookieBase = {
   sameSite: "strict" as const,
   path: "/",
 };
-
-export async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(16);
-  const key = await scrypt(password.normalize("NFKC"), salt, 64, scryptOpts({ N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P }));
-  return `scrypt$N=${SCRYPT_N},r=${SCRYPT_R},p=${SCRYPT_P}$${salt.toString("base64")}$${key.toString("base64")}`;
-}
 
 function parseHash(stored: string) {
   const parts = stored.split("$");
