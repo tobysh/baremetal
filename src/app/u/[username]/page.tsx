@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { DifficultyBadge, LevelProgress } from "@/components/gamification";
-import { Card, Container, ProgressBar, Skeleton } from "@/components/ui";
+import { Container, ProgressBar, Skeleton } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { getPublicProfile } from "@/lib/community";
 import { USERNAME_RE, levelFor, titleBlurb } from "@/lib/gamification";
@@ -72,18 +72,18 @@ async function Profile({ params }: { params: Params }) {
         )}
       </div>
 
-      <Card className="mt-8 p-6 sm:p-8">
+      <section className="mt-8 border-y border-line py-6">
         <LevelProgress xp={profile.xp} />
         <p className="mt-3 text-sm text-text-2">{levelFor(profile.xp).title}: {titleBlurb(levelFor(profile.xp).level)}</p>
         {profile.bestRhythm > 0 && <p className="mt-1 text-sm text-muted">Best weekly rhythm: {profile.bestRhythm} {profile.bestRhythm === 1 ? "week" : "weeks"} in a row.</p>}
-      </Card>
+      </section>
 
       <h2 className="display-sm mt-10 text-lg font-bold">
         Courses <span className="text-sm font-normal text-muted">· {profile.completed} of {profile.totalLessons} lessons</span>
       </h2>
-      <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+      <ul className="mt-3 grid gap-x-12 sm:grid-cols-2">
         {profile.tracks.map((t) => (
-          <Card as="li" key={t.slug} className="p-5">
+          <li key={t.slug} className="border-t border-line py-4">
             <div className="flex flex-wrap items-baseline justify-between gap-3 text-sm">
               <Link href={`/learn/${t.slug}`} className="font-medium hover:text-accent">
                 {t.title}
@@ -101,7 +101,7 @@ async function Profile({ params }: { params: Params }) {
             <div className="mt-2">
               <ProgressBar value={t.done / t.total} label={`${t.title} progress`} />
             </div>
-          </Card>
+          </li>
         ))}
       </ul>
 
@@ -111,12 +111,12 @@ async function Profile({ params }: { params: Params }) {
       {profile.achievements.length === 0 ? (
         <p className="mt-3 text-sm text-muted">No achievements yet. They show up here as they are earned.</p>
       ) : (
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+        <ul className="mt-3 grid gap-x-12 sm:grid-cols-2">
           {profile.achievements.map((a) => (
-            <Card as="li" key={a.name} className="p-4">
+            <li key={a.name} className="border-t border-line py-3">
               <p className="font-medium">{a.name}</p>
               <p className="mt-0.5 text-sm text-muted">{a.description}</p>
-            </Card>
+            </li>
           ))}
         </ul>
       )}

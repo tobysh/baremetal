@@ -98,7 +98,7 @@ async function TrackContent({ params, searchParams }: { params: PageProps<"/lear
           <h1 className="display mt-4 text-3xl font-bold sm:text-4xl">{track.title}</h1>
           <p className="mt-4 max-w-2xl text-lg text-muted">{track.description}</p>
           {owner && (
-            <p className="mt-4 max-w-2xl rounded-xl border border-border bg-accent-soft px-4 py-3 text-sm text-text-2">
+            <p className="mt-4 max-w-2xl text-sm text-text-2">
               Part {owner.part} of <Link className="font-medium text-accent underline underline-offset-2" href={longCoursePath(owner.course.id)}>{owner.course.title}</Link>, one of our recommended long courses.
               {alsoIn.length > 0 && <> It is also the optional first chapter of {alsoIn.map((c, i) => <span key={c.id}>{i > 0 && (i === alsoIn.length - 1 ? " and " : ", ")}<Link className="text-accent underline underline-offset-2" href={longCoursePath(c.id)}>{c.title}</Link></span>)}, for anyone who has never programmed.</>}
             </p>
@@ -113,7 +113,7 @@ async function TrackContent({ params, searchParams }: { params: PageProps<"/lear
               . You can start here if you already know those ideas.
             </p>
           )}
-          <div className="mt-6 panel p-5 lg:hidden">
+          <div className="mt-8 border-y border-line py-6 lg:hidden">
             <Suspense fallback={<Skeleton className="h-24" />}>
               <CourseAction trackSlug={track.slug} />
             </Suspense>
@@ -128,7 +128,7 @@ async function TrackContent({ params, searchParams }: { params: PageProps<"/lear
           </Suspense>
         </div>
         <aside className="hidden lg:block">
-          <div className="sticky top-24 panel p-6">
+          <div className="sticky top-24 border-t border-line pt-6">
             <h2 className="display-sm text-lg font-bold">Build your understanding.</h2>
             <p className="mb-6 mt-2 text-sm text-muted">About {Math.round(totalMinutes / 30) / 2} hours of hands-on practice, at your own pace.</p>
             <Suspense fallback={<Skeleton className="h-24" />}>
@@ -176,13 +176,13 @@ function LessonList({ trackSlug, progress }: { trackSlug: string; progress?: Map
   // Only for learners with some progress: a brand-new learner just sees the list from lesson 1.
   const upNext = progress && track.lessons.some((l) => progress.has(l.exercise.id)) ? unfinishedLesson(track, progress)?.slug : undefined;
   return (
-    <ol className="mt-4 divide-y divide-border overflow-hidden panel">
+    <ol className="mt-4 divide-y divide-line border-y border-line">
       {track.lessons.map((l, i) => {
         const done = progress?.get(l.exercise.id)?.status === "passed";
         const seals = progress ? sealsFor(progress, l.exercise.id) : null;
         return (
           <li key={l.slug} data-lesson={l.slug}>
-            <Link href={lessonPath(track.slug, l.slug)} aria-current={l.slug === upNext ? "step" : undefined} className={`flex items-start gap-4 p-5 hover:bg-surface-2${l.slug === upNext ? " bg-accent-soft" : ""}`}>
+            <Link href={lessonPath(track.slug, l.slug)} aria-current={l.slug === upNext ? "step" : undefined} className={`-mx-3 flex items-start gap-4 rounded-lg px-3 py-5 hover:bg-surface-2${l.slug === upNext ? " bg-accent-soft" : ""}`}>
               <span
                 className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border font-mono text-xs ${done ? "border-transparent bg-ok-soft text-ok" : "border-border text-muted"}`}
                 aria-hidden="true"

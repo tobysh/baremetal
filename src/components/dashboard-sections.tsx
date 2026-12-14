@@ -12,10 +12,10 @@ import { ButtonLink, ProgressBar } from "./ui";
  * Segments size to their content (no h-full), so mismatched heights never leave a hole in the grid.
  */
 export function ActivityStrip({ children }: { children: React.ReactNode }) {
-  return <div className="panel grid divide-y divide-line md:grid-cols-[repeat(auto-fit,minmax(260px,1fr))] md:divide-x md:divide-y-0">{children}</div>;
+  return <div className="grid divide-y divide-line border-y border-line md:grid-cols-[repeat(auto-fit,minmax(260px,1fr))] md:divide-x md:divide-y-0">{children}</div>;
 }
 
-const segment = "flex min-w-0 flex-col gap-1 p-4 sm:p-5";
+const segment = "flex min-w-0 flex-col gap-1 py-4 md:px-6 md:first:pl-0";
 
 export type DueReview = { href: string; title: string; trackTitle: string };
 
@@ -68,7 +68,7 @@ const fmtDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", mon
 export function CodexPreview({ unlocked }: { unlocked: Map<string, Date> }) {
   const earned = ACHIEVEMENTS.filter((a) => unlocked.has(a.id)).sort((a, b) => +unlocked.get(b.id)! - +unlocked.get(a.id)!);
   return (
-    <section aria-labelledby="codex-h" className="panel flex min-w-0 flex-col p-4 sm:p-5">
+    <section aria-labelledby="codex-h" className="flex min-w-0 flex-col">
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="codex-h" className="display-sm text-base font-bold">Codex <span className="font-normal text-muted tabular-nums">{earned.length} of {ACHIEVEMENTS.length}</span></h2>
         <Link href="/dashboard/codex" className="inline-flex min-h-9 items-center text-sm font-medium text-accent hover:underline">View Codex</Link>
@@ -196,13 +196,13 @@ export function StatsPanel({ months, seals, firstTry, hints, tracks }: { months:
       </div>
     </>
   );
-  return <section aria-labelledby="stats-h" className="panel p-5 sm:p-8">{body}</section>;
+  return <section aria-labelledby="stats-h">{body}</section>;
 }
 
 /** Lesson nodes for one course. Each circle has a 36px hit area even though it draws at 28px. */
 function LessonDots({ t, progress, upNext }: { t: Track; progress: Map<string, ProgressDoc>; upNext?: string }) {
   return (
-    <ol className="flex min-w-0 flex-wrap items-center gap-1.5" aria-label={`${t.title} lessons`}>
+    <ol className="flex min-w-0 flex-wrap items-center gap-1.5 p-1" aria-label={`${t.title} lessons`}>
       {t.lessons.map((l, i) => {
         const s = sealsFor(progress, l.exercise.id);
         const isNext = l.slug === upNext && !s.passed;
@@ -248,16 +248,16 @@ export function CourseMap({ title, href, chapters, progress, recommendedSlug, up
   const total = required.reduce((n, c) => n + c.track.lessons.length, 0);
   const passed = required.reduce((n, c) => n + done(c.track), 0);
   return (
-    <section aria-labelledby="map-h" className="panel hidden p-6 sm:p-8 md:block">
+    <section aria-labelledby="map-h" className="hidden border-t border-line pt-8 md:block">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 id="map-h" className="display text-[21px] font-bold">{title}</h2>
         <span className="text-sm text-muted tabular-nums">{passed}/{total} lessons</span>
       </div>
       {anyPassed && <div className="mt-2"><SealLegend /></div>}
-      <ol className="mt-4 space-y-1">
+      <ol className="mt-4 divide-y divide-line border-y border-line">
         {chapters.filter((c) => !c.optional || c.track.slug === recommendedSlug || started(c.track)).map(({ track: t, part }) => (
           <li key={t.slug}>
-            <details open={isOpen(t)} className="rounded-lg px-2 py-1 open:bg-surface-2/40">
+            <details open={isOpen(t)} className="py-2">
               <summary className="flex min-h-9 cursor-pointer flex-wrap items-baseline gap-x-3 text-sm font-medium">
                 {part !== undefined && <span className="w-14 shrink-0 font-normal text-muted">Part {part}</span>}
                 <span>{t.title}</span>
@@ -271,7 +271,7 @@ export function CourseMap({ title, href, chapters, progress, recommendedSlug, up
           </li>
         ))}
       </ol>
-      <div className="mt-4 flex flex-wrap gap-x-6 border-t border-line pt-4 text-sm">
+      <div className="mt-3 flex flex-wrap gap-x-6 text-sm">
         <Link href={href} className="inline-flex min-h-9 items-center font-medium text-accent hover:underline">See all chapters</Link>
         <Link href="/learn" className="inline-flex min-h-9 items-center text-muted hover:text-accent">Browse other courses</Link>
       </div>
@@ -282,7 +282,7 @@ export function CourseMap({ title, href, chapters, progress, recommendedSlug, up
 /** Phones: one course, its progress and the way to the full list. The full map is desktop; every course is also listed at /learn. */
 export function CoursePreview({ track, done, nextTitle }: { track: Track; done: number; nextTitle: string }) {
   return (
-    <section aria-labelledby="preview-h" className="panel p-4 md:hidden">
+    <section aria-labelledby="preview-h" className="border-t border-line pt-6 md:hidden">
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="preview-h" className="display-sm text-base font-bold">Course path</h2>
         <Link href="/learn" className="inline-flex min-h-9 items-center text-sm font-medium text-accent hover:underline">All courses</Link>

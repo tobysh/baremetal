@@ -102,7 +102,7 @@ async function LongCourseContent({ params }: { params: PageProps<"/learn/path/[c
               Recommended preparation: <Link className="text-accent underline underline-offset-2" href={`/learn/${prereq.slug}`}>{prereq.title}</Link>. Prerequisites are advice: start here if you already know those ideas.
             </p>
           )}
-          <div className="mt-6 panel p-5 lg:hidden">
+          <div className="mt-8 border-y border-line py-6 lg:hidden">
             <Suspense fallback={<Skeleton className="h-24" />}>
               <CourseAction id={course.id} />
             </Suspense>
@@ -117,7 +117,7 @@ async function LongCourseContent({ params }: { params: PageProps<"/learn/path/[c
           </Suspense>
         </div>
         <aside className="hidden lg:block">
-          <div className="sticky top-24 panel p-6">
+          <div className="sticky top-24 border-t border-line pt-6">
             <h2 className="display-sm text-lg font-bold">One course, start to finish.</h2>
             <p className="mb-6 mt-2 text-sm text-muted">About {hoursLabel(minutes)} hours of hands-on practice across {required.length} chapters, at your own pace.</p>
             <Suspense fallback={<Skeleton className="h-24" />}>
@@ -137,7 +137,7 @@ function Chapters({ course, progress }: { course: LongCourse; progress?: Map<str
   const firstRequired = course.chapters.find((c) => !c.optional)?.track.slug;
   const openSlug = upNext ? state!.next.track.slug : firstRequired;
   return (
-    <ol className="mt-4 space-y-4">
+    <ol className="mt-4 divide-y divide-line border-y border-line">
       {numberedChapters(course).map(({ track, optional, part }, i) => {
         // A prerequisite that isn't an earlier chapter (or the course's own preparation) is shown as advice on the chapter.
         const before = course.chapters.slice(0, i).map((c) => c.track.slug);
@@ -145,7 +145,7 @@ function Chapters({ course, progress }: { course: LongCourse; progress?: Map<str
         const done = progress ? track.lessons.filter((l) => progress.get(l.exercise.id)?.status === "passed").length : 0;
         const mins = track.lessons.reduce((m, l) => m + l.minutes, 0);
         return (
-          <li key={track.slug} className="panel p-5 sm:p-6" data-chapter={track.slug}>
+          <li key={track.slug} className="py-8" data-chapter={track.slug}>
             <p className="text-sm font-semibold text-accent">{optional ? "Before you start (optional)" : `Chapter ${part}`}</p>
             <h3 className="mt-1 text-lg font-semibold"><Link href={`/learn/${track.slug}`} className="hover:text-accent">{track.title}</Link></h3>
             {optional && <p className="mt-1 text-sm text-text-2">Only if you have never programmed. It teaches the basics in C; skip it if you can already write a small program with variables, functions and loops.</p>}
@@ -161,13 +161,13 @@ function Chapters({ course, progress }: { course: LongCourse; progress?: Map<str
                 <span className="group-open:hidden">Show the {track.lessons.length} lessons</span>
                 <span className="hidden group-open:inline">Hide lessons</span>
               </summary>
-              <ol className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-border">
+              <ol className="mt-2 divide-y divide-line border-y border-line">
                 {track.lessons.map((l, i) => {
                   const passed = progress?.get(l.exercise.id)?.status === "passed";
                   const next = l.exercise.id === upNext;
                   return (
                     <li key={l.slug}>
-                      <Link href={lessonPath(track.slug, l.slug)} aria-current={next ? "step" : undefined} className={`flex items-center gap-3 px-4 py-3 hover:bg-surface-2${next ? " bg-accent-soft" : ""}`}>
+                      <Link href={lessonPath(track.slug, l.slug)} aria-current={next ? "step" : undefined} className={`-mx-3 flex items-center gap-3 rounded-lg px-3 py-3 hover:bg-surface-2${next ? " bg-accent-soft" : ""}`}>
                         <span aria-hidden="true" className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border font-mono text-xs ${passed ? "border-transparent bg-ok-soft text-ok" : "border-border text-muted"}`}>{passed ? "✓" : i + 1}</span>
                         <span className="min-w-0 flex-1">
                           <span className="font-medium">{l.title}</span>

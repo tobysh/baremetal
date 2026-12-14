@@ -16,12 +16,12 @@ export default function Page() {
     <Container width="narrow" className="py-10 sm:py-14">
       <h1 className="display text-3xl font-bold sm:text-4xl">Glossary</h1>
       <p className="mt-3 text-muted">The technical terms used in lessons, in plain words.</p>
-      <dl className="mt-8 space-y-3">
+      <dl className="mt-8 divide-y divide-line border-y border-line">
         {terms.map((t) => {
           const [track, slug] = t.lesson?.split("/") ?? [];
           const found = t.lesson ? getLesson(track, slug) : undefined;
           return (
-            <div key={t.id} id={t.id} className="panel scroll-mt-24 p-4 target:border-accent">
+            <div key={t.id} id={t.id} className="scroll-mt-24 py-4 target:bg-accent-soft">
               <dt className="font-semibold">{t.term}</dt>
               <dd className="mt-1">{t.definition}</dd>
               {found && (

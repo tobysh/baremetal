@@ -77,10 +77,10 @@ export default async function LearnPage({ searchParams }: PageProps<"/learn">) {
 
       <div data-panel="recommended">
         <Suspense fallback={<Skeleton className="mt-8 h-40 w-full" />}><RecommendedLearning /></Suspense>
-        <h2 className="display-sm mt-10 text-2xl font-bold">Recommended courses</h2>
+        <h2 className="display-sm mt-16 text-2xl font-bold">Recommended courses</h2>
         <p className="mt-1 max-w-2xl text-muted">Each is a complete route through one language or topic.</p>
-        <ol className="mt-6 grid gap-4 lg:grid-cols-2">
-          {courses.map((c, i) => <LongCourseCard key={c.id} course={c} featured={i === 0} tracks={tracks} />)}
+        <ol className="mt-6 divide-y divide-line border-y border-line">
+          {courses.map((c) => <LongCourseCard key={c.id} course={c} tracks={tracks} />)}
         </ol>
         <p className="mt-8 text-muted">
           Want to go deeper into one topic, such as networking, allocators, databases or malware analysis?{" "}
@@ -100,9 +100,9 @@ export default async function LearnPage({ searchParams }: PageProps<"/learn">) {
               const spec = g.tracks.filter((t) => !t.core).length;
               return (
                 <li key={g.id} data-path-link={g.id}>
-                  <a href={`#path-${g.id}`} className="flex h-full flex-col rounded-xl border border-border bg-surface p-4 hover:border-accent">
+                  <a href={`#path-${g.id}`} className="group flex h-full flex-col border-t border-line pt-3">
                     <span className="flex items-baseline justify-between gap-2">
-                      <span className="font-semibold">{g.title}</span>
+                      <span className="font-semibold group-hover:text-accent">{g.title}</span>
                       <span data-only="all" className="text-sm text-muted tabular-nums">{g.tracks.length} {g.tracks.length === 1 ? "course" : "courses"}</span>
                       <span data-only="specialist" className="text-sm text-muted tabular-nums">{spec} {spec === 1 ? "course" : "courses"}</span>
                     </span>
@@ -128,19 +128,21 @@ export default async function LearnPage({ searchParams }: PageProps<"/learn">) {
   );
 }
 
-function LongCourseCard({ course, featured, tracks }: { course: LongCourse; featured: boolean; tracks: Track[] }) {
+function LongCourseCard({ course, tracks }: { course: LongCourse; tracks: Track[] }) {
   const required = requiredChapters(course);
   const lessons = longCourseLessons(course).length;
   const prereq = course.prerequisite ? tracks.find((t) => t.slug === course.prerequisite) : undefined;
   return (
-    <li data-long-course={course.id} className={`panel flex flex-col p-5 sm:p-6${featured ? " lg:col-span-2" : ""}`}>
+    <li data-long-course={course.id} className="grid gap-4 py-7 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-12">
+      <div className="min-w-0">
       <h3 className="display text-2xl font-bold"><Link href={longCoursePath(course.id)} className="hover:text-accent">{course.title}</Link></h3>
       <p className="mt-2 max-w-3xl text-text-2">{course.summary}</p>
       <p className="mt-3 text-sm text-muted">
         {required.length} chapters · {lessons} lessons · about {hoursLabel(longCourseMinutes(course))} h
         {prereq && <> · best after <Link href={`/learn/${prereq.slug}`} className="text-accent underline underline-offset-2">{prereq.title}</Link></>}
       </p>
-      <div className="mt-auto pt-5">
+      </div>
+      <div className="md:w-72">
         <Suspense fallback={<Skeleton className="h-11 w-40" />}><LongCourseCardProgress id={course.id} /></Suspense>
       </div>
     </li>
@@ -338,7 +340,7 @@ async function RecommendedLearning() {
     const first = c?.chapters[0]?.track;
     const second = c ? requiredChapters(c)[1]?.track : undefined;
     return (
-      <section aria-labelledby="start-h" className="mt-8 rounded-2xl border border-accent bg-accent-soft p-5 sm:p-6">
+      <section aria-labelledby="start-h" className="mt-10">
         <h2 id="start-h" className="display-sm text-xl font-bold">Not sure where to begin?</h2>
         <ul className="mt-3 max-w-3xl list-disc space-y-1.5 pl-5 text-text-2">
           {c && first && <li><span className="font-medium text-text">Never programmed?</span> Start <Link className="text-accent underline underline-offset-2" href={longCoursePath(c.id)}>{c.title}</Link> at chapter 1, <Link className="text-accent underline underline-offset-2" href={`/learn/${first.slug}`}>{first.title}</Link>. It needs no experience.</li>}
@@ -357,7 +359,7 @@ async function RecommendedLearning() {
   const reason = next?.reason && !/course|working through/i.test(next.reason) ? next.reason : null;
   const owner = next ? longCourseOf(next.track.slug, tracks) : undefined;
   return (
-    <section aria-label="Recommended for you" className="mt-8 rounded-2xl border border-accent bg-accent-soft p-5 sm:p-8">
+    <section aria-label="Recommended for you" className="mt-10">
       <p className="text-sm font-semibold text-accent">{started ? "Continue where you left off" : "Recommended for you"}</p>
       {next ? <>
         <h2 className="display mt-2 text-3xl font-bold sm:text-4xl">{next.track.title}</h2>

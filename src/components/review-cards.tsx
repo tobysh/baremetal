@@ -41,7 +41,7 @@ export function ReviewCards({ cards }: { cards: ReviewCard[] }) {
 
   if (!item) {
     return (
-      <div className="panel mt-6 p-6" role="status">
+      <div className="mt-6" role="status">
         <p className="display-sm text-lg font-bold">All caught up</p>
         <p className="mt-1 text-sm text-muted">{tally.right} right, {tally.wrong} to see again soon{tally.coding ? `, ${tally.coding} left for you to write out` : ""}.</p>
         <Link href="/dashboard" className="mt-4 inline-flex min-h-11 items-center rounded-lg border border-line-strong px-4 text-sm font-medium hover:bg-surface-2">Back to your dashboard</Link>
