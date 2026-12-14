@@ -1,0 +1,27 @@
+{
+  "kind": "match",
+  "prompt": "Match each browser or session situation with the correct statement from the lesson.",
+  "pairs": [
+    {
+      "left": "A cross-origin form POST whose response CORS makes unreadable",
+      "right": "the state change may still happen"
+    },
+    {
+      "left": "A credentialed fetch answered with `Access-Control-Allow-Origin: *`",
+      "right": "the script cannot read the response"
+    },
+    {
+      "left": "A state-changing request with a session cookie but no CSRF token",
+      "right": "the server should reject it"
+    },
+    {
+      "left": "A successful login",
+      "right": "the session identifier should be rotated"
+    },
+    {
+      "left": "An HttpOnly session cookie",
+      "right": "does not stop injected script making authenticated requests"
+    }
+  ],
+  "explain": "CORS controls whether JavaScript can read a response, not whether the request is sent, so a form POST can still change state. A wildcard origin cannot be used with credentials; an explicit matching origin plus `Allow-Credentials: true` can. A CSRF token tied to the session is what makes a missing-token request rejectable. Rotating the session id after login prevents fixation. HttpOnly only hides the cookie from scripts: script running in the origin can still send authenticated requests."
+}

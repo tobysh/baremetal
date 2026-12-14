@@ -1,0 +1,47 @@
+{
+  "kind": "predict",
+  "prompt": "Take `10.1.2.77/26` and the routes `0.0.0.0/0 via A`, `10.1.0.0/16 via B`, `10.1.2.0/24 via C`, `10.1.2.0/24 via D`, in that input order. Work out the subnet and the next hop for destination `10.1.2.77`.",
+  "trace": [
+    {
+      "label": "Network address",
+      "choices": [
+        "10.1.2.0",
+        "10.1.2.64",
+        "10.1.2.76",
+        "10.1.2.77"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "Broadcast address",
+      "choices": [
+        "10.1.2.127",
+        "10.1.2.128",
+        "10.1.2.255",
+        "10.1.2.78"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "Usable hosts (ordinary subnet)",
+      "choices": [
+        "64",
+        "62",
+        "61",
+        "126"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "NextHop(\"10.1.2.77\") is",
+      "choices": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "answer": 2
+    }
+  ],
+  "explain": "A /26 fixes the top 26 bits, so each block is 64 addresses long: 77 falls in the block starting at 64, so the network is .64 and the broadcast is .127. An ordinary subnet loses the network and broadcast addresses, leaving 62 usable. Routers choose the longest matching prefix, not the first match: the /24 beats the /16 and the default route, and for two equal-length matches the first one in the input (C) is kept."
+}

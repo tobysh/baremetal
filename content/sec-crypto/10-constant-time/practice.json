@@ -1,0 +1,17 @@
+{
+  "kind": "parsons",
+  "prompt": "Order the body of a full-scan equality check for two secret byte arrays of public, fixed length `n`. One line returns early and leaks how many leading bytes matched.",
+  "base": "int equal_bytes(const uint8_t *a, const uint8_t *b, size_t n) {\n{{code}}\n}",
+  "lines": [
+    "    uint8_t diff = 0;",
+    "    for (size_t i = 0; i < n; i++) {",
+    "        diff |= a[i] ^ b[i];",
+    "    }",
+    "    return diff == 0;"
+  ],
+  "distractors": [
+    "        if (a[i] != b[i]) return 0;"
+  ],
+  "runTests": false,
+  "explain": "Examine every byte, accumulate the differences with `|=` and test once at the end: any nonzero accumulated difference means the inputs differ, so no branch depends on the secret bytes. An early `return 0` on the first mismatch lets repeated measurements reveal how much of a guess was right. A loop like this is a teaching aid, not proof of constant time; in production use the vetted library's comparison."
+}

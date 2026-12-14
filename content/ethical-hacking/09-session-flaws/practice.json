@@ -1,0 +1,31 @@
+{
+  "kind": "predict",
+  "prompt": "Sessions die after more than 300 s idle, or more than 3600 s after creation however active. A successful check refreshes the idle clock. Session S is created at t=0 and checked at t=200 and t=450. Session R is created at t=0 and checked every 250 s up to t=3500.",
+  "trace": [
+    {
+      "label": "Is S still valid at t=450?",
+      "choices": [
+        "yes",
+        "no"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "S is not used again. Is it valid at t=800?",
+      "choices": [
+        "yes",
+        "no"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "R was active at t=3500. Is a check at t=3700 valid?",
+      "choices": [
+        "yes",
+        "no"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "At t=450 the idle time is only 250 s because the check at t=200 refreshed the clock. By t=800 S has been idle for 350 s, which is over 300. R is never idle for long, but the absolute lifetime ignores activity: 3700 s after creation is over 3600, so a stolen but busy session cannot live forever."
+}

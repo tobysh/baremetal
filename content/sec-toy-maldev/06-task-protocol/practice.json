@@ -1,0 +1,7 @@
+{
+  "kind": "bug",
+  "prompt": "`ProcessTasks` must be transactional: on any error the caller gets back its original `last`, so a bad batch never advances the replay counter. Tap the line that breaks this.",
+  "code": "next := last\nfor _, t := range tasks {\n\tif t.Session != session || t.Seq != next+1 {\n\t\treturn nil, last, ErrReplay\n\t}\n\tnext++\n\treply, err := handle(t)\n\tif err != nil {\n\t\treturn nil, next, err\n\t}\n\treplies = append(replies, reply)\n}\nreturn replies, next, nil\n",
+  "bugLine": 9,
+  "explain": "By this point `next` has already been advanced for earlier tasks, so returning it on error leaks a partly accepted batch into the replay state. Every error path must return the original `last` (and no replies). Sequence numbers and session labels reject replay but are not authentication: a hostile sender can still forge fields."
+}

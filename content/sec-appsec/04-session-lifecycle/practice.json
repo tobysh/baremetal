@@ -1,0 +1,39 @@
+{
+  "kind": "predict",
+  "prompt": "Idle timeout 100, absolute timeout 500, in seconds. A session is expired when `t - created > absolute` (checked first) or `t - last > idle`. It is created at t=0 and used at t=60. Another session is used every 90 s from t=0.",
+  "trace": [
+    {
+      "label": "A request at t=150 (last use at 60)",
+      "choices": [
+        "valid",
+        "expired"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "After that, a request at t=300 (last use at 150)",
+      "choices": [
+        "valid",
+        "expired"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "The busy session (used at 0, 90, ..., 450) gets a request at t=540",
+      "choices": [
+        "valid",
+        "expired"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "A `login` event presents an identifier that existed earlier and was retired",
+      "choices": [
+        "accepted",
+        "refused"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "At 150 the idle time is 90, which is within 100; the use refreshes the clock. At 300 the idle time is 150, so it expires. The busy session is never idle for long, but the absolute timeout ignores activity: 540 is over 500, so a hijacked session cannot be kept alive by pings. Login must always issue a fresh identifier and refuse one that is active or was ever used, otherwise an attacker can plant a known identifier (session fixation)."
+}

@@ -1,0 +1,56 @@
+{
+  "kind": "predict",
+  "prompt": "The receiver's clock says `now = 100` and the window is `W = 10`. Older than `now - W` is `stale`, later than `now + W` is `future`, and a nonce seen inside the window is a `replay`. Nonce `n1` was already accepted for a message stamped 95. What is the result for each new message?",
+  "trace": [
+    {
+      "label": "Timestamp 89, fresh nonce",
+      "choices": [
+        "accepted",
+        "stale",
+        "future",
+        "replay"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "Timestamp 90, fresh nonce",
+      "choices": [
+        "accepted",
+        "stale",
+        "future",
+        "replay"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "Timestamp 111, fresh nonce",
+      "choices": [
+        "accepted",
+        "stale",
+        "future",
+        "replay"
+      ],
+      "answer": 2
+    },
+    {
+      "label": "Timestamp 97, nonce `n1` again",
+      "choices": [
+        "accepted",
+        "stale",
+        "future",
+        "replay"
+      ],
+      "answer": 3
+    },
+    {
+      "label": "The nonce cache is full of live nonces and a valid new message arrives. Do you",
+      "choices": [
+        "evict the oldest nonce and accept",
+        "refuse it as `cache-full`",
+        "accept it without remembering the nonce"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "The window is `[now - W, now + W]`, so 90 is the oldest accepted time and 89 is stale; 111 is too far in the future (an attacker could otherwise pre-record messages for later). A repeated nonce inside the window is a replay. Nonces older than the window can be forgotten because their messages would be stale anyway. When the cache is full of live nonces, the safe choice is to refuse: evicting one would let that message be replayed."
+}

@@ -1,0 +1,7 @@
+{
+  "kind": "bug",
+  "prompt": "A verifier takes the token's header `alg`, the server's key, the received signed text and the signature. Tap the line that lets an attacker forge a token.",
+  "code": "static int verify(const char *alg, const char *key, const char *msg, size_t mlen, const char *sig) {\n    char mac[17];\n    if (strcmp(alg, \"none\") == 0) {\n        return 1;\n    }\n    if (strcmp(alg, \"HS256\") != 0) {\n        return 0;\n    }\n    toy_mac_hex(key, msg, mlen, mac);\n    return ct_equal(mac, sig, 16);\n}",
+  "bugLine": 4,
+  "explain": "The token is attacker-controlled, so letting its header choose the algorithm lets the attacker write `alg=none`, drop the signature and be accepted. The server must pin the algorithm: only `HS256`, exactly, is valid, and everything else (including `none`) is rejected. The other lines are right: the MAC is computed over the text exactly as received and compared across all 16 characters without stopping at the first difference."
+}

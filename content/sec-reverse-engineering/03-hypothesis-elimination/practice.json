@@ -1,0 +1,47 @@
+{
+  "kind": "predict",
+  "prompt": "Two observations: `2 -> 4` and `0 -> 0`. The candidates are double (`2*x`), square, plus_ten, abs and digit_sum. Decide which are refuted and which still stand.",
+  "trace": [
+    {
+      "label": "`plus_ten` is",
+      "choices": [
+        "refuted by #1 (got 12)",
+        "refuted by #2 (got 10)",
+        "consistent",
+        "unknown hypothesis"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "The consistent hypotheses are",
+      "choices": [
+        "only double",
+        "only square",
+        "double and square",
+        "abs and digit_sum"
+      ],
+      "answer": 2
+    },
+    {
+      "label": "The verdict line says",
+      "choices": [
+        "ambiguous (double, square) - more observations needed",
+        "double fits all observations (not proven)",
+        "no hypothesis fits",
+        "square fits all observations (not proven)"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "Which next probe would separate double from square?",
+      "choices": [
+        "0",
+        "2",
+        "3",
+        "-0"
+      ],
+      "answer": 2
+    }
+  ],
+  "explain": "`plus_ten` gives 12 for input 2, so the first observation kills it; `abs` and `digit_sum` give 2, so they die at #1 as well. Both `2*x` and `x*x` produce 4 from 2 and 0 from 0, so surviving is not proof and the honest verdict is ambiguous. The next probe must be an input where they differ: 3 gives 6 for double and 9 for square, while 0 and 2 repeat what you already have."
+}

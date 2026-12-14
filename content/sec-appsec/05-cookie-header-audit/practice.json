@@ -1,0 +1,27 @@
+{
+  "kind": "match",
+  "prompt": "Match each cookie flag or header with what it does.",
+  "pairs": [
+    {
+      "left": "`Secure` cookie attribute",
+      "right": "The cookie is only sent over HTTPS"
+    },
+    {
+      "left": "`HttpOnly` cookie attribute",
+      "right": "Page JavaScript cannot read the cookie"
+    },
+    {
+      "left": "`SameSite` cookie attribute",
+      "right": "Limits sending it on cross-site requests, which blunts CSRF"
+    },
+    {
+      "left": "`Strict-Transport-Security`",
+      "right": "The browser refuses to downgrade this site to HTTP for `max-age` seconds"
+    },
+    {
+      "left": "`X-Content-Type-Options: nosniff`",
+      "right": "The browser does not guess a content type and run an upload as a script"
+    }
+  ],
+  "explain": "Each one closes a specific hole by having the browser enforce a rule. `HttpOnly` is damage limitation for XSS (an injected script cannot simply read the session id), not a fix for it. When auditing, remember that names are case-insensitive, attributes come after the first `;` (a cookie *named* `Secure` is not a `Secure` attribute), and headers end at the first blank line."
+}

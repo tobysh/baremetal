@@ -1,0 +1,7 @@
+{
+  "kind": "bug",
+  "prompt": "This lookup builds its query from a user-supplied `name`. Tap the line that lets input cross from data into code.",
+  "code": "func lookup(db *sql.DB, name string) (*sql.Rows, error) {\n\tq := \"SELECT id FROM users WHERE name='\" + name + \"'\"\n\treturn db.Query(q)\n}\n",
+  "bugLine": 2,
+  "explain": "Concatenating `name` into the query text lets a closing quote end the string and turn the rest of the input into SQL. The fix is a bound value: `db.Query(\"SELECT id FROM users WHERE name = ?\", name)`, where the driver sends the value separately so it can only ever be data. Searching the input for quotes is not a substitute, because it is a blocklist that misses cases and breaks legitimate names."
+}

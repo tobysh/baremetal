@@ -1,0 +1,43 @@
+{
+  "kind": "predict",
+  "prompt": "A run sets file `a` to `1` and then to `2`, then crashes. The journal holds, oldest first: `{a, Existed: false}` and `{a, Existed: true, Old: \"1\"}`. Each entry records the state before its own write. Work out what recovery does.",
+  "trace": [
+    {
+      "label": "After undoing the newest entry, file `a` is",
+      "choices": [
+        "absent",
+        "1",
+        "2"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "After undoing the oldest entry too, file `a` is",
+      "choices": [
+        "absent",
+        "1",
+        "2"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "If recovery ran oldest first, `a` would end as",
+      "choices": [
+        "absent",
+        "1",
+        "2"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "Calling Recover a second time then",
+      "choices": [
+        "changes nothing",
+        "restores `1` again",
+        "fails"
+      ],
+      "answer": 0
+    }
+  ],
+  "explain": "Each entry stores the state before its own write, so walking newest to oldest steps back through the history and ends on the true original (absent). Running oldest first would delete `a` and then wrongly restore `1`. The journal is cleared after a successful recovery, so a second call is harmless, which lets a crash during cleanup simply be retried. An audit against a baseline is what turns the belief that teardown worked into a check."
+}

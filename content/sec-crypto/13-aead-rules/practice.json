@@ -1,0 +1,7 @@
+{
+  "kind": "bug",
+  "prompt": "An AEAD receive routine takes a key, nonce, associated data, ciphertext and tag. Tap the line that breaks a core rule.",
+  "code": "int open_msg(const key_t *key, uint64_t nonce, const char *aad,\n             const uint8_t *ct, size_t n, const uint8_t tag[16], uint8_t *out) {\n    decrypt(key, nonce, ct, n, out);\n    if (!tag_ok(key, nonce, aad, ct, n, tag)) {\n        return -1;\n    }\n    return 0;\n}",
+  "bugLine": 3,
+  "explain": "The tag must be verified before decrypting or using anything. Decrypting first lets an attacker send altered ciphertexts and learn from the behaviour, and on failure `out` already holds half-decrypted plaintext that the program may read later. Check the tag over the nonce, associated data and ciphertext, and decrypt only if it passes. The associated data is what the receiver expects from its own state, so a ciphertext moved to another user or message type fails."
+}

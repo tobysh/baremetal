@@ -1,0 +1,9 @@
+{
+  "kind": "typed",
+  "prompt": "A leaked database has 4 users, each with their own salt. The word list has 1,000 words and the stored hashes use `iters = 50`. Worst case, how many hash rounds does the attacker need to try every word against every user? (Type a number.)",
+  "accepted": [
+    "200000",
+    "200,000"
+  ],
+  "explain": "Each guess costs `iters` rounds, so one user costs 1,000 x 50 = 50,000 rounds, and with per-user salts the work cannot be shared: 4 x 50,000 = 200,000. Without salts a single pass of 50,000 rounds would crack all four users at once (and equal hashes would reveal who reuses a password). Iterations multiply the cost of every guess, which is why a real work factor matters."
+}

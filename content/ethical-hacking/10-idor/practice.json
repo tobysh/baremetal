@@ -1,0 +1,12 @@
+{
+  "kind": "choice",
+  "prompt": "Alice (a normal user, logged in) requests `GET /invoice/1043`. That invoice exists but belongs to Bob. What should the fixed server return?",
+  "choices": [
+    "`403 forbidden`, so Alice knows she lacks access",
+    "`404 not found`, the same answer as for an id that does not exist",
+    "`200` with Bob's details blanked out",
+    "`200`, because Alice authenticated successfully"
+  ],
+  "answer": 1,
+  "explain": "Being logged in proves who Alice is (authentication), not that she may see this record (authorization), so the server checks ownership or admin on every access, using the identity it knows. Returning `403` for existing ids and `404` for missing ones lets an attacker map which ids are real, so both cases get the same `404`. Unguessable ids only slow the attacker down; the check is the fix."
+}

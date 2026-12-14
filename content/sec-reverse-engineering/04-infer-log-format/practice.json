@@ -1,0 +1,12 @@
+{
+  "kind": "predict",
+  "prompt": "From the samples the layout is: header `52 4c`, version byte, record count as 2 bytes; each record is a level byte, a 4-byte timestamp, a length byte and the text. Levels 0 to 3 are DEBUG, INFO, WARN, ERROR. The viewer is given the record bytes `02 10 00 00 00 03 61 62 63`. What does it print?",
+  "choices": [
+    "16 WARN abc",
+    "268435456 WARN abc",
+    "16 INFO abc",
+    "2 WARN abc"
+  ],
+  "answer": 0,
+  "explain": "The first byte is the level, 2, which is `WARN`. The next four bytes `10 00 00 00` are read little-endian, as sample 2 showed (`03 02 01 00` is 66051), giving 16. Reading them big-endian would give 268435456. The length byte 3 says three text bytes follow: `abc`. The layout is a model that fits the samples; a real tool might have rules the samples never exercised."
+}

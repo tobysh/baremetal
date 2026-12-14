@@ -1,0 +1,43 @@
+{
+  "kind": "predict",
+  "prompt": "A token has `nbf = 50` and `exp = 100`, and the verifier allows a clock skew `s = 5`. It is expired when `now > exp + s`, and not yet valid when `now + s < nbf`. What happens at each `now`?",
+  "trace": [
+    {
+      "label": "now = 105",
+      "choices": [
+        "accepted",
+        "expired",
+        "not yet valid"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "now = 106",
+      "choices": [
+        "accepted",
+        "expired",
+        "not yet valid"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "now = 45",
+      "choices": [
+        "accepted",
+        "expired",
+        "not yet valid"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "now = 44",
+      "choices": [
+        "accepted",
+        "expired",
+        "not yet valid"
+      ],
+      "answer": 2
+    }
+  ],
+  "explain": "At 105, `now == exp + s` is still acceptable because the test is a strict `>`. At 106 it is past. For `nbf`, `45 + 5 = 50` is not less than 50, so the token is valid, while `44 + 5 = 49 < 50` is too early. Remember that a good signature only proves who issued the token: expiry, audience and issuer are claims you must check yourself, and a token with no `exp` should be refused."
+}

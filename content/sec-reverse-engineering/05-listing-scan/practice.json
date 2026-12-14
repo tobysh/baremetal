@@ -1,0 +1,37 @@
+{
+  "kind": "predict",
+  "prompt": "Read the listing: elements `<= 0` are skipped, `.L9` records the position and value of a new best, and `r8d` starts at -1. Trace `scan` on the array `{5, 0, 3, 3, -2, 8}` with `n = 6`.",
+  "trace": [
+    {
+      "label": "`test edx, edx` then `jle .L4` skips elements that are",
+      "choices": [
+        "zero or negative",
+        "negative only",
+        "zero only",
+        "positive"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "A positive element becomes the new best when it is",
+      "choices": [
+        "strictly smaller than the best so far, or there is no best yet",
+        "smaller than or equal to the best so far",
+        "larger than the best so far",
+        "equal to the best so far"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "`scan` returns",
+      "choices": [
+        "2",
+        "3",
+        "4",
+        "-1"
+      ],
+      "answer": 0
+    }
+  ],
+  "explain": "`test` + `jle` jumps when the value is less than or equal to zero, so 0 and -2 are ignored. Then `cmp edx, ecx` + `jl` is a strict less-than, so a tie (the second 3) does not replace the first. The function returns the index of the first occurrence of the smallest positive element, here index 2, and -1 when there is none."
+}

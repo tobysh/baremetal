@@ -1,0 +1,47 @@
+{
+  "kind": "predict",
+  "prompt": "Compare a baseline with the present. Trusted clock, Unix seconds. File A: hash h1 to h2, mtime 100 to 100, ctime 900. File B: same hash, mode and owner, mtime 100 to 200, ctime 200. File C: h1 to h3, and `allowed` maps its path to h3. File D: h1 to h4, mtime 100 to 150, ctime 300.",
+  "trace": [
+    {
+      "label": "File A is reported as",
+      "choices": [
+        "not reported",
+        "content, Timestomp false",
+        "content, Timestomp true",
+        "meta"
+      ],
+      "answer": 2
+    },
+    {
+      "label": "File B is reported as",
+      "choices": [
+        "not reported",
+        "content, Timestomp false",
+        "content, Timestomp true",
+        "meta"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "File C (same mode and owner) is reported as",
+      "choices": [
+        "not reported",
+        "content, Timestomp false",
+        "content, Timestomp true",
+        "meta"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "File D is reported as",
+      "choices": [
+        "not reported",
+        "content, Timestomp false",
+        "content, Timestomp true",
+        "meta"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "A changed its content but kept the old mtime, so it was probably restored to look untouched: Timestomp is true (and ctime 900 shows the kernel noticed). B only moved its times, which is noise. C matches the hash a trusted package update produces, so the change is expected and dropped. D changed content with a new mtime that is not later than its ctime, so nothing looks forged. A file whose mtime is later than its ctime would be impossible without tampering."
+}

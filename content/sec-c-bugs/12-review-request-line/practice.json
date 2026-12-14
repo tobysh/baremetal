@@ -1,0 +1,18 @@
+{
+  "kind": "choice",
+  "prompt": "`parse_request` accepts only `METHOD SP TARGET SP VERSION` with exactly one space between fields, a method of GET, HEAD or POST, a version of exactly `HTTP/1.0` or `HTTP/1.1`, and a target that starts with `/` and has no `..` segment. Select every line it accepts. (`\\r` is a carriage return.)",
+  "choices": [
+    "`GET /docs/a.txt HTTP/1.1`",
+    "`GET  /docs/a.txt HTTP/1.1` (two spaces)",
+    "`GET /a/..b HTTP/1.0`",
+    "`POST /a/../b HTTP/1.1`",
+    "`GET /docs/a.txt HTTP/1.1\\r`",
+    "`DELETE /x HTTP/1.1`",
+    "`HEAD /x HTTP/2`"
+  ],
+  "answer": [
+    0,
+    2
+  ],
+  "explain": "The first line is plain and valid. `..b` is an ordinary name, not a `..` segment, so the third is accepted. A second space, a `..` segment, a trailing carriage return after the version, a method outside the allowlist and an unknown version each make the whole line fail. A rejected line must leave both outputs empty so later code cannot act on half-parsed data."
+}

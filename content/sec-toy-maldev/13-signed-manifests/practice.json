@@ -1,0 +1,27 @@
+{
+  "kind": "match",
+  "prompt": "`Admit` checks in order: well-formed, authentic, digest, not expired, permitted. Match each situation with the error it returns.",
+  "pairs": [
+    {
+      "left": "A manifest signed by the attacker's own key, which is not in the trusted key table",
+      "right": "ErrUntrusted"
+    },
+    {
+      "left": "A genuinely signed manifest whose JSON contains an unknown field",
+      "right": "ErrMalformed"
+    },
+    {
+      "left": "A genuine manifest, but the payload bytes were swapped after signing",
+      "right": "ErrDigest"
+    },
+    {
+      "left": "A genuine manifest whose `not_after` has passed",
+      "right": "ErrExpired"
+    },
+    {
+      "left": "A genuine, current manifest that asks for a permission the policy does not allow",
+      "right": "ErrForbidden"
+    }
+  ],
+  "explain": "Valid, authentic and permitted are three different verdicts: a forged manifest can be perfectly valid, and a genuine one can ask for more than you allow. The key is chosen from your own table by id, never taken from the manifest. The manifest names the payload's SHA-256, tying the signed text to the artifact you actually hold, and a manifest never grants itself rights: expiry and permissions are checked against local policy."
+}

@@ -1,0 +1,18 @@
+{
+  "kind": "choice",
+  "prompt": "The site's own origin is `https://app.test`. A state-changing `POST` arrives with a valid session. Which `Origin` header values does the exact-string comparison **reject** as cross-origin? Select all that apply.",
+  "choices": [
+    "`https://app.test`",
+    "`https://app.test.evil.test`",
+    "`null`",
+    "`http://app.test`",
+    "`https://app.test/`"
+  ],
+  "answer": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "explain": "The origin must equal the site's own origin as an exact string. A prefix check would wrongly accept `https://app.test.evil.test`, a literal `null` origin and a different scheme are cross-origin, and so is a value with a trailing slash. Only the first value passes. Even then the request needs the per-session anti-forgery token in its body: an attacker's page can make the browser send the cookie, but it cannot supply the token."
+}

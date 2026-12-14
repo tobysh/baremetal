@@ -1,0 +1,45 @@
+{
+  "kind": "predict",
+  "prompt": "Taint bits: 1 is unsafe for SQL, 2 is unsafe for a shell. `input()` gives both (3), a literal gives 0, `+` unions its operands, `escape_sql` clears bit 1, `quote_shell` clears bit 2, and any other function keeps the union of its argument's taint.\n\n```\na = input()\nb = escape_sql(a)\nc = \"SELECT \" + b\nd = quote_shell(c)\ne = trim(a)\n```",
+  "trace": [
+    {
+      "label": "Taint mask of `b`",
+      "choices": [
+        "0",
+        "1",
+        "2",
+        "3"
+      ],
+      "answer": 2
+    },
+    {
+      "label": "Taint mask of `d`",
+      "choices": [
+        "0",
+        "1",
+        "2",
+        "3"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "Taint mask of `e`",
+      "choices": [
+        "0",
+        "1",
+        "2",
+        "3"
+      ],
+      "answer": 3
+    },
+    {
+      "label": "`c` is passed to a shell command. Is that a finding?",
+      "choices": [
+        "yes, bit 2 is still set",
+        "no, it was escaped"
+      ],
+      "answer": 0
+    }
+  ],
+  "explain": "`escape_sql` handles only the SQL danger, so `b` keeps the shell bit (3 minus 1 = 2), and `c` inherits it from `b`. `quote_shell(c)` then clears bit 2, leaving 0. `trim` is not a known sanitiser, so the conservative result is the argument's full taint, 3. Using the wrong sanitiser for the sink is a real-world bug, which is why the bits are tracked separately."
+}

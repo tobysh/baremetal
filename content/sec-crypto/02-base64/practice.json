@@ -1,0 +1,42 @@
+{
+  "kind": "predict",
+  "prompt": "Base64 turns every 3 bytes into 4 characters. A short last group is padded with `=`: one leftover byte gives `==`, two leftover bytes give `=`.",
+  "trace": [
+    {
+      "label": "Encoded length of 6 bytes",
+      "choices": [
+        "6",
+        "8",
+        "9"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "Number of `=` at the end for 4 bytes",
+      "choices": [
+        "0",
+        "1",
+        "2"
+      ],
+      "answer": 2
+    },
+    {
+      "label": "Number of `=` at the end for 5 bytes",
+      "choices": [
+        "0",
+        "1",
+        "2"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "`Authorization: Basic dXNlcjpwYXNz` keeps the password secret",
+      "choices": [
+        "true",
+        "false, anyone can decode it"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "6 bytes are two full groups of 3, so 8 characters and no padding. 4 bytes are one group plus 1 leftover byte (two 6-bit pieces), padded with `==`. 5 bytes are one group plus 2 leftover bytes (three pieces), padded with `=`. The padding tells the decoder how many bytes were really there. Base64 is a representation for text-only channels, not encryption: `dXNlcjpwYXNz` is just `user:pass` in disguise."
+}

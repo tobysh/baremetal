@@ -1,0 +1,33 @@
+{
+  "kind": "predict",
+  "prompt": "Object A's code is `04 00 00 00` (CALL placeholder, HALT) with a relocation at Site 1 for symbol `f`. Object B's code is `01 01 78 00` (EMIT `x`, HALT) and exports `f` at offset 0. They are linked in the order A, B.",
+  "trace": [
+    {
+      "label": "The two operand bytes patched at Site 1 are",
+      "choices": [
+        "00 00",
+        "04 00",
+        "00 04",
+        "01 00"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "The linked capsule uses the magic",
+      "choices": [
+        "BML1",
+        "BML2"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "A relocation at Site 2 of object A (the second operand byte) would be",
+      "choices": [
+        "patched like Site 1",
+        "rejected as an error"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "The patched value is the linked offset `base + exportOffset`: B starts after A's 4 bytes, so `f` is at 4, written little-endian as `04 00`. The result contains a CALL and two HALTs, so it can only be expressed in version 2 (`BML2`); a result needing neither would stay `BML1`. A relocation site must be exactly the operand start of a CALL, so one pointing at the second operand byte could let a malformed object overwrite the middle of an instruction."
+}

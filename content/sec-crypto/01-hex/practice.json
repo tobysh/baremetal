@@ -1,0 +1,18 @@
+{
+  "kind": "blanks",
+  "prompt": "Turn one byte `b` into its two hex characters: the high nibble first, then the low nibble. Fill the two operators.",
+  "template": "static const char DIGITS[] = \"0123456789abcdef\";\nchar hi = DIGITS[b {{0}} 4];\nchar lo = DIGITS[b {{1}} 0x0f];",
+  "tokens": [
+    ">>",
+    "<<",
+    "&",
+    "|",
+    "^"
+  ],
+  "answers": [
+    ">>",
+    "&"
+  ],
+  "runTests": false,
+  "explain": "A byte is two 4-bit nibbles. `b >> 4` moves the high nibble down so it becomes a number 0 to 15, and `b & 0x0f` masks off everything except the low nibble. Each number indexes the lookup string. Going back uses `(hi << 4) | lo`. This is only a representation: hex is not encryption, and a decoder must also reject odd lengths and characters like `z`."
+}

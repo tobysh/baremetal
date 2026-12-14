@@ -1,0 +1,7 @@
+{
+  "kind": "bug",
+  "prompt": "The capsule's entry field is a byte offset into the code, but the interpreter needs an instruction index. `bounds` maps each instruction's starting byte offset to its index. Tap the line that makes an entry pointing into the middle of an operand slip through.",
+  "code": "func entryIndex(bounds map[int]int, entry, codeLen int) (int, error) {\n\tif entry >= codeLen {\n\t\treturn 0, ErrEntry\n\t}\n\treturn entry, nil\n}\n",
+  "bugLine": 5,
+  "explain": "Returning `entry` treats a byte offset as an instruction index and accepts any offset below the length, including one inside a text operand. The loader must look the offset up in `bounds`: `idx, ok := bounds[entry]`, reject it when `!ok`, and return `idx`. Header fields are untrusted, and a passing checksum says nothing about whether the entry is a real instruction boundary."
+}

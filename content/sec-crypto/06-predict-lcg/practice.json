@@ -1,0 +1,33 @@
+{
+  "kind": "predict",
+  "prompt": "An LCG advances with `state = state * 1664525 + 1013904223` (32-bit, wrapping) and outputs the top 16 bits (`state >> 16`). The seed is 0.",
+  "trace": [
+    {
+      "label": "The first output is (the state after one step is `0x3c6ef35f`)",
+      "choices": [
+        "0xf35f",
+        "0x3c6e",
+        "0x3c6ef35f"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "After seeing one output, how many candidate states remain?",
+      "choices": [
+        "16",
+        "65,536",
+        "4,294,967,296"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "Seeing the next outputs lets you",
+      "choices": [
+        "do nothing, 16 bits are still hidden",
+        "discard wrong candidates and predict every later output"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "The output is the top half of the state, `0x3c6e`. Only the low 16 bits are unknown, so 2^16 = 65,536 candidates remain, which a computer tries in a blink. For each candidate you step forward and compare with the next outputs; wrong ones fail quickly and usually one survives, and knowing the state means knowing every future output. Tokens and keys must come from the operating system's secure generator (`getrandom()`, `/dev/urandom`), never from `rand()`."
+}

@@ -1,0 +1,17 @@
+{
+  "kind": "parsons",
+  "prompt": "Put the steps of `assess` in the order the engagement follows. One tempting step is not part of a proper assessment.",
+  "lines": [
+    "// 1. if the policy is not authorized, return -2 before any probe",
+    "// 2. scan only scope_lo..scope_hi, three attempts per port at most",
+    "// 3. read each open port's banner, compare with allow-list and advisories",
+    "// 4. call get_doc once as the tester for each document owned by someone else",
+    "// 5. sort the findings by severity, highest first, stably",
+    "// 6. render report_text from the findings"
+  ],
+  "distractors": [
+    "// 0. scan every port from 1 to 65535 to be thorough"
+  ],
+  "runTests": false,
+  "explain": "Authorization comes first: with no signed scope nothing is touched, not even a probe. Recon then stays inside the agreed port range, and findings follow discovery order before the access-control test. Sorting and the written report come last, because they summarise what the earlier steps found. Scanning outside the range would break the scope, which is a fence as well as a list."
+}

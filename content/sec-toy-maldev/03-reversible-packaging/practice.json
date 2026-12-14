@@ -1,0 +1,12 @@
+{
+  "kind": "choice",
+  "prompt": "A `BX01` envelope stores the payload XORed with a one-byte key, and the key is written in the envelope header next to a CRC32 of the decoded bytes. Which statement is correct?",
+  "choices": [
+    "Anyone holding the file can decode it, and the CRC32 only detects accidental change",
+    "The XOR hides the payload from anyone without the key",
+    "The CRC32 proves the payload came from the author",
+    "XOR with a nonzero key makes the payload tamper-proof"
+  ],
+  "answer": 0,
+  "explain": "Because the key travels with the data, packing is just a different spelling of the same bytes: reversible encoding is not protection. The CRC32 can be recomputed by anyone, so it is an integrity check against accidents, not a signature. The lesson is a transparent envelope that supports the later loader pipeline, with its limits stated plainly."
+}

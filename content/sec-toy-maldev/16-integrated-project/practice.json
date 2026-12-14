@@ -1,0 +1,12 @@
+{
+  "kind": "choice",
+  "prompt": "In `RunProject`, `Deploy` has created `name/payload.bin` and then `ExecuteBundle` fails because the operation budget is too small. What must be true when `RunProject` returns?",
+  "choices": [
+    "It returns `Report{}` and the error, and the host holds exactly the entries it held before the call",
+    "It returns the error but leaves the files in place for debugging",
+    "It removes the files only if the detector reported no findings",
+    "It returns a Report whose Findings describe the failure"
+  ],
+  "answer": 0,
+  "explain": "Teardown must run on every path, including a failing stage, so the journal guarantees that every entry the run created is removed again; a `defer` placed right after the journal is created gives that. Detector findings are not errors and do not stop the teardown either. The guarantee holds for the stated in-memory model, and the trace only describes the executed suffix of the code, so code before the entry never appears in it."
+}

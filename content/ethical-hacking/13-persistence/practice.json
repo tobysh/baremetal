@@ -1,0 +1,15 @@
+{
+  "kind": "choice",
+  "prompt": "The baseline holds `service sshd /usr/sbin/sshd root` and `schedule rotate /usr/sbin/logrotate root`. Entries have the form `KIND NAME PATH USER`. Which of these entries in the current snapshot deserve a closer look? Select all that apply.",
+  "choices": [
+    "`service sshd /usr/sbin/sshd root`",
+    "`schedule cleanup /tmp/clean.sh root`",
+    "`startup agent /home/amy/.local/agent amy`",
+    "`schedule rotate /usr/sbin/logrotate root`"
+  ],
+  "answer": [
+    1,
+    2
+  ],
+  "explain": "Persistence uses ordinary features, so a list of entries looks harmless; what gives it away is change against a baseline. `sshd` and `rotate` are unchanged. `cleanup` is new, runs from `/tmp` (writable by anyone, never a place the system installs software) and as root. `agent` is new and starts from a hidden path under a home directory."
+}

@@ -1,0 +1,39 @@
+{
+  "kind": "predict",
+  "prompt": "Rule: a source is a scan if, in the window at event time `t` (events with `t - 10 < ts <= t`), it has contacted at least 8 distinct destination ports. Is each source below flagged?",
+  "trace": [
+    {
+      "label": "Source A retries port 80 a hundred times between t=100 and t=105. Flagged?",
+      "choices": [
+        "yes",
+        "no"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "Source B hits ports 1 to 8, one per second, at t=100 to t=107. Flagged?",
+      "choices": [
+        "yes",
+        "no"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "Source C hits ports 1 to 8, one every 4 seconds, from t=0 to t=28. Flagged?",
+      "choices": [
+        "yes",
+        "no"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "Source D hits ports 1 to 7 at t=100 to t=106, then port 8 at t=110. Flagged?",
+      "choices": [
+        "yes",
+        "no"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "Count distinct ports, not events, so A's retries are noisy but harmless. B reaches 8 distinct ports inside the window. C is slow: the window at t=28 holds only t=20, 24 and 28, three ports. This is the detection gap that a longer window closes. For D, the window at t=110 is `100 < ts <= 110`, so the event at t=100 has dropped out and only 7 distinct ports remain."
+}

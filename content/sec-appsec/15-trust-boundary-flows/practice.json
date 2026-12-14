@@ -1,0 +1,23 @@
+{
+  "kind": "match",
+  "prompt": "Zones: `internet` 0, `dmz` 1, `internal` 2, `admin` 3. Match each flow (anything not mentioned is fine) with the rule it breaks.",
+  "pairs": [
+    {
+      "left": "Unencrypted flow from the internet to a dmz component, public data",
+      "right": "no-encryption"
+    },
+    {
+      "left": "Unauthenticated flow from a dmz component to an internal one",
+      "right": "no-authentication"
+    },
+    {
+      "left": "Secret data sent between two dmz components, encrypted and authenticated",
+      "right": "secret-exposed"
+    },
+    {
+      "left": "Flow straight from the internet to an internal component",
+      "right": "skips-dmz"
+    }
+  ],
+  "explain": "`no-encryption` applies when a flow is unencrypted and either crosses zones or carries non-public data (tampering and disclosure). `no-authentication` applies to an unauthenticated flow towards a more trusted zone (spoofing and privilege). `secret-exposed` is secret data in a zone below `internal`. `skips-dmz` is a direct internet-to-internal or admin flow. Each finding is a design decision to record and review, so fix the design, not the diagram."
+}

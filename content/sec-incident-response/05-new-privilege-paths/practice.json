@@ -1,0 +1,7 @@
+{
+  "kind": "bug",
+  "prompt": "An added edge is an enabler only if its source is newly privileged and its destination is the target or reaches it. This code also reports `ann MemberOf admins` even though ann already had access before. Tap the faulty line.",
+  "code": "newly := map[string]bool{}\nfor n := range reachAfter {\n\tif !reachBefore[n] {\n\t\tnewly[n] = true\n\t}\n}\nvar out []Edge\nfor _, e := range added {\n\tif reachAfter[e.From] && (e.To == target || reachAfter[e.To]) {\n\t\tout = append(out, e)\n\t}\n}\n",
+  "bugLine": 9,
+  "explain": "`reachAfter[e.From]` is true for anyone who can reach the target now, including people who always could, so a redundant edge from `ann` is reported. The condition must use the set built just above: `newly[e.From]`. A redundant edge is real but is not what changed the picture."
+}

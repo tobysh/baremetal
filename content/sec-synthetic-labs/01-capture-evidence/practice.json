@@ -1,0 +1,12 @@
+{
+  "kind": "choice",
+  "prompt": "A capture holds a SYN from client A to B:9001 and B's SYN-ACK back, then a POST on that same flow with header `x-lab-transfer: archive`. The client's final ACK is missing. What does `AnalyzeCapture` report as the transfer port?",
+  "choices": [
+    "0, because the handshake never completed",
+    "9001, because the POST carries the transfer header",
+    "9001, because the SYN and SYN-ACK matched",
+    "An error, because the header name is lower case"
+  ],
+  "answer": 0,
+  "explain": "A capture is a sequence of observations, not conclusions. A flow only counts once the SYN, the reversed SYN-ACK and the client's ACK all match on both addresses and ports; a request on an incomplete flow is ignored. Header names are case-insensitive, so the lower-case header is not an error. The analyzer should report only what the packets establish."
+}

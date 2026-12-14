@@ -1,0 +1,43 @@
+{
+  "kind": "predict",
+  "prompt": "The true time of an event is `LOCALTS - offset` of its source. Offsets: `fw 90` (clock 90 s fast), `web01 -12` (clock 12 s slow). Events: `fw`, local time 1000, `scan`; `web01`, local time 950, `login_fail`.",
+  "trace": [
+    {
+      "label": "True time of the `fw` scan event",
+      "choices": [
+        "910",
+        "1000",
+        "1090"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "True time of the `web01` login_fail event",
+      "choices": [
+        "938",
+        "950",
+        "962"
+      ],
+      "answer": 2
+    },
+    {
+      "label": "Which event really happened first?",
+      "choices": [
+        "the scan (recon)",
+        "the login_fail (access)"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "In a timeline, which phase does a `new_task` event belong to?",
+      "choices": [
+        "access",
+        "persistence",
+        "lateral",
+        "none"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "Subtract the offset: 1000 - 90 = 910 and 950 - (-12) = 962. On raw local times the failed login looks earlier, but on one clock the scan came first, which fits the order recon then access. Uncorrected clocks give wrong order and so wrong conclusions about cause. `new_task` (like `new_startup`) is the persistence phase."
+}

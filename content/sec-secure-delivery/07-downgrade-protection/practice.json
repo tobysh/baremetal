@@ -1,0 +1,7 @@
+{
+  "kind": "bug",
+  "prompt": "The device now runs counter 6 after a local rollback from counter 7, so `HighWater` is 7. An attacker re-offers the signed counter-7 update. Tap the line that wrongly lets it through.",
+  "code": "func Decide(st State, o Offer, now int64) error {\n\tif o.IssuedAt > now+Skew {\n\t\treturn ErrFuture\n\t}\n\tif now >= o.ExpiresAt {\n\t\treturn ErrExpired\n\t}\n\tif o.Counter < st.Counter {\n\t\treturn ErrDowngrade\n\t}\n\treturn nil\n}\n",
+  "bugLine": 8,
+  "explain": "Comparing only with the running counter lets 7 through, because 7 is not below 6. The rule must also refuse any counter at or below the high-water mark, the highest ever committed: `o.Counter <= st.HighWater || o.Counter < st.Counter`. Otherwise a broken release you rolled back from can be installed again with its still-valid signature."
+}

@@ -1,0 +1,47 @@
+{
+  "kind": "predict",
+  "prompt": "Rules: deny by default; the organisation check comes first; a member may edit only their own documents; an editor may edit any document in their own organisation; an admin has the most power but still stops at the organisation boundary; a `locked` flag overrides ownership. Is each edit allowed?",
+  "trace": [
+    {
+      "label": "A member in org A edits a document owned by another member of org A",
+      "choices": [
+        "allow",
+        "deny"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "An editor in org A edits a document owned by someone else in org A",
+      "choices": [
+        "allow",
+        "deny"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "An admin in org A edits a document in org B",
+      "choices": [
+        "allow",
+        "deny"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "A member edits their own document, but it is locked",
+      "choices": [
+        "allow",
+        "deny"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "A user with the unknown role `auditor` edits a document",
+      "choices": [
+        "allow",
+        "deny"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "A role says what kind of thing someone may do, but not to which object, so the check must look at ownership and organisation as well. The tenant check comes before any role privilege, which is why even an admin is stopped at the boundary, and a lock overrides ownership. Anything the rules do not name, such as an unknown role, falls through to the default: deny."
+}

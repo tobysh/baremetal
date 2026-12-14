@@ -1,0 +1,12 @@
+{
+  "kind": "predict",
+  "prompt": "Edges: `a MemberOf g1`, `g1 AdminTo c`, `c HasSession u`, `u MemberOf da`, `a Manages da`, `a GenericAll x`, `x Owns da`. Only MemberOf, GenericAll, AdminTo and HasSession count, and edges are followed only in their direction. What does `AdminPath(a, da)` return?",
+  "choices": [
+    "a, g1, c, u, da",
+    "a, da",
+    "a, x, da",
+    "an empty path (unreachable)"
+  ],
+  "answer": 0,
+  "explain": "`Manages` and `Owns` are not path edges here, so the apparent shortcuts `a -> da` and `x -> da` do not exist. The only route using counted edges is a, g1 (MemberOf), c (AdminTo), u (HasSession) and da (MemberOf). Breadth-first search finds the route with the fewest edges, and it is evidence for review, not proof that exploitation is possible in every configuration."
+}

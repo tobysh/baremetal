@@ -1,0 +1,33 @@
+{
+  "kind": "predict",
+  "prompt": "Events are `TS DST USER SRC RESULT`. The parent of a success is the most recent earlier success whose `DST` equals this event's `SRC`, at most 600 s before it; failures are ignored.\n\n1. `100 web01 alice ws-17 OK`\n2. `160 app02 alice web01 OK`\n3. `220 db03 alice app02 OK`\n4. `1000 app02 carol web01 OK`\n5. `1010 db03 carol app02 FAIL`",
+  "trace": [
+    {
+      "label": "The parent of line 3 is",
+      "choices": [
+        "line 1",
+        "line 2",
+        "none"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "The parent of line 4 is",
+      "choices": [
+        "line 1",
+        "line 2",
+        "none"
+      ],
+      "answer": 2
+    },
+    {
+      "label": "Can line 5 be a hop in a chain?",
+      "choices": [
+        "yes",
+        "no"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "Line 3 came from `app02`, where someone had just logged in at line 2. Line 4 came from `web01`, but the only login to web01 was at t=100, 900 s earlier, over the 600 s limit, so it starts a new chain. Line 5 is a failure, and only successes can be hops. Joined together, lines 1 to 3 show a trail across hosts (a hop each minute or so) that no single log line would reveal."
+}

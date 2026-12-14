@@ -1,0 +1,12 @@
+{
+  "kind": "choice",
+  "prompt": "Your written scope covers `*.lab.test` for this week. Midway through you notice `db.corp.example`, a host on the same network that looks unprotected and is not in the agreement. What do you do?",
+  "choices": [
+    "Run a quick check to confirm it really is exposed, then mention it in the report",
+    "Stop, do not touch it, and ask your contact whether it can be added to the written scope",
+    "Test it quietly, because finding a real flaw shows good intent and the law will not mind",
+    "Ask a colleague if it is fine, and go ahead if they say yes"
+  ],
+  "answer": 1,
+  "explain": "The scope list is also a fence: anything not on it is out of scope, even if it sits next to a target. Good intent and a real flaw are rarely a defence, and a colleague (or a verbal OK) is not the owner's written permission. The rule is: no written permission means do not test, so you stop and ask."
+}

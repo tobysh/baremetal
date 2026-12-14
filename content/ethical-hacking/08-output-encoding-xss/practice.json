@@ -1,0 +1,23 @@
+{
+  "kind": "match",
+  "prompt": "Match each place untrusted text lands with the right treatment.",
+  "pairs": [
+    {
+      "left": "HTML body: `<p>HERE</p>`",
+      "right": "Replace `& < > \" '` with entities"
+    },
+    {
+      "left": "Quoted attribute: `<input value=\"HERE\">`",
+      "right": "Keep letters, digits and `. , - _`, numeric-entity everything else"
+    },
+    {
+      "left": "URL in `href` or `src`",
+      "right": "Allow-list the scheme (http, https, mailto) or require a relative reference"
+    },
+    {
+      "left": "A literal `&` typed by a user",
+      "right": "Must be encoded as `&amp;` too, or typed `&lt;` is decoded back to `<`"
+    }
+  ],
+  "explain": "Encode on output, for the exact context the data lands in: the same string needs different treatment in different places. In a URL, encoding is no help if the URL itself is `javascript:...`, so you allow-list the scheme instead. Trying to strip bad input is not the cure."
+}

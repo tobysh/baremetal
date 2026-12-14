@@ -1,0 +1,17 @@
+{
+  "kind": "choice",
+  "prompt": "`Equivalent(a, b, scenarios)` runs both bundles under each scenario. Select every statement that is true.",
+  "choices": [
+    "Two bundles that differ only in their XOR key are equivalent.",
+    "`WAIT 5` and `WAIT 2; WAIT 3` behave the same under every scenario, whatever the budgets.",
+    "If both bundles are rejected in a scenario, they agree there.",
+    "If they agree in every scenario you tried, equivalence is proven.",
+    "Passing zero scenarios returns an error instead of `true`."
+  ],
+  "answer": [
+    0,
+    2,
+    4
+  ],
+  "explain": "The XOR key only changes the envelope: both decode to the same capsule and so give the same trace. Rejection is behaviour too, so two failures agree (error text is not compared). Splitting a WAIT changes the instruction count, so it differs once `maxOps` is tight. A finite set of scenarios can only fail to find a difference, never prove equivalence, and comparing zero scenarios proves nothing, so it is reported as an error."
+}
