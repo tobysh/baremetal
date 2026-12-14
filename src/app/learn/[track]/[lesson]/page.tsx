@@ -12,6 +12,7 @@ import { SealRow } from "@/components/seals";
 import { CookieSettingsButton } from "@/components/consent";
 import { LessonJump } from "@/components/workspace/lesson-jump";
 import { LessonLayout } from "@/components/workspace/lesson-layout";
+import { CodeFallback } from "@/components/workspace/code-fallback";
 import { getCurrentUser } from "@/lib/auth";
 import { getLesson, getTracks, lessonPath } from "@/lib/curriculum";
 import { revisionOf, toPublicExercise } from "@/lib/curriculum/types";
@@ -233,7 +234,7 @@ function WorkspaceSkeleton({ starter }: { starter: string }) {
           <Skeleton className="h-8 w-14" />
         </div>
       </div>
-      <pre className="h-[22rem] overflow-auto border-b border-border p-4 font-mono text-sm leading-6 text-muted lg:h-auto lg:flex-[1.3]">{starter}</pre>
+      <div className="h-[22rem] min-h-0 border-b border-border lg:h-auto lg:flex-[1.3]"><CodeFallback code={starter} /></div>
       <div className="space-y-2 p-4 lg:flex-1">
         <Skeleton className="h-4 w-1/3" />
         <Skeleton className="h-4 w-2/3" />

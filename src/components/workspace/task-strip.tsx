@@ -1,19 +1,63 @@
+"use client";
+
+import { useId, useState, type ReactNode } from "react";
 import { MiniMarkdown } from "./mini-markdown";
 
-/** The objective in one line, with the full task one click away, so the learner knows what to type. */
-export function TaskStrip({ task }: { task: string }) {
-  const first = task.split("\n").map((l) => l.trim()).find((l) => l && !l.startsWith("#") && !l.startsWith("```")) ?? "";
-  const objective = first.replace(/[`*_]/g, "");
-  return (
-    <details className="group mb-2 shrink-0 panel px-4 text-sm">
-      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
-        <span className="shrink-0 font-semibold">Task</span>
-        <span className="min-w-0 flex-1 truncate text-text-2 group-open:hidden">{objective}</span>
-        <span className="ml-auto shrink-0 text-xs text-accent underline underline-offset-2 group-open:hidden">View task</span>
-        <span className="ml-auto hidden shrink-0 text-xs text-accent underline underline-offset-2 group-open:inline">Hide</span>
-      </summary>
-      <div className="max-h-48 overflow-y-auto pb-3 pt-1"><MiniMarkdown text={task} /></div>
-    </details>
-  );
+/** Splits markdown into blocks at blank lines, keeping fenced code blocks whole. */
+function blocksOf(markdown: string) {
+  const blocks: string[] = [];
+  let current: string[] = [];
+  let fenced = false;
+  for (const line of markdown.split("\n")) {
+    if (line.trimStart().startsWith("```")) fenced = !fenced;
+    if (!fenced && line.trim() === "") {
+      if (current.length) blocks.push(current.join("\n"));
+      current = [];
+    } else current.push(line);
+  }
+  if (current.length) blocks.push(current.join("\n"));
+  return blocks.filter((block) => !/^#{1,6}\s/.test(block));
 }
 
+/**
+ * The opening of the task: its first paragraph, plus the block it introduces when that paragraph ends in a colon and the
+ * block is short (the expected output, a few list items), since "print exactly:" means nothing without what follows.
+ */
+function taskLead(task: string) {
+  const blocks = blocksOf(task);
+  if (blocks.length < 2 || !blocks[0].trimEnd().endsWith(":")) return { lead: blocks[0] ?? "", more: blocks.length > 1 };
+  const next = blocks[1];
+  const lines = next.split("\n").length;
+  const short = next.length <= 280 && (next.startsWith("```") ? lines <= 8 : /^\s*([-*]|\d+\.)\s/.test(next) ? lines <= 4 : lines <= 3);
+  if (!short) return { lead: blocks[0], more: true };
+  return { lead: `${blocks[0]}\n\n${next}`, more: blocks.length > 2 };
+}
+
+/**
+ * The task's opening, pinned above the editor, with the full text one click away, so the learner sees what to write
+ * (including a short expected output) without leaving the code. `actions` sit at the end of the header row.
+ */
+export function TaskStrip({ task, actions }: { task: string; actions?: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const { lead, more } = taskLead(task);
+  return (
+    <section aria-label="Task" className="mb-2 shrink-0 panel px-4 py-1.5 text-sm">
+      <div className="flex items-start gap-3">
+        <span className="shrink-0 py-2 font-semibold leading-5">Task</span>
+        {/* A scroll container needs to be reachable by keyboard when it overflows. */}
+        <div id={id} tabIndex={0} className={`min-w-0 flex-1 overflow-y-auto py-1.5 ${open ? "max-h-60" : "max-h-32"}`}>
+          <MiniMarkdown text={open ? task : lead} />
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          {more && (
+            <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="min-h-9 whitespace-nowrap rounded-md px-2 text-xs text-accent underline underline-offset-2 hover:bg-surface-2">
+              {open ? "Show less" : "View task"}
+            </button>
+          )}
+          {actions}
+        </div>
+      </div>
+    </section>
+  );
+}

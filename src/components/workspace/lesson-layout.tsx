@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type TouchEvent } from "react";
+import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type TouchEvent } from "react";
 import { jumpEvent, jumpTo, type LessonTarget } from "./lesson-jump";
 import styles from "./lesson-layout.module.css";
 
@@ -16,6 +16,30 @@ function readWidth() {
   } catch { return 46; }
 }
 
+type LayoutState = { focused: boolean; setFocused: (focused: boolean) => void };
+const LayoutContext = createContext<LayoutState | null>(null);
+
+/**
+ * "Back to task" and "Focus on code" for the two-column (lg and up) layout. The workspace renders them inside its own
+ * task or tab row, so they don't need a toolbar row of their own; below lg the "Read lesson / Code & feedback" tabs
+ * do this job, so they stay hidden. Renders nothing outside a LessonLayout.
+ */
+export function LayoutControls({ className = "" }: { className?: string }) {
+  const layout = use(LayoutContext);
+  if (!layout) return null;
+  const button = "min-h-9 whitespace-nowrap rounded-md px-2 text-xs text-muted hover:bg-surface-2 hover:text-text";
+  return (
+    <div role="group" aria-label="Lesson layout" className={`hidden shrink-0 items-center gap-1 lg:flex ${className}`}>
+      <button type="button" onClick={() => jumpTo("lesson")} title="Show the task in the lesson (Alt+1)" className={button}>
+        Back to task
+      </button>
+      <button type="button" aria-pressed={layout.focused} onClick={() => layout.setFocused(!layout.focused)} title={layout.focused ? "Show the lesson next to the code" : "Hide the lesson and give the code the full width"} className={button}>
+        {layout.focused ? "Show lesson" : "Focus on code"}
+      </button>
+    </div>
+  );
+}
+
 /** Both panes stay mounted so switching views never discards code or tutor state. */
 export function LessonLayout({ reading, workspace }: { reading: ReactNode; workspace: ReactNode }) {
   const savedWidth = useSyncExternalStore(subscribe, readWidth, () => 46);
@@ -29,6 +53,7 @@ export function LessonLayout({ reading, workspace }: { reading: ReactNode; works
   const panes = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
   const clamp = (value: number) => Math.max(32, Math.min(60, Math.round(value)));
+  const layoutState = useMemo(() => ({ focused, setFocused }), [focused]);
 
   const switchView = useCallback((target: "lesson" | "code") => {
     if (target === currentView.current) return;
@@ -144,14 +169,6 @@ export function LessonLayout({ reading, workspace }: { reading: ReactNode; works
             </button>
           ))}
         </div>
-        <div className={styles.desktopControls}>
-          <button type="button" onClick={() => jumpTo("lesson")} title="Alt+1" className="rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-surface-2">
-            Back to task
-          </button>
-          <button type="button" aria-pressed={focused} onClick={() => setFocused(!focused)} className="rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-surface-2">
-            {focused ? "Show lesson" : "Focus on code"}
-          </button>
-        </div>
       </div>
       <div className={styles.panes} ref={panes} onTouchStart={swipeStart} onTouchMove={swipeMove} onTouchEnd={swipeEnd} onTouchCancel={() => { swipe.current = null; }}>
         <div id="view-panel-lesson" role="tabpanel" tabIndex={0} aria-labelledby="view-lesson" className={styles.reading}>{reading}</div>
@@ -161,7 +178,9 @@ export function LessonLayout({ reading, workspace }: { reading: ReactNode; works
           onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setDragging(true); }}
           onPointerMove={drag} onPointerUp={() => setDragging(false)} onPointerCancel={() => setDragging(false)} onKeyDown={keys}
         />
-        <div id="view-panel-code" role="tabpanel" tabIndex={0} aria-labelledby="view-code" className={styles.workspace}>{workspace}</div>
+        <div id="view-panel-code" role="tabpanel" tabIndex={0} aria-labelledby="view-code" className={styles.workspace}>
+          <LayoutContext value={layoutState}>{workspace}</LayoutContext>
+        </div>
       </div>
     </div>
   );

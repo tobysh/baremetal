@@ -9,13 +9,14 @@ import { MiniMarkdown } from "./mini-markdown";
 import { explainFailure, type Explanation } from "@/lib/diagnostics";
 import { errorLines } from "@/lib/error-lines";
 import { OutputDiff } from "./output-diff";
+import { CodeFallback } from "./code-fallback";
 import { HelpSheet } from "./help-sheet";
 import { TutorChat, type ChatMessage, type TutorControl } from "./tutor-chat";
 import { AchievementToasts, Celebration, type Reward, type TrackComplete, type Unlocked } from "../celebrations";
 
 // The editor is the heaviest dependency on the site: load it only in the
-// browser, only on lesson pages, and show the code as plain text until then
-// (so the server-rendered HTML contains the starter code too).
+// browser, only on lesson pages, and show the code in a static look-alike
+// until then (so the server-rendered HTML contains the starter code too).
 const NO_LINES: number[] = [];
 const CodeEditor = lazy(() => import("./code-editor"));
 const noop = () => () => {};
@@ -78,11 +79,6 @@ function readDraft(key: string): string | null {
   } catch {
     return null;
   }
-}
-
-// Matches the editor's colours so there's no flash while it loads.
-function CodeFallback({ code, fontSize = FONT_DEFAULT, tabWidth = TAB_DEFAULT, wrap = false }: { code: string; fontSize?: number; tabWidth?: number; wrap?: boolean }) {
-  return <pre style={{ fontSize, tabSize: tabWidth }} className={`h-full overflow-auto bg-[var(--code-bg)] p-4 pl-12 font-mono leading-[1.65] text-[var(--code-text)]${wrap ? " whitespace-pre-wrap break-words" : ""}`}>{code}</pre>;
 }
 
 const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -176,10 +172,16 @@ export function Workspace({
   const savedSplit = useSyncExternalStore(subscribeStorage, readSplit, () => 55);
   const [dragged, setSplit] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const split = expanded ? 30 : (dragged ?? savedSplit);
+  // Set when a result needs more room than the panel has (see the effect after `execute`); never saved, cleared by a drag.
+  const [autoSplit, setAutoSplit] = useState<number | null>(null);
+  const split = expanded ? 30 : (autoSplit ?? dragged ?? savedSplit);
+  const panelGrown = expanded || autoSplit !== null;
+  const editorRef = useRef<HTMLDivElement>(null);
+  const outputRef = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
   function resizeSplit(value: number) {
     setExpanded(false);
+    setAutoSplit(null);
     const next = clampSplit(value);
     setSplit(next);
     try { localStorage.setItem(splitKey, String(next)); } catch { /* ignore */ }
@@ -425,6 +427,26 @@ export function Workspace({
   }, [execute, router]);
   const retest = useCallback(() => execute("test"), [execute]);
 
+  // Two-column layout: when a result (say an expected-vs-actual diff) overflows the output panel, take the room from the
+  // editor, down to 30% of the workspace and never below about seven lines. "Restore editor" or a drag undoes it.
+  const grownFor = useRef<object | null>(null);
+  useLayoutEffect(() => {
+    const outcome = requestError ?? result;
+    // Once per outcome, so "Restore editor" sticks until the next Run or Test.
+    if (busy || !outcome || grownFor.current === outcome || expanded || tab !== "output") return;
+    grownFor.current = outcome;
+    if (!window.matchMedia("(min-width: 1024px)").matches) return;
+    const root = rootRef.current, editor = editorRef.current, panel = outputRef.current;
+    if (!root || !editor || !panel) return;
+    const missing = panel.scrollHeight - panel.clientHeight;
+    if (missing <= 8) return;
+    const height = root.getBoundingClientRect().height;
+    const editorHeight = editor.getBoundingClientRect().height;
+    const target = Math.max(editorHeight - missing - 8, height * 0.3, 176);
+    if (target >= editorHeight - 16) return;
+    setAutoSplit(clampSplit((target / height) * 100));
+  }, [result, requestError, busy, expanded, tab]);
+
   // Bring the first failing test into view once results arrive.
   useEffect(() => {
     if (!result || busy || result.kind !== "test" || result.allPassed) return;
@@ -532,7 +554,7 @@ export function Workspace({
         {showTour && <Tour step={tourStep} onStep={setTourStep} onClose={() => writePref(tourKey, "1")} />}
       </div>
 
-      <div className="h-[22rem] min-h-0 lg:h-auto lg:min-h-[8rem] lg:shrink lg:grow-0 lg:basis-(--split)" style={{ "--split": `${split}%` } as CSSProperties}>
+      <div ref={editorRef} className="h-[22rem] min-h-0 lg:h-auto lg:min-h-[8rem] lg:shrink lg:grow-0 lg:basis-(--split)" style={{ "--split": `${split}%` } as CSSProperties}>
         {isClient ? (
           <Suspense fallback={<CodeFallback code={code} fontSize={fontSize} tabWidth={tabWidth} wrap={lineWrap} />}>
             <CodeEditor value={code} onChange={onChange} language={exercise.language} onRun={run} onTest={test} label={`${LANGUAGE_LABEL[exercise.language]} code editor`} errorLines={errorLinesOf} fontSize={fontSize} tabWidth={tabWidth} lineWrap={lineWrap} />
@@ -573,13 +595,13 @@ export function Workspace({
             {t.label}
           </button>
         ))}
-        <button type="button" aria-pressed={expanded} onClick={() => setExpanded(!expanded)} className="my-auto ml-auto hidden min-h-9 rounded-md px-3 text-xs text-muted hover:bg-surface-2 hover:text-text lg:block">
-          {expanded ? "Restore editor" : "Expand panel"}
+        <button type="button" aria-pressed={panelGrown} onClick={() => { if (panelGrown) { setExpanded(false); setAutoSplit(null); } else setExpanded(true); }} className="my-auto ml-auto hidden min-h-9 rounded-md px-3 text-xs text-muted hover:bg-surface-2 hover:text-text lg:block">
+          {panelGrown ? "Restore editor" : "Expand panel"}
         </button>
       </div>
 
       <div className="h-[20rem] min-h-0 lg:h-auto lg:flex-1">
-        <div role="tabpanel" id="panel-output" aria-labelledby="tab-output" tabIndex={0} hidden={tab !== "output"} className="h-full overflow-y-auto p-4">
+        <div ref={outputRef} role="tabpanel" id="panel-output" aria-labelledby="tab-output" tabIndex={0} hidden={tab !== "output"} className="h-full overflow-y-auto p-4">
           {exercise.mode === "stdout" && !readsInput && !showStdin && (
             <button type="button" onClick={() => setShowStdin(true)} className="mb-3 min-h-9 rounded-md border border-border px-2.5 text-xs text-muted hover:bg-surface-2 hover:text-text">Add input</button>
           )}

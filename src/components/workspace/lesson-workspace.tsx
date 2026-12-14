@@ -5,6 +5,7 @@ import type { PublicExercise } from "@/lib/curriculum/types";
 import type { PublicPractice } from "@/lib/curriculum/practice";
 import { PracticePanel } from "../practice/practice-panel";
 import { TaskStrip } from "./task-strip";
+import { LayoutControls } from "./lesson-layout";
 import { PreviousVersion } from "./previous-version";
 import { MiniMarkdown } from "./mini-markdown";
 import type { ChatMessage } from "./tutor-chat";
@@ -46,6 +47,9 @@ export function LessonWorkspace(props: {
   const onPassed = useCallback(() => setPassed(true), []);
   const showReview = !!review && passed;
   const showChallenge = !!challenge && signedIn;
+  const loneLesson = !showChallenge && !showReview;
+  // Back to task / Focus on code (two-column layout only) go in the task strip, or in the row above when there is none.
+  const controlsInStrip = !practiceOpen && variant !== "challenge";
 
   const tab = (v: Variant, label: string, enabled: boolean, note?: string) => (
     <button
@@ -72,10 +76,12 @@ export function LessonWorkspace(props: {
               Practice (tap &amp; drag)<span className="ml-1.5 text-xs text-accent">{props.practicePassed ? "done" : `+${practice.xp} XP`}</span>
             </button>
           )}
-          {!practiceOpen && <span aria-hidden="true" className="mx-1 h-5 w-px bg-border" />}
-          {!practiceOpen && tab("lesson", "Lesson", true)}
+          {/* With no challenge or review, "Lesson" is the only variant: in two columns the lesson is already on the left, so it goes. */}
+          {!practiceOpen && <span aria-hidden="true" className={`mx-1 h-5 w-px bg-border${loneLesson ? " lg:hidden" : ""}`} />}
+          {!practiceOpen && <span className={`contents${loneLesson ? " lg:hidden" : ""}`}>{tab("lesson", "Lesson", true)}</span>}
           {!practiceOpen && showChallenge && tab("challenge", "Challenge", passed, passed ? `+${challenge.xp} XP` : undefined)}
           {!practiceOpen && showReview && tab("review", "Review", true, review.due ? "due" : undefined)}
+          {!controlsInStrip && <LayoutControls className="ml-auto" />}
         </div>
       )}
       {practice && practiceOpen && (
@@ -87,7 +93,7 @@ export function LessonWorkspace(props: {
       )}
       {variant !== "challenge" && (
         // The task lives in the reading pane (another view on small screens); keep the objective pinned above the editor.
-        <TaskStrip task={lesson.task} />
+        <TaskStrip task={lesson.task} actions={controlsInStrip ? <LayoutControls /> : undefined} />
       )}
       {variant === "challenge" && challenge && (
         <section aria-label="Challenge" className="mb-2 panel p-4 text-sm">
