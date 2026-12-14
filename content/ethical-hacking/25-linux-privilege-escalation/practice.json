@@ -1,0 +1,12 @@
+{
+  "kind": "match",
+  "prompt": "Match each line of an audit listing to what it means. Lines are `suid <owner> <path>`, `sudo <user> <rule> <path>`, `cap <capability> <path>` or `group <user> <group>`.",
+  "pairs": [
+    { "left": "suid root /usr/bin/passwd", "right": "Expected: one narrow job that needs root" },
+    { "left": "suid root /usr/bin/find", "right": "Risky: a program that runs other commands now runs them as root" },
+    { "left": "sudo bob NOPASSWD /usr/bin/vim", "right": "Risky: no password, and an editor can start a shell" },
+    { "left": "cap cap_setuid /usr/bin/python3", "right": "Risky: the program may switch its user ID to root" },
+    { "left": "group alice docker", "right": "Risky: a container can mount the whole filesystem" }
+  ],
+  "explain": "Setuid is not wrong in itself: `passwd` has to write `/etc/shadow` and does only that. The danger is a program that can start other programs (`find`, an editor, an interpreter, a shell), because whatever it starts inherits the elevated rights. A sudo rule that looks narrow is no narrower than the program it names, `cap_setuid` is the right to become root outright, and the `docker` group is root in disguise. That is why audits list these four things and why each rule should be given the least it needs."
+}
