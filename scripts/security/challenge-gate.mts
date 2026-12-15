@@ -1,5 +1,6 @@
 // Challenge gate: a lesson's challenge (its task and starter, which for some challenges is the finished lesson
-// solution) must not reach the page until the learner has passed the lesson, and must appear once they have.
+// solution) must not reach the page, the runner or the tutor until the learner has passed the lesson, and must
+// appear in the page once they have.
 // Run against `next start` with a runner: node --conditions=react-server --env-file-if-exists=.env.local --import tsx
 //   scripts/security/challenge-gate.mts <base> [origin]   (origin defaults to NEXT_PUBLIC_SITE_URL, the CSRF origin)
 import assert from "node:assert/strict";
@@ -43,6 +44,9 @@ try {
   const blocked = await fetch(`${base}/api/run`, { method: "POST", headers: { ...headers, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ exerciseId: l.challenge!.exercise.id, code: l.challenge!.exercise.starter, mode: "test" }) });
   assert.equal(blocked.status, 403, "challenge run allowed before the lesson pass");
   console.log("ok   challenge run refused before the pass");
+  const tutor = await fetch(`${base}/api/tutor`, { method: "POST", headers: { ...headers, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ exerciseId: l.challenge!.exercise.id, message: "Show me the code I start from." }) });
+  assert.equal(tutor.status, 403, "tutor accepted a challenge thread before the lesson pass");
+  console.log("ok   tutor refuses the challenge before the pass");
   const run = await fetch(`${base}/api/run`, { method: "POST", headers: { ...headers, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ exerciseId: l.exercise.id, code: l.exercise.solution, mode: "test" }) });
   const body = await run.json() as { allPassed?: boolean; error?: string };
   assert.ok(run.ok && body.allPassed, `reference solution did not pass: ${run.status} ${JSON.stringify(body).slice(0, 200)}`);
