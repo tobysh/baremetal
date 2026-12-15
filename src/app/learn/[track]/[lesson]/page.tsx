@@ -13,6 +13,7 @@ import { SealRow } from "@/components/seals";
 import { CookieSettingsButton } from "@/components/consent";
 import { LessonJump } from "@/components/workspace/lesson-jump";
 import { LessonLayout } from "@/components/workspace/lesson-layout";
+import { LessonBar } from "@/components/workspace/lesson-bar";
 import { CodeFallback } from "@/components/workspace/code-fallback";
 import { getCurrentUser } from "@/lib/auth";
 import { getLesson, getTracks, lessonPath } from "@/lib/curriculum";
@@ -95,20 +96,21 @@ async function Lesson({ params, searchParams }: { params: PageProps<"/learn/[tra
         ]}
       />
       <LessonLayout reading={
-        <article className="min-w-0">
-          <nav aria-label="Breadcrumb" className="text-sm text-muted">
-            <Link href="/learn" className="hover:text-text">
-              Courses
-            </Link>{" "}
-            /{" "}
-            <Link href={`/learn/${track.slug}`} className="hover:text-text">
-              {track.title}
-            </Link>
-          </nav>
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Badge>
-              Lesson {index + 1} of {track.lessons.length}
-            </Badge>
+        <article className="mx-auto min-w-0 max-w-[72ch]">
+          <LessonBar
+            titleId="lesson-title"
+            title={lesson.title}
+            position={`${index + 1} / ${track.lessons.length}`}
+            prev={prev ? { href: lessonPath(track.slug, prev.slug), title: prev.title } : null}
+            next={next ? { href: lessonPath(track.slug, next.slug), title: next.title } : null}
+            crumbs={
+              <nav aria-label="Breadcrumb">
+                <Link href="/learn" className="hover:text-text">Courses</Link>{" / "}
+                <Link href={`/learn/${track.slug}`} className="hover:text-text">{track.title}</Link>
+              </nav>
+            }
+          />
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <DifficultyBadge difficulty={lesson.difficulty} />
             <Badge>{lesson.minutes} min</Badge>
             {lesson.kind === "review" && <Badge tone="accent">Review</Badge>}
@@ -122,19 +124,19 @@ async function Lesson({ params, searchParams }: { params: PageProps<"/learn/[tra
             </Suspense>
           </div>
           <div className="mt-3 max-w-xs"><ProgressBar value={(index + 1) / track.lessons.length} label={`Lesson ${index + 1} of ${track.lessons.length} in ${track.title}`} /></div>
-          <h1 className="display mt-3 text-3xl font-bold">{lesson.title}</h1>
+          <h1 id="lesson-title" className="display mt-3 text-3xl font-bold">{lesson.title}</h1>
           <p className="mt-2 text-muted">{lesson.summary}</p>
           {lesson.learning?.helpful && (
             <Suspense fallback={<HelpfulLessons items={lesson.learning.helpful} />}>
               <PersonalHelpfulLessons items={lesson.learning.helpful} />
             </Suspense>
           )}
-          <Markdown className="mt-6 max-w-[68ch]" glossaryTrack={track.slug}>{lesson.body}</Markdown>
+          <Markdown className="mt-6" glossaryTrack={track.slug}>{lesson.body}</Markdown>
           <section aria-labelledby="task" className="mt-10 panel p-5">
             <h2 id="task" className="display-sm text-lg font-bold">
               Your task
             </h2>
-            <Markdown className="mt-3 max-w-[68ch]" glossaryTrack={track.slug}>{exercise.task}</Markdown>
+            <Markdown className="mt-3" glossaryTrack={track.slug}>{exercise.task}</Markdown>
             <LessonJump target="code" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink hover:brightness-110">
               Start coding →
             </LessonJump>
@@ -157,6 +159,15 @@ async function Lesson({ params, searchParams }: { params: PageProps<"/learn/[tra
               </Link>
             )}
           </nav>
+          <p className="mt-10 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-border pt-3 text-xs text-muted">
+            <span>© 2026 {SITE.legal.copyrightHolder}</span>
+            <span aria-hidden="true">-</span>
+            <Link href="/terms" className="hover:text-text">Terms of Service</Link>
+            <span aria-hidden="true">-</span>
+            <Link href="/privacy" className="hover:text-text">Privacy Notice</Link>
+            <span aria-hidden="true">-</span>
+            <CookieSettingsButton />
+          </p>
         </article>
       } workspace={
         <div className="min-w-0 lg:flex lg:h-full lg:min-h-0 lg:flex-col">
@@ -165,15 +176,6 @@ async function Lesson({ params, searchParams }: { params: PageProps<"/learn/[tra
           </Suspense>
         </div>
       } />
-      <p className="mt-3 flex shrink-0 flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-border pt-2 text-xs text-muted lg:mt-2">
-        <span>© 2026 {SITE.legal.copyrightHolder}</span>
-        <span aria-hidden="true">-</span>
-        <Link href="/terms" className="hover:text-text">Terms of Service</Link>
-        <span aria-hidden="true">-</span>
-        <Link href="/privacy" className="hover:text-text">Privacy Notice</Link>
-        <span aria-hidden="true">-</span>
-        <CookieSettingsButton />
-      </p>
     </div>
   );
 }

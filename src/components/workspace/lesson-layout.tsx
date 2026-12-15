@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type TouchEvent } from "react";
-import { jumpEvent, jumpTo, type LessonTarget } from "./lesson-jump";
+import { jumpEvent, type LessonTarget } from "./lesson-jump";
 import styles from "./lesson-layout.module.css";
 
 const preferenceKey = "bm:workspace:reading-width";
@@ -11,38 +11,39 @@ const subscribe = (listener: () => void) => {
 };
 function readWidth() {
   try {
-    const value = Number(localStorage.getItem(preferenceKey) ?? 46);
-    return Number.isFinite(value) ? Math.max(32, Math.min(60, value)) : 46;
-  } catch { return 46; }
+    const value = Number(localStorage.getItem(preferenceKey) ?? 40);
+    return Number.isFinite(value) ? Math.max(32, Math.min(60, value)) : 40;
+  } catch { return 40; }
 }
 
 type LayoutState = { focused: boolean; setFocused: (focused: boolean) => void };
 const LayoutContext = createContext<LayoutState | null>(null);
 
 /**
- * "Back to task" and "Focus on code" for the two-column (lg and up) layout. The workspace renders them inside its own
- * task or tab row, so they don't need a toolbar row of their own; below lg the "Read lesson / Code & feedback" tabs
- * do this job, so they stay hidden. Renders nothing outside a LessonLayout.
+ * The "focus on code" toggle for the two-column (lg and up) layout, rendered inside the workspace's task or tab row so
+ * it needs no toolbar of its own. Below lg the "Read lesson / Code & feedback" tabs do this job, so it stays hidden.
+ * The full task is one click away in the task strip, and Alt+1 jumps to it in the lesson. Renders nothing outside a
+ * LessonLayout.
  */
 export function LayoutControls({ className = "" }: { className?: string }) {
   const layout = use(LayoutContext);
   if (!layout) return null;
-  const button = "min-h-9 whitespace-nowrap rounded-md px-2 text-xs text-muted hover:bg-surface-2 hover:text-text";
+  const label = layout.focused ? "Show the lesson next to the code" : "Focus on code: hide the lesson";
   return (
-    <div role="group" aria-label="Lesson layout" className={`hidden shrink-0 items-center gap-1 lg:flex ${className}`}>
-      <button type="button" onClick={() => jumpTo("lesson")} title="Show the task in the lesson (Alt+1)" className={button}>
-        Back to task
-      </button>
-      <button type="button" aria-pressed={layout.focused} onClick={() => layout.setFocused(!layout.focused)} title={layout.focused ? "Show the lesson next to the code" : "Hide the lesson and give the code the full width"} className={button}>
-        {layout.focused ? "Show lesson" : "Focus on code"}
-      </button>
-    </div>
+    <button type="button" aria-pressed={layout.focused} aria-label={label} title={label} onClick={() => layout.setFocused(!layout.focused)}
+      className={`hidden min-h-9 min-w-9 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-text lg:inline-flex ${className}`}>
+      <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        {layout.focused
+          ? <><rect x="2.5" y="3.5" width="15" height="13" rx="2" /><path d="M8 3.5v13" /></>
+          : <path d="M3 7.5V4a1 1 0 0 1 1-1h3.5M12.5 3H16a1 1 0 0 1 1 1v3.5M17 12.5V16a1 1 0 0 1-1 1h-3.5M7.5 17H4a1 1 0 0 1-1-1v-3.5" />}
+      </svg>
+    </button>
   );
 }
 
 /** Both panes stay mounted so switching views never discards code or tutor state. */
 export function LessonLayout({ reading, workspace }: { reading: ReactNode; workspace: ReactNode }) {
-  const savedWidth = useSyncExternalStore(subscribe, readWidth, () => 46);
+  const savedWidth = useSyncExternalStore(subscribe, readWidth, () => 40);
   const [width, setWidth] = useState<number | null>(null);
   const [view, setView] = useState<"lesson" | "code">("lesson");
   const currentView = useRef(view);

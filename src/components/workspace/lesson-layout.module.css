@@ -21,7 +21,9 @@
   .layout[data-view] .reading, .layout[data-view] .workspace { display: block; }
   .layout { display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .panes { flex: 1; min-height: 30rem; grid-template-rows: minmax(0, 1fr); }
-  .reading { overflow-y: auto; padding-right: 1rem; padding-bottom: 3rem; scroll-padding-bottom: 3rem; }
+  /* Thin scrollbar that only shows while the pointer is over the lesson, so it never doubles up with the divider. */
+  .reading { overflow-y: auto; padding: 0 .5rem 3rem; scroll-padding: 3.5rem 0 3rem; scrollbar-width: thin; scrollbar-gutter: stable; scrollbar-color: transparent transparent; }
+  .reading:hover, .reading:focus-within { scrollbar-color: var(--border) transparent; }
   .workspace { min-height: 0; }
   .layout[data-focused="true"] .panes { grid-template-columns: minmax(0, 1fr); }
   .layout[data-focused="true"] .reading, .layout[data-focused="true"] .divider { display: none; }
