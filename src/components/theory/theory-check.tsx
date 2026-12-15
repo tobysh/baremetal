@@ -31,7 +31,7 @@ const CONFIDENCE: { value: TheoryConfidence; label: string }[] = [
  */
 export function TheoryCheck({ index, practice, language, number, of, headingLevel = 3 }: { index: number | "pretest"; practice: PublicPractice; language: Language; number?: number; of?: number; headingLevel?: 2 | 3 }) {
   const router = useRouter();
-  const { exerciseId, solved, markSolved } = useTheory();
+  const { exerciseId, solved, markSolved, signedIn } = useTheory();
   const pretest = index === "pretest";
   const already = !pretest && solved.has(index);
   const [round, setRound] = useState(0);
@@ -159,7 +159,7 @@ export function TheoryCheck({ index, practice, language, number, of, headingLeve
             <p className="font-medium text-err">Not quite.</p>
             <p className="mt-1">{status.feedback ?? "Have another look and try again."}</p>
             {status.sureWrong
-              ? <p className="mt-1">You were certain, so this is worth a closer look. Confident mistakes are the ones people fix best once they see why: reread the section above, then try again. This question will also come back for review sooner.</p>
+              ? <p className="mt-1">You were certain, so this is worth a closer look. Confident mistakes are the ones people fix best once they see why: reread the section above, then try again.{signedIn && " This lesson will also come back for review sooner."}</p>
               : <p className="mt-1">Reread the section above, then try again.</p>}
           </div>
         )}
