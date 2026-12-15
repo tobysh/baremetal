@@ -1,0 +1,170 @@
+{
+  "pretest": {
+    "kind": "choice",
+    "prompt": "You are handed a file with no extension. How can the operating system tell it is an executable of the format it understands?",
+    "choices": [
+      "It looks at the file name for .exe or .out",
+      "It reads fixed bytes at the very start of the file",
+      "It tries to run it and sees whether it crashes",
+      "The file's size gives it away"
+    ],
+    "answer": 1,
+    "explain": "Formats start with a magic number, a few fixed bytes. The name and size say nothing reliable about the contents."
+  },
+  "checks": [
+    [
+      {
+        "kind": "choice",
+        "prompt": "Which of these files starts like an ELF executable?",
+        "choices": [
+          "4D 5A 90 00 03 00",
+          "7F 45 4C 46 02 01",
+          "25 50 44 46 2D 31",
+          "23 21 2F 62 69 6E"
+        ],
+        "answer": 1,
+        "explain": "ELF starts with 7F then the ASCII codes of E, L, F. 4D 5A is `MZ` (Windows), 25 50 44 46 is `%PDF`, and 23 21 is `#!`, the start of a script."
+      },
+      {
+        "kind": "choice",
+        "prompt": "A file called `hello.exe` was created on Linux by compiling with gcc and renaming the output. Its first bytes are still `7F 45 4C 46`. What kind of file is it, as far as the loader is concerned?",
+        "choices": [
+          "A Windows executable, because of the name",
+          "An ELF executable, because the magic number decides",
+          "Unknown, because the extension and the bytes disagree",
+          "A text file, because the name ends in a normal extension"
+        ],
+        "answer": 1,
+        "explain": "The name is only a label for people. The bytes at the start say what the format is."
+      }
+    ],
+    [
+      {
+        "kind": "categorise",
+        "prompt": "In which part of the file is each item stored?",
+        "buckets": [
+          "Code (read, execute)",
+          "Read-only data",
+          "Writable data"
+        ],
+        "items": [
+          {
+            "text": "The string literal \"Login failed\"",
+            "bucket": 1
+          },
+          {
+            "text": "The machine instructions of `main`",
+            "bucket": 0
+          },
+          {
+            "text": "A global `int score = 100;`",
+            "bucket": 2
+          },
+          {
+            "text": "A global `const int limits[] = {10, 20, 30};`",
+            "bucket": 1
+          },
+          {
+            "text": "A global `char buffer[4096];` with no initialiser",
+            "bucket": 2
+          },
+          {
+            "text": "The instructions of a helper function `square`",
+            "bucket": 0
+          }
+        ],
+        "explain": "Instructions go in code. String literals and constants never change, so they are read-only. Globals the program may change, with or without a start value (.bss), are writable data."
+      },
+      {
+        "kind": "match",
+        "prompt": "Match each section to the permissions it is given when loaded.",
+        "pairs": [
+          {
+            "left": "Code (.text)",
+            "right": "Read and execute"
+          },
+          {
+            "left": "Read-only data (.rodata)",
+            "right": "Read only"
+          },
+          {
+            "left": "Data (.data)",
+            "right": "Read and write"
+          }
+        ],
+        "explain": "Code must run but not change; constants must neither change nor run; variables change but must not run. Memory that is writable and executable would let a bug turn data into running code."
+      },
+      {
+        "kind": "choice",
+        "prompt": "A program declares `char buf[1000000];` as a global with no initial value. How much does this add to the size of the executable file?",
+        "choices": [
+          "About 1,000,000 bytes, to hold the zeros",
+          "Almost nothing, since .bss only records the size and the loader supplies zeroed memory",
+          "About 8 bytes, the size of a pointer",
+          "It makes the file unloadable, since globals need a start value"
+        ],
+        "answer": 1,
+        "explain": "Storing a million zeros would be wasteful, so .bss only records how big it is. The loader provides the zeroed bytes in memory."
+      }
+    ],
+    [
+      {
+        "kind": "numeric",
+        "prompt": "A file is 5000 bytes long. A section has offset 4600 and size 650. By how many bytes does it run past the end of the file? (Type 0 if it fits.)",
+        "answer": 250,
+        "unit": "bytes",
+        "explain": "4600 + 650 = 5250, which is 250 past 5000. The file is truncated or the header lies."
+      },
+      {
+        "kind": "choice",
+        "prompt": "The file is 4096 bytes. A section has offset 4090 and size 7. Is it accepted by `offset + size <= file_length`?",
+        "choices": [
+          "Yes, it starts inside the file",
+          "No, it ends at 4097, one byte past the end",
+          "Yes, because 4097 is within one byte of the length",
+          "No, because the offset is too large on its own"
+        ],
+        "answer": 1,
+        "explain": "4090 + 7 = 4097, which is more than 4096, so the last byte would be outside the file."
+      },
+      {
+        "kind": "choice",
+        "prompt": "A 32-bit unsigned check computes `offset + size` as `0xFFFFFFF0 + 0x40` and compares it with a file length of 1000. What goes wrong?",
+        "choices": [
+          "Nothing, 0x100000030 is greater than 1000, so it is rejected",
+          "The sum wraps round to 0x30 (48), which is below 1000, so a bogus section is accepted",
+          "The compiler refuses to build the check",
+          "The sum becomes negative and the check always fails"
+        ],
+        "answer": 1,
+        "explain": "In 32 bits the true sum 0x100000030 wraps to 0x30. That passes the check although the section points far outside the file. Add in 64 bits instead."
+      }
+    ],
+    [
+      {
+        "kind": "order",
+        "prompt": "Put these steps of loading a program in the order a careful loader does them.",
+        "items": [
+          "Read the first bytes of the file",
+          "Check they match the format's magic number",
+          "Check that every offset and size lies inside the file",
+          "Map the loadable segments into memory with their permissions",
+          "Jump to the entry point"
+        ],
+        "explain": "The loader must identify the format before it believes anything else in the header, and validate the numbers before using them to map memory. The jump comes last."
+      },
+      {
+        "kind": "choice",
+        "prompt": "What is true of the entry point of a typical C program?",
+        "choices": [
+          "It is the address of `main`, the first function you wrote",
+          "It is the start-up routine, which prepares things and then calls `main`",
+          "It is always offset 0 of the file",
+          "It is chosen by the operating system when the program starts"
+        ],
+        "answer": 1,
+        "explain": "The entry point is stored in the header and normally points at `_start`, which eventually calls `main`. It is an address, not file offset 0, and the file chooses it."
+      }
+    ]
+  ]
+}
