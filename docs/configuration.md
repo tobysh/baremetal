@@ -8,6 +8,7 @@ All configuration is through environment variables. In development put them in `
 |---|---|---|
 | `MONGODB_URI` | `mongodb://127.0.0.1:27017` | Connection string (`src/lib/db.ts`) |
 | `MONGODB_DB` | `baremetal` | Database name |
+| `MONGODB_ALLOW_UNAUTHENTICATED` | unset | Production refuses to start when `MONGODB_URI` has no user or `authMechanism`; `1` allows it and logs a warning. Only for isolated test databases (`scripts/dev/prod-local.sh` and `npm run test:regressions` set it) |
 | `AUTH_SECRET` | none | 32+ characters. Keys the HMACs and the encrypted email queue. Required; `openssl rand -base64 48`. Not stored in the database, so back it up separately |
 
 ## Production-required

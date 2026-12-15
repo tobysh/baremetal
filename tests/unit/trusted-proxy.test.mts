@@ -1,7 +1,7 @@
 import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
 
-const { register, productionConfigProblems } = await import("../../src/instrumentation");
+const { register, productionConfigProblems, mongoUriAuthenticates } = await import("../../src/instrumentation");
 const rl = await import("../../src/lib/rate-limit");
 const env = process.env as Record<string, string | undefined>;
 const saved = { ...env };
@@ -12,7 +12,7 @@ afterEach(() => {
 
 const goodProd = {
   NODE_ENV: "production", NEXT_RUNTIME: "nodejs", NEXT_PUBLIC_SITE_URL: "https://example.test", LEGAL_ENTITY_NAME: "x", LEGAL_ADDRESS: "x",
-  LEGAL_CONTACT_EMAIL: "a@example.test", SMTP_URL: "smtp://x", EMAIL_FROM: "a@example.test", MONGODB_URI: "mongodb://x", AUTH_SECRET: "s".repeat(32),
+  LEGAL_CONTACT_EMAIL: "a@example.test", SMTP_URL: "smtp://x", EMAIL_FROM: "a@example.test", MONGODB_URI: "mongodb://app:pw@x/db", AUTH_SECRET: "s".repeat(32),
 };
 const setEnv = (e: Record<string, string | undefined>) => { for (const [k, v] of Object.entries(e)) { if (v === undefined) delete env[k]; else env[k] = v; } };
 
@@ -21,6 +21,17 @@ test("productionConfigProblems is empty for a complete config and lists each mis
   assert.ok(productionConfigProblems({ ...goodProd, AUTH_SECRET: "short" } as NodeJS.ProcessEnv).some((p) => p.includes("AUTH_SECRET")));
   assert.ok(productionConfigProblems({ ...goodProd, NEXT_PUBLIC_SITE_URL: "http://example.test" } as NodeJS.ProcessEnv).some((p) => p.includes("https")));
   assert.ok(productionConfigProblems({ ...goodProd, SMTP_URL: " " } as NodeJS.ProcessEnv).some((p) => p.includes("SMTP_URL")));
+});
+
+test("production refuses a MongoDB URI without credentials unless explicitly allowed", () => {
+  for (const uri of ["mongodb://127.0.0.1:27017", "mongodb://x/db?tls=true", "mongodb://@x/db", "mongodb://:pw@x", "mongodb+srv://cluster.example.test/db"]) {
+    assert.equal(mongoUriAuthenticates(uri), false, uri);
+    assert.ok(productionConfigProblems({ ...goodProd, MONGODB_URI: uri } as NodeJS.ProcessEnv).some((p) => p.includes("no credentials")), uri);
+  }
+  for (const uri of ["mongodb://app:pw@127.0.0.1:27017/baremetal?authSource=baremetal", "mongodb+srv://app:pw@cluster.example.test/db", "mongodb://a:b@h1:1,h2:2/db", "mongodb://x/db?tls=true&authMechanism=MONGODB-X509"]) {
+    assert.equal(mongoUriAuthenticates(uri), true, uri);
+  }
+  assert.deepEqual(productionConfigProblems({ ...goodProd, MONGODB_URI: "mongodb://127.0.0.1:27017", MONGODB_ALLOW_UNAUTHENTICATED: "1" } as NodeJS.ProcessEnv), []);
 });
 
 test("register() refuses production without a valid TRUSTED_PROXY_HOPS", async () => {
