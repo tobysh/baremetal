@@ -21,14 +21,19 @@
       },
       {
         "kind": "numeric",
-        "prompt": "An array of `long` (8 bytes each) starts at address 2000 (decimal). What is the address of element 5?",
-        "answer": 2040,
-        "explain": "2000 + 5 * 8 = 2040."
+        "prompt": "A `long` array starts at address 2000 (decimal). One element is at address 2040. Which index is it?",
+        "answer": 5,
+        "explain": "Each long is 8 bytes on x86-64 Linux, and (2040 - 2000) / 8 = 5."
       },
       {
         "kind": "choice",
         "prompt": "An `int` b is stored at address `0x3000`. What is the first address that could hold a different, separate variable?",
-        "choices": ["0x3001", "0x3004", "0x3008", "0x3000"],
+        "choices": [
+          "0x3001",
+          "0x3004",
+          "0x3003",
+          "0x3000"
+        ],
         "answer": 1,
         "explain": "The int uses 4 bytes: 0x3000 to 0x3003. The next free byte is 0x3004."
       }
@@ -38,15 +43,21 @@
         "kind": "predict",
         "prompt": "What does this program print?",
         "code": "int a = 4;\nint *p = &a;\n*p = *p + 3;\nprintf(\"%d\", a);",
-        "choices": ["4", "7", "The address of a", "3"],
+        "choices": [
+          "4",
+          "7",
+          "The address of a",
+          "3"
+        ],
         "answer": 1,
         "explain": "p holds the address of a, so `*p` is a itself. Setting `*p` to 4 + 3 changes a to 7."
       },
       {
-        "kind": "typed",
-        "prompt": "On x86-64, what is `sizeof(char *)`, in bytes? (Careful: it is the size of the pointer, not of a char.)",
-        "accepted": ["8"],
-        "explain": "Every pointer holds a 64-bit address, 8 bytes, whatever it points to."
+        "kind": "numeric",
+        "prompt": "On x86-64 Linux, what is `sizeof(int *) + sizeof(int)`?",
+        "answer": 12,
+        "unit": "bytes",
+        "explain": "A pointer is 8 bytes whatever it points to, and an int is 4: 8 + 4 = 12."
       },
       {
         "kind": "numeric",
@@ -59,28 +70,50 @@
       {
         "kind": "categorise",
         "prompt": "In which region does each of these live?",
-        "buckets": ["Globals", "Stack", "Heap"],
+        "buckets": [
+          "Globals",
+          "Stack",
+          "Heap"
+        ],
         "items": [
-          { "text": "A local `double ratio;` inside `main`", "bucket": 1 },
-          { "text": "The 400 bytes returned by `malloc(400)`", "bucket": 2 },
-          { "text": "A global `char board[64];`", "bucket": 0 },
-          { "text": "`static int calls;` declared inside a function", "bucket": 0 },
-          { "text": "The pointer variable `buf` in `char *buf = malloc(10);` inside a function", "bucket": 1 },
-          { "text": "The loop counter `i` in `for (int i = 0; i < 5; i++)`", "bucket": 1 }
+          {
+            "text": "A local `double ratio;` inside `main`",
+            "bucket": 1
+          },
+          {
+            "text": "The 400 bytes returned by `malloc(400)`",
+            "bucket": 2
+          },
+          {
+            "text": "A global `char board[64];`",
+            "bucket": 0
+          },
+          {
+            "text": "`static int calls;` declared inside a function",
+            "bucket": 0
+          },
+          {
+            "text": "The pointer variable `buf` in `char *buf = malloc(10);` inside a function",
+            "bucket": 1
+          },
+          {
+            "text": "The loop counter `i` in `for (int i = 0; i < 5; i++)`",
+            "bucket": 1
+          }
         ],
         "explain": "Ordinary locals, including pointer variables, are on the stack. A static local is stored like a global even though only its function can see it. The block malloc returns is on the heap."
       },
       {
         "kind": "choice",
-        "prompt": "In `char *s = malloc(8);` inside a function, which statement is correct?",
+        "prompt": "Inside a function: `char *names[3]; for (int i = 0; i < 3; i++) names[i] = malloc(16);` Where do the array `names` and the three 16-byte blocks live?",
         "choices": [
-          "Both `s` and the 8 bytes are on the heap",
-          "Both `s` and the 8 bytes are on the stack",
-          "`s` is on the stack and the 8 bytes it points to are on the heap",
-          "`s` is on the heap and the 8 bytes are on the stack"
+          "All on the heap",
+          "The array `names` on the stack, the three blocks on the heap",
+          "The array on the heap, the blocks on the stack",
+          "All on the stack"
         ],
-        "answer": 2,
-        "explain": "`s` is an ordinary local variable holding an address. malloc created the block it points at on the heap."
+        "answer": 1,
+        "explain": "`names` is an ordinary local array of three pointers, so it is on the stack. Each `malloc` call creates a block on the heap, and each element only holds that block's address."
       }
     ],
     [
@@ -88,9 +121,18 @@
         "kind": "match",
         "prompt": "Match each situation to how long the data lasts.",
         "pairs": [
-          { "left": "A global `int total;`", "right": "Until the program ends" },
-          { "left": "A local `int temp;` in a function", "right": "Until that function returns" },
-          { "left": "A block from `malloc(64)`", "right": "Until `free` is called on it" }
+          {
+            "left": "A global `int total;`",
+            "right": "Until the program ends"
+          },
+          {
+            "left": "A local `int temp;` in a function",
+            "right": "Until that function returns"
+          },
+          {
+            "left": "A block from `malloc(64)`",
+            "right": "Until `free` is called on it"
+          }
         ],
         "explain": "Each region has its own lifetime rule: the whole run, the call, or until you release it."
       },

@@ -29,18 +29,20 @@ The file's extension plays no part. A file called `photo.jpg` whose first bytes 
 
 ## Sections
 
-After the header comes a **section table**: a list with the name, offset, size and permissions of each **section**, a named chunk of the file. The usual ones for a C program:
+The header points to a **section table**: a list with the name, offset, size and flags (read, write, execute) of each **section**, a named chunk of the file. The usual ones for a C program:
 
-| Section | Holds | Permissions |
+| Section | Holds | Flags |
 |---|---|---|
 | `.text` (code) | machine instructions | read, execute |
 | `.rodata` (read-only data) | string literals, `const` tables | read |
 | `.data` (data) | globals with a starting value, such as `int hits = 5;` | read, write |
 | `.bss` (data) | globals that start as zero, such as `int table[1000];` | read, write |
 
+In ELF the section table is mainly for linkers, debuggers and analysis tools. The loader itself reads the *program headers* (see Loading), and a stripped or hand-made file may have no section table at all.
+
 `.bss` is special: it takes no room in the file. The table only records its size, and the loader supplies that many zeroed bytes when the program starts.
 
-Grouping by permission is the point. Code must run but should not be changed. Data changes but should never run. Giving each group its own permissions lets the processor stop a program that tries to write over its code or run its data. A section that is both writable and executable is unusual and worth a second look.
+Grouping by permission is the point. Code must run but should not be changed. Data changes but should never run. Giving each group its own permissions lets the processor stop a program that tries to write over its code or run its data. Memory that is both writable and executable is unusual and worth a second look.
 
 <!-- check -->
 
@@ -66,8 +68,8 @@ When you run a program, the operating system's **loader** does roughly this:
 
 1. Read the header and check the magic number.
 2. Check that the sizes and offsets are sane.
-3. Copy the file's parts into memory, giving each the permissions it asks for. (ELF's loader actually follows a second table, the program headers, which group sections into the pieces to map, but the idea is the same.)
-4. Create a stack and set the instruction pointer to the entry point.
+3. Map the file's loadable pieces into memory. In ELF these are *segments*, listed in the program headers. Each segment covers sections that share permissions (for example code and read-only data, or `.data` and `.bss`) and gets the permissions it asks for.
+4. Create a stack and set the instruction pointer to the entry point (a dynamically linked program first runs the dynamic linker).
 
 Only then does the first instruction run. Nothing in the file runs by itself: the file is only data until the loader does this.
 
@@ -77,6 +79,6 @@ Only then does the first instruction run. Nothing in the file runs by itself: th
 
 - An executable is bytes in an agreed format; the header at offset 0 describes the rest.
 - The magic number identifies the format. ELF begins `7F 45 4C 46`.
-- Sections separate code, read-only data and writable data, each with its own permissions. `.bss` takes no file space.
+- Sections separate code, read-only data and writable data, each with its own flags. `.bss` takes no file space.
 - Offsets and sizes can lie, so check `offset + size <= file length`, using a type wide enough not to overflow.
-- The loader maps the file into memory with those permissions and jumps to the entry point.
+- The loader maps its segments into memory with the permissions they ask for and jumps to the entry point.

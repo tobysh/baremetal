@@ -13,7 +13,7 @@ Every value a running program uses, from a loop counter to a whole image, has to
 
 **Memory** is a very long row of bytes. Each byte has a number, its **address**, counting up from 0. Think of a street with numbered houses, each holding one byte.
 
-Bigger values take several bytes in a row. On x86-64, an `int` takes 4 bytes, a `long` 8, a `char` 1. A value's address is the address of its first byte.
+Bigger values take several bytes in a row. On x86-64 Linux, an `int` takes 4 bytes, a `long` 8, a `char` 1. A value's address is the address of its first byte.
 
 ```
 address:  0x1000  0x1001  0x1002  0x1003 | 0x1004  0x1005  0x1006  0x1007
@@ -44,7 +44,7 @@ Suppose `x` sits at address `0x2000`. Then `p` holds the number `0x2000`. The po
 
 Adding to a pointer moves by whole elements, not bytes. If `p` is an `int *` holding `0x2000`, then `p + 1` is `0x2004`, because one `int` is 4 bytes. That is why `p[i]` and `*(p + i)` mean the same as the formula above.
 
-The special pointer value `NULL` means "points to nothing". Using it as an address is a bug, and on Linux the program is stopped.
+The special pointer value `NULL` means "points to nothing". Using it as an address is a bug, and on Linux the program is normally stopped with a segmentation fault.
 
 <!-- check -->
 
@@ -54,7 +54,7 @@ A running program's memory is divided into regions, each for a kind of data:
 
 ```
 +---------------------+
-| Code                |  the program's instructions (and constants such as "hello")
+| Code and constants  |  the program's instructions and read-only data such as "hello"
 +---------------------+
 | Globals             |  variables declared outside functions, and `static` ones
 +---------------------+
@@ -72,7 +72,8 @@ int visits = 0;                 /* globals */
 void greet(void) {
     int n = 3;                  /* stack */
     char *name = malloc(20);    /* name is on the stack, the 20 bytes are on the heap */
-    printf("hello\n");          /* the text "hello" is in read-only data */
+    printf("hello\n");          /* the text "hello" is in the constants */
+    free(name);
 }
 ```
 
@@ -86,13 +87,15 @@ The region decides how long a value lives, its **lifetime**:
 
 | Region | Created | Ends |
 |---|---|---|
-| Code, globals | when the program starts | when the program ends |
+| Code, constants, globals | when the program starts | when the program ends |
 | Stack | when the function is called | when the function returns |
 | Heap | when you call `malloc` | when you call `free` |
 
 The stack is automatic: each call gets a **frame** for its locals and the place to return to, and returning discards it. That is neat, but it means a pointer to a local is useless after the function returns. The memory will be reused by the next call.
 
-The heap is manual: a block lasts until you free it. That lets data outlive the function that made it, but you must free it exactly once. Forgetting leaks memory. Using a block after freeing it, or writing past its end, corrupts the program and is the root of many security flaws.
+The stack has a fixed size, so recursion that never stops fills it: a *stack overflow*.
+
+The heap is manual: a block lasts until you free it. That lets data outlive the function that made it, but you must free it exactly once. Forgetting leaks memory. Using a block after freeing it, or writing past its end (a *buffer overflow*), corrupts the program and is the root of many security flaws.
 
 <!-- check -->
 
@@ -101,5 +104,5 @@ The heap is manual: a block lasts until you free it. That lets data outlive the 
 - Memory is a row of numbered bytes; an address names one byte, and a multi-byte value starts at its first byte.
 - Element `i` of an array is at `start + i * element size`.
 - A pointer is a variable holding an address, 8 bytes on x86-64. `&` takes an address, `*` follows one, and `p + 1` moves by one element.
-- Code and globals last for the whole run, locals live on the stack until the function returns, and `malloc` blocks live on the heap until `free`.
+- Code, constants and globals last for the whole run, locals live on the stack until the function returns, and `malloc` blocks live on the heap until `free`.
 - A variable and what it points to can sit in different regions.

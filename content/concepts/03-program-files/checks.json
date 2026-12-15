@@ -77,7 +77,7 @@
       },
       {
         "kind": "match",
-        "prompt": "Match each section to the permissions it should have.",
+        "prompt": "Match each section to the permissions it is given when loaded.",
         "pairs": [
           {
             "left": "Code (.text)",
@@ -92,7 +92,7 @@
             "right": "Read and write"
           }
         ],
-        "explain": "Code must run but not change; constants must neither change nor run; variables change but must not run. A section that is writable and executable would let a bug turn data into running code."
+        "explain": "Code must run but not change; constants must neither change nor run; variables change but must not run. Memory that is writable and executable would let a bug turn data into running code."
       },
       {
         "kind": "choice",
@@ -117,15 +117,15 @@
       },
       {
         "kind": "choice",
-        "prompt": "The file is 4096 bytes. A section has offset 3000 and size 1096. Is it accepted by the check `offset + size <= file_length`?",
+        "prompt": "The file is 4096 bytes. A section has offset 4090 and size 7. Is it accepted by `offset + size <= file_length`?",
         "choices": [
-          "No, because it touches the last byte of the file",
-          "Yes, because it ends exactly at the end of the file",
-          "No, because the sum must be strictly less than the length",
-          "Yes, but only if the sizes are checked a second time"
+          "Yes, it starts inside the file",
+          "No, it ends at 4097, one byte past the end",
+          "Yes, because 4097 is within one byte of the length",
+          "No, because the offset is too large on its own"
         ],
         "answer": 1,
-        "explain": "3000 + 1096 = 4096, so the section uses bytes 3000 to 4095, the very last ones. The end offset is one past its last byte, so equal is fine."
+        "explain": "4090 + 7 = 4097, which is more than 4096, so the last byte would be outside the file."
       },
       {
         "kind": "choice",
@@ -148,7 +148,7 @@
           "Read the first bytes of the file",
           "Check they match the format's magic number",
           "Check that every offset and size lies inside the file",
-          "Map the parts into memory with their permissions",
+          "Map the loadable segments into memory with their permissions",
           "Jump to the entry point"
         ],
         "explain": "The loader must identify the format before it believes anything else in the header, and validate the numbers before using them to map memory. The jump comes last."
