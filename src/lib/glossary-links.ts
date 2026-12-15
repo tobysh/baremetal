@@ -19,13 +19,19 @@ const PATTERNS = GLOSSARY.flatMap((term) =>
 ).sort((a, b) => b.name.length - a.name.length); // "stack frame" wins over "stack"
 
 function link(term: Term, child: Node): Node {
-  return { type: "link", url: `/glossary#${term.id}`, title: term.definition, children: [child] };
+  return { type: "link", url: glossaryPath(term.id), title: term.definition, children: [child] };
 }
 
-/** Remark plugin: links the first use of each glossary term. */
-export function remarkGlossary({ track }: { track: string }) {
+export const glossaryPath = (id: string) => `/glossary/${id}`;
+
+/**
+ * Remark plugin: links the first use of each glossary term. In a lesson, `track` is its track slug, and terms limited to
+ * other tracks are left alone. On a glossary page `track` is omitted (every term applies) and `exclude` is the page's
+ * own term, so it never links to itself.
+ */
+export function remarkGlossary({ track, exclude }: { track?: string; exclude?: string } = {}) {
   return (tree: Node) => {
-    const patterns = PATTERNS.filter((p) => !p.term.tracks || p.term.tracks.some((prefix) => track.startsWith(prefix)));
+    const patterns = PATTERNS.filter((p) => p.term.id !== exclude && (track === undefined || !p.term.tracks || p.term.tracks.some((prefix) => track.startsWith(prefix))));
     const used = new Set<string>();
 
     const splitText = (value: string): Node[] => {
@@ -62,4 +68,18 @@ export function remarkGlossary({ track }: { track: string }) {
     };
     walk(tree);
   };
+}
+
+/**
+ * The glossary terms a piece of lesson markdown uses, by the same rules as the links (fenced code is ignored). Used to
+ * list the courses where each term comes up.
+ */
+export function termsUsedIn(markdown: string, track: string): Set<string> {
+  const prose = markdown.replace(/^(```|~~~)[\s\S]*?^\1/gm, "");
+  const found = new Set<string>();
+  for (const { term, re } of PATTERNS) {
+    if (found.has(term.id) || (term.tracks && !term.tracks.some((prefix) => track.startsWith(prefix)))) continue;
+    if (re.test(prose)) found.add(term.id);
+  }
+  return found;
 }

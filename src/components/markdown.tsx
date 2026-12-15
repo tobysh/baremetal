@@ -27,20 +27,29 @@ function CodeBlock({ node, children }: { node?: HastNode; children: ReactNode })
 
 // Server component: markdown is rendered to HTML on the server, so neither the
 // parser nor the content ships to the browser as JavaScript.
-/** `glossaryTrack` is the lesson's track slug; when given, technical terms link to the glossary. */
-export function Markdown({ children, className = "", glossaryTrack }: { children: string; className?: string; glossaryTrack?: string }) {
+/** The id a `##` heading gets, so pages can link to sections. */
+export const headingId = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const plain = (node: ReactNode): string => typeof node === "string" || typeof node === "number" ? String(node) : Array.isArray(node) ? node.map(plain).join("") : "";
+
+/**
+ * `glossaryTrack` is the lesson's track slug; when given, technical terms link to the glossary in a new tab, so the
+ * reader keeps their place and their code. `glossaryTerm` is set on a glossary page instead: every other term links,
+ * in the same tab.
+ */
+export function Markdown({ children, className = "", glossaryTrack, glossaryTerm }: { children: string; className?: string; glossaryTrack?: string; glossaryTerm?: string }) {
+  const glossary = glossaryTrack ? { track: glossaryTrack } : glossaryTerm ? { exclude: glossaryTerm } : null;
   return (
     <div className={`prose ${className}`}>
       <ReactMarkdown
-        remarkPlugins={glossaryTrack ? [remarkGfm, [remarkGlossary, { track: glossaryTrack }]] : [remarkGfm]}
+        remarkPlugins={glossary ? [remarkGfm, [remarkGlossary, glossary]] : [remarkGfm]}
         components={{
           // Page templates own the single <h1>; demote any stray one in content.
           h1: ({ children }) => <h2>{children}</h2>,
+          h2: ({ children }) => <h2 id={headingId(plain(children))}>{children}</h2>,
           a: ({ href, title, children }) => {
-            // A new tab keeps the reader's place and their code in the editor.
-            if (href?.startsWith("/glossary#")) {
+            if (href?.startsWith("/glossary/")) {
               return (
-                <a href={href} title={title} target="_blank" className="term">
+                <a href={href} title={title} target={glossaryTrack ? "_blank" : undefined} className="term">
                   {children}
                 </a>
               );

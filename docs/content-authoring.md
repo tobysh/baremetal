@@ -401,9 +401,19 @@ Lessons refer to these by name and link the first lesson that introduces each. D
 - Check that new exercises don't need toolchain features the runner lacks. For example, C cannot be linked into Rust or Go lessons today ([language-interop-feasibility.md](language-interop-feasibility.md)).
 - Record the limits of any simulation: a model demonstrates its stated model, not a real system.
 
-## Glossary links
+## Glossary
 
-The first use of each term in `src/lib/glossary.ts` is linked automatically in a lesson's body and task, so don't add those links by hand. When a lesson introduces a technical term that isn't listed, add it there with a plain definition and, if one exists, the lesson that teaches it. Give ambiguous words a `tracks` list.
+The first use of each term in `src/lib/glossary.ts` is linked automatically in a lesson's body and task, to the term's page at `/glossary/<id>` (opened in a new tab), so don't add those links by hand. When a lesson introduces a technical term that isn't listed, add it there with a plain one-line `definition`, a `category` (one of `CATEGORIES` in the same file), and, if one exists, the `lesson` that teaches it. Give ambiguous words a `tracks` list.
+
+Every term also needs a full explanation in `content/glossary/<id>.md`, written as a short lecture: an opening that says what it is and why it matters, then `##` sections such as how it works, a worked example with code, common mistakes, and where it comes up in the courses. Start the file with frontmatter listing at least two related term ids:
+
+```markdown
+---
+related: stack, heap, pointer
+---
+```
+
+Don't use a `#` heading (the page supplies the `<h1>`). Other terms in the explanation are linked automatically. `/glossary` lists every term with search, category and course filters; the courses a term "comes up in" are worked out from where lessons use it. `npm run check:glossary` (also run by `npm run test:unit`) fails if a term has no explanation, an explanation is under 250 words, a related term or linked lesson doesn't exist, or a file has no matching term.
 
 ## Helpful before this lesson
 

@@ -22,6 +22,7 @@
     "audit:grading": "tsx scripts/security/integrity/inventory.mts",
     "check:accounting": "node --env-file-if-exists=.env.local --import tsx scripts/accounting-health.mts",
     "check:legal": "tsx scripts/checks/legal-drift.mts",
+    "check:glossary": "tsx scripts/checks/glossary.mts",
     "test:sessions": "node --conditions=react-server --experimental-test-module-mocks --import tsx --test scripts/security/sessions.mts",
     "test:rate-limits": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/security/rate-limits.mts",
     "test:sandbox": "node --conditions=react-server --import tsx scripts/security/sandbox-escape.mts",
