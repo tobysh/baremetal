@@ -11,7 +11,7 @@
 ARG GO_VERSION=1.24
 FROM golang:${GO_VERSION}-bookworm AS go
 
-FROM node:22-trixie
+FROM node:26-trixie
 ENV NODE_ENV=production DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
       gcc libc6-dev binutils make bubblewrap qemu-system-x86 rustc util-linux tini \
