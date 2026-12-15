@@ -6,7 +6,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import type { Writable } from "node:stream";
-import { mkdtemp, rm, writeFile, readdir, readFile } from "node:fs/promises";
+import { chmod, mkdtemp, rm, writeFile, readdir, readFile } from "node:fs/promises";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { tmpdir, homedir, userInfo } from "node:os";
 import path from "node:path";
@@ -530,8 +530,102 @@ function cTestSource(student: string, harness: string, undefs = "") {
   return `${student}\n${undefs}\n#undef main\n#line 1 "tests.c"\n${cTestPrelude()}\n${harness}\n`;
 }
 
-function rustTestSource(student: string, harness: string) {
-  return `${student}\n\n#[cfg(test)]\nmod __bm_tests {\n#![allow(unused_imports)]\nuse super::*;\n${harness}\n}\n`;
+// ---------- Rust and Go result lines ----------
+//
+// libtest and `go test -v` print their own result lines ("test x ... ok", "--- PASS: TestX"), which carry no secret:
+// learner code that writes those lines for every test name (the names show up after one failing run) and exits 0
+// would pass. So the hidden tests are taken out of the framework's own discovery and called one by one from a
+// generated runner that writes the same @@RUN/@@PASS/@@FAIL protocol as C, with a fresh nonce per run.
+//
+// The nonce is compiled into the runner under an unguessable identifier, so learner code cannot name it, and the
+// binary is made execute-only on the read-only run directory, so it cannot be read back from ./prog. A learner
+// that starts its own binary as a child would get real result lines (and the nonce) from the child, so the runner
+// prints only in the sandbox's first process: PID 2 of its own PID namespace (bubblewrap's init is PID 1), which a
+// child can never be, since the namespace ends when PID 2 does. Scanning the process's own memory is still possible
+// (docs/security.md L1, as for C).
+const SANDBOX_MAIN_PID = 2;
+
+/** Rust: `#[test] fn name()` items become plain functions called by one generated #[test]. */
+export function rustTestSource(student: string, harness: string, nonce: string) {
+  const suffix = randomBytes(16).toString("hex");
+  const tests: { name: string; panics: boolean }[] = [];
+  const body = harness.replace(/#\[test\]\s*((?:#\[[^\]]*\]\s*)*)fn\s+(\w+)\s*\(\s*\)/g, (_m, attrs: string, name: string) => {
+    let panics = false;
+    const kept = attrs.replace(/#\[should_panic\s*\]\s*/g, () => {
+      panics = true;
+      return "";
+    });
+    tests.push({ name, panics });
+    return `${kept}fn ${name}()`;
+  });
+  const msg = `BM_MSG_${suffix}`;
+  const table = tests.map((t) => `(${JSON.stringify(t.name)}, ${t.name} as fn(), ${t.panics})`).join(", ");
+  const runner = `
+#[test]
+fn bm_run_${suffix}() {
+    use std::io::Write;
+    if std::process::id() != ${SANDBOX_MAIN_PID} { return; }
+    static ${msg}: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+    let say = |s: String| { let mut o = std::io::stdout().lock(); let _ = o.write_all(s.as_bytes()); let _ = o.flush(); };
+    std::panic::set_hook(Box::new(|info| {
+        let p = info.payload();
+        let s = if let Some(s) = p.downcast_ref::<&str>() { s.to_string() } else if let Some(s) = p.downcast_ref::<String>() { s.clone() } else { String::from("The test panicked.") };
+        *${msg}.lock().unwrap_or_else(|e| e.into_inner()) = s;
+    }));
+    let tests: &[(&str, fn(), bool)] = &[${table}];
+    for &(name, f, panics) in tests {
+        say(format!("\\n@@RUN {} {}\\n", ${JSON.stringify(nonce)}, name));
+        ${msg}.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        let ok = std::panic::catch_unwind(f).is_ok();
+        let m = ${msg}.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        if ok != panics { say(format!("\\n@@PASS {} {}\\n", ${JSON.stringify(nonce)}, name)); }
+        else {
+            let m = if panics { String::from("The test expected a panic, but none happened.") } else if m.is_empty() { String::from("Test failed.") } else { m };
+            say(format!("\\n@@FAIL {} {}\\t{}\\n", ${JSON.stringify(nonce)}, name, m.replace('\\n', "\\t")));
+        }
+    }
+}
+`;
+  return `${student}\n\n#[cfg(test)]\nmod __bm_tests {\n#![allow(unused_imports)]\nuse super::*;\n${body}\n${runner}}\n`;
+}
+
+/** Go: `func TestX(t *testing.T)` become unexported functions run as subtests of one generated test. */
+export function goTestSources(harness: string, nonce: string): { harness: string; runner: string } {
+  const suffix = randomBytes(16).toString("hex");
+  const names: string[] = [];
+  const renamed = harness.replace(/\bfunc\s+(Test\w*)\s*\(\s*(\w+)\s+\*\s*testing\.T\s*\)/g, (_m, name: string, v: string) => {
+    names.push(name);
+    return `func bm${suffix}${name}(${v} *testing.T)`;
+  });
+  const pkg = /^\s*package\s+(\w+)/m.exec(harness)?.[1] ?? "main";
+  const cases = names.map((n) => `{${JSON.stringify(n)}, bm${suffix}${n}}`).join(", ");
+  const runner = `package ${pkg}
+
+import (
+\tbmos${suffix} "os"
+\tbmtesting${suffix} "testing"
+)
+
+func TestBM${suffix}(t *bmtesting${suffix}.T) {
+\tif bmos${suffix}.Getpid() != ${SANDBOX_MAIN_PID} {
+\t\treturn
+\t}
+\tconst n = ${JSON.stringify(nonce)}
+\tsay := func(s string) { bmos${suffix}.Stdout.WriteString(s) }
+\tfor _, c := range []struct {
+\t\tname string
+\t\tf    func(*bmtesting${suffix}.T)
+\t}{${cases}} {
+\t\tsay("\\n@@RUN " + n + " " + c.name + "\\n")
+\t\tif t.Run(c.name, c.f) {
+\t\t\tsay("\\n@@PASS " + n + " " + c.name + "\\n")
+\t\t} else {
+\t\t\tsay("\\n@@FAIL " + n + " " + c.name + "\\t\\n")
+\t\t}
+\t}
+}
+`;
+  return { harness: renamed, runner };
 }
 
 // ---------- Kernel (x86-64 long mode, booted in QEMU) ----------
@@ -695,12 +789,13 @@ const GO_ENV = {
   CGO_ENABLED: "0",
 };
 
-async function compileGo(dir: string, source: string, harness: string | null) {
+async function compileGo(dir: string, source: string, harness: string | null, runner?: string) {
   await writeFile(path.join(dir, "go.mod"), "module bm\n\ngo 1.24\n");
   await writeFile(path.join(dir, "main.go"), source);
   const cmd = [GO_TOOLCHAIN_DIR ? "/go/bin/go" : "go"];
   if (harness !== null) {
     await writeFile(path.join(dir, "bm_test.go"), harness);
+    if (runner) await writeFile(path.join(dir, "bm_run_test.go"), runner);
     cmd.push("test", "-c", "-vet=off", "-o", "prog");
   } else cmd.push("build", "-o", "prog", ".");
   return exec(dir, cmd, { timeoutMs: GO_COMPILE_TIMEOUT_MS, limits: goCompileLimits(), env: GO_ENV, tmpMb: 1024, artifact: "prog", goCache: "overlay" });
@@ -720,9 +815,9 @@ export async function warmGoCache(): Promise<Exec> {
   });
 }
 
-async function compile(dir: string, language: Language, source: string, opts: { test?: boolean; harness?: string } = {}) {
+async function compile(dir: string, language: Language, source: string, opts: { test?: boolean; harness?: string; goRunner?: string } = {}) {
   if (language === "kernel") return compileKernel(dir, source);
-  if (language === "go") return compileGo(dir, source, opts.test ? (opts.harness ?? "") : null);
+  if (language === "go") return compileGo(dir, source, opts.test ? (opts.harness ?? "") : null, opts.goRunner);
   if (language === "asm") return compileAsm(dir, source, opts.test ? (opts.harness ?? "") : null);
   if (language === "c") {
     await writeFile(path.join(dir, "main.c"), source);
@@ -1367,28 +1462,31 @@ async function testVerdict(dir: string, ex: Exercise, code: string, seed: Buffer
 }
 
 async function testGoHarness(dir: string, ex: Exercise, code: string): Promise<TestResult> {
-  const c = await compile(dir, "go", code, { test: true, harness: ex.harness ?? "" });
+  const nonce = randomBytes(16).toString("hex");
+  const sources = goTestSources(ex.harness ?? "", nonce);
+  const c = await compile(dir, "go", code, { test: true, harness: sources.harness, goRunner: sources.runner });
   const compileOutput = redactHarnessDiagnostics(cleanCompilerOutput(c.stderr + c.stdout), "go", 0);
   if (c.code !== 0) return { compiled: false, compileOutput, results: [], allPassed: false, output: "", error: c.timedOut ? "Compilation took too long." : "Your code didn't compile.", ...(c.timedOut ? { timedOut: true } : {}) };
   await keepOnlyProgram(dir);
+  await chmod(path.join(dir, "prog"), 0o111);
   const r = await exec(dir, ["./prog", "-test.v", "-test.timeout=5s", "-test.count=1"], { run: true, timeoutMs: RUN_TIMEOUT_MS * 2, limits: goRunLimits(), env: runEnv });
-  const results: TestCaseResult[] = [];
-  const lines = r.stdout.split("\n");
-  // `go test -v` prints "=== RUN Name", the test's own output / t.Errorf lines (indented), then "--- PASS|FAIL: Name (0.00s)".
-  let buf: string[] = [];
-  for (const line of lines) {
-    const m = line.match(/^\s*--- (PASS|FAIL): (\w+)/);
-    if (m) {
-      const msg = buf
-        .map((l) => l.replace(/^\s+(\S+\.go:\d+: )?/, ""))
-        .filter(Boolean)
-        .join("\n");
-      results.push({ name: m[2].replace(/^Test_?/, "").replaceAll("_", " "), passed: m[1] === "PASS", message: m[1] === "PASS" ? undefined : msg || "Test failed." });
-      buf = [];
-    } else if (line.startsWith("=== ")) {
-      buf = [];
-    } else if (!/^(PASS|FAIL|ok\s|exit status)/.test(line)) buf.push(line);
+  // Pass and fail come only from the nonce lines. The t.Errorf text shown for a failed test is display text only:
+  // -test.v streams each log line under the latest "=== RUN|NAME|CONT TestBM…/TestX[/sub]" header (the
+  // "--- FAIL" summaries come together at the end), so lines are filed under that header's TestX.
+  const messages = new Map<string, string[]>();
+  let current: string | null = null;
+  for (const line of r.stdout.split("\n")) {
+    const h = line.match(/^=== (?:RUN|NAME|CONT|PAUSE)\s+\w+\/(\w+)/);
+    if (h) current = h[1];
+    else if (line.startsWith("=== ")) current = null;
+    else if (current && !/^\s*--- (?:PASS|FAIL|SKIP)/.test(line) && !line.startsWith("@@") && !/^(PASS|FAIL|ok\s|exit status)/.test(line)) {
+      const text = line.replace(/^\s+(\S+\.go:\d+: )?/, "");
+      if (text) messages.set(current, [...(messages.get(current) ?? []), text]);
+    }
   }
+  const parsed = parseHarnessOutput(r.stdout, nonce);
+  const pretty = (n: string) => n.replace(/^Test_?/, "").replaceAll("_", " ");
+  const results: TestCaseResult[] = parsed.results.map((t) => ({ name: pretty(t.name), passed: t.passed, ...(t.passed ? {} : { message: messages.get(t.name)?.join("\n") || "Test failed." }) }));
   const timedOutInGo = /panic: test timed out/.test(r.stdout + r.stderr);
   const panic = (r.stdout + r.stderr).match(/^panic: .*$/m)?.[0];
   const crash = r.timedOut || timedOutInGo
@@ -1396,42 +1494,27 @@ async function testGoHarness(dir: string, ex: Exercise, code: string): Promise<T
     : /fatal error: all goroutines are asleep - deadlock!/.test(r.stdout + r.stderr)
       ? "fatal error: all goroutines are asleep - deadlock!"
       : panic ?? (r.signal ? signalMessage(r.signal, r.code) : null);
-  const failedNames = new Set(results.map((t) => t.name));
-  const running = [...r.stdout.matchAll(/^=== RUN\s+(\w+)/gm)].map((m) => m[1].replace(/^Test_?/, "").replaceAll("_", " ")).find((n) => !failedNames.has(n));
-  if (running && crash) results.push({ name: running, passed: false, message: crash });
+  if (parsed.running !== null) results.push({ name: pretty(parsed.running), passed: false, message: crash ?? "The program stopped during this test." });
   const userOutput = r.stderr.trim();
-  const allPassed = !crash && r.code === 0 && results.length > 0 && results.every((t) => t.passed);
-  return { compiled: true, compileOutput, results, allPassed, output: userOutput, error: crash, ...(r.timedOut || timedOutInGo ? { timedOut: true } : {}) };
+  const allPassed = !crash && r.code === 0 && parsed.valid && parsed.running === null && results.length > 0 && results.every((t) => t.passed);
+  return { compiled: true, compileOutput, results, allPassed, output: userOutput, error: crash ?? (!parsed.valid || parsed.running !== null ? TESTS_INCOMPLETE : null), ...(r.timedOut || timedOutInGo ? { timedOut: true } : {}) };
 }
 
 async function testRustHarness(dir: string, ex: Exercise, code: string): Promise<TestResult> {
-  const c = await compile(dir, "rust", rustTestSource(code, ex.harness ?? ""), { test: true });
+  const nonce = randomBytes(16).toString("hex");
+  const c = await compile(dir, "rust", rustTestSource(code, ex.harness ?? "", nonce), { test: true });
   const compileOutput = redactHarnessDiagnostics(cleanCompilerOutput(c.stderr + c.stdout), "rust", code.split("\n").length);
   if (c.code !== 0) return { compiled: false, compileOutput, results: [], allPassed: false, output: "", error: "Your code didn't compile." };
   await keepOnlyProgram(dir);
+  await chmod(path.join(dir, "prog"), 0o111);
   const r = await exec(dir, ["./prog", "--test-threads=1", "--color", "never"], { run: true, timeoutMs: RUN_TIMEOUT_MS * 2, limits: runLimits(), env: runEnv });
-  const results: TestCaseResult[] = [];
-  const failures = new Map<string, string>();
-  // Collect panic messages from the "---- name stdout ----" sections.
-  const sections = r.stdout.split(/^---- /m).slice(1);
-  for (const sec of sections) {
-    const m = sec.match(/^__bm_tests::(\w+) stdout ----\n([\s\S]*?)(?=\n\n|\nfailures:|$)/);
-    if (m) {
-      const body = m[2]
-        .split("\n")
-        .filter((l) => !l.startsWith("note: run with") && !l.startsWith("thread '"))
-        .join("\n")
-        .trim();
-      failures.set(m[1], body);
-    }
-  }
-  for (const m of r.stdout.matchAll(/^test __bm_tests::(\w+) \.\.\. (ok|FAILED)$/gm)) {
-    const name = m[1].replaceAll("_", " ");
-    results.push({ name, passed: m[2] === "ok", message: m[2] === "ok" ? undefined : failures.get(m[1]) || "Test failed." });
-  }
+  const parsed = parseHarnessOutput(r.stdout, nonce);
+  const pretty = (n: string) => n.replaceAll("_", " ");
+  const results: TestCaseResult[] = parsed.results.map((t) => ({ name: pretty(t.name), passed: t.passed, ...(t.passed ? {} : { message: (t.message ?? "").replaceAll("\t", "\n").trim() || "Test failed." }) }));
   const crash = r.timedOut ? "Timed out — is there a loop that never ends, or a connection that is never closed?" : r.signal ? signalMessage(r.signal, r.code) : null;
-  const allPassed = !crash && r.code === 0 && results.length > 0 && results.every((t) => t.passed);
-  return { compiled: true, compileOutput, results, allPassed, output: "", error: crash, ...(r.timedOut ? { timedOut: true } : {}) };
+  if (parsed.running !== null) results.push({ name: pretty(parsed.running), passed: false, message: crash ?? "The program stopped during this test." });
+  const allPassed = !crash && r.code === 0 && parsed.valid && parsed.running === null && results.length > 0 && results.every((t) => t.passed);
+  return { compiled: true, compileOutput, results, allPassed, output: "", error: crash ?? (!parsed.valid || parsed.running !== null ? TESTS_INCOMPLETE : null), ...(r.timedOut ? { timedOut: true } : {}) };
 }
 
 export async function cleanupStaleWorkdirs() {
