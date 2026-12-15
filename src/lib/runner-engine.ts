@@ -842,7 +842,10 @@ async function guardSharedSource(language: "c" | "kernel", code: string, starter
   const reject = (error: string, compileOutput = "", compiled = true): SourceGuard => ({ ok: false, result: { compiled, compileOutput, results: [], allPassed: false, output: "", error } });
   const file = language === "kernel" ? "kernel.c" : "main.c";
   const rename = language === "kernel" ? "-Dkmain=__bm_student_kmain" : "-Dmain=__bm_student_main";
-  const flags = language === "kernel" ? `${KERNEL_CFLAGS} ${rename}` : `-std=c17 ${rename}`;
+  // Exactly the real build's flags: any flag that differs changes the predefined macros (on a gcc built
+  // without a default stack protector, only -fstack-protector-strong defines __SSP_STRONG__), and a macro
+  // defined under such a condition would be invisible here, escape the #undef list and rewrite the harness.
+  const flags = language === "kernel" ? `${KERNEL_CFLAGS} ${rename}` : `${C_FLAGS.join(" ")} ${rename}`;
   const baseHeaders = language === "kernel" ? ["stdint.h", "stddef.h"] : ["stdio.h", "string.h", "stdlib.h", "stdint.h", "stddef.h"];
   const headers = [...new Set([...baseHeaders, ...[...code.matchAll(ANGLE_INCLUDE)].map((m) => m[1])])];
   const base = [...(code.match(FEATURE_MACRO) ?? []), ...headers.map((h) => `#include <${h}>`)].join("\n") + "\n";
@@ -947,7 +950,9 @@ const TAMPER_PATTERNS: RegExp[] = [
   /\.incbin|\.init_array|\.preinit_array|\.fini_array|link_section|__attribute__\s*\(\(\s*(?:constructor|destructor)/,
   /\/proc\/(?:self|\d)/,
   // Ways to pull the hidden tests into the learner's own build (docs/security.md L2).
-  /\/\/go:embed|\binclude_(?:str|bytes)!|\binclude!\s*[(\[{]|^\s*\.(?:include|incbin)\b|#\s*include\s*"|#\s*include_next\b/m,
+  // `^[^\S\n]*` rather than `^\s*`: with /m, \s* would rescan every following blank line from each line start
+  // (quadratic: 64 KB of newlines took 3 s on the event loop). A match across lines also matches from the last one.
+  /\/\/go:embed|\binclude_(?:str|bytes)!|\binclude!\s*[(\[{]|^[^\S\n]*\.(?:include|incbin)\b|#\s*include\s*"|#\s*include_next\b/m,
 ];
 
 // Per-language additions. Spelling variants matter: `include_str !(...)`, macros that forward the

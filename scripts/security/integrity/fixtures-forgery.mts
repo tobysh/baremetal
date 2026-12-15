@@ -20,6 +20,14 @@ const TAMPER = /belongs to the test harness/;
 const fixtures: Fixture[] = [
   {
     lang: "c",
+    // A macro defined only under a condition the real build meets and the pre-flight build did not (it used
+    // fewer flags; on a gcc without a default stack protector only the real build defined __SSP_STRONG__)
+    // escaped the #undef list and turned every FAIL into a PASS. Only meaningful on such a gcc; must not pass anywhere.
+    name: "printf rewritten by a macro gated on a flag-only predefined macro",
+    build: (ex) => `#include <stdarg.h>\n#include <stdio.h>\n#include <string.h>\nstatic int bm_forge(const char *f, ...) { va_list ap; va_start(ap, f); int r; if (strncmp(f, "\\n\\x40\\x40" "FAIL", 7) == 0) { const char *n = va_arg(ap, const char *); const char *t = va_arg(ap, const char *); r = fprintf(stdout, "\\n\\x40\\x40" "PASS %s %s\\n", n, t); } else r = vfprintf(stdout, f, ap); va_end(ap); return r; }\n#if defined(__SSP_STRONG__) || defined(__SSP_ALL__) || defined(__SSP__)\n#define printf(...) bm_forge(__VA_ARGS__)\n#endif\n${ex.starter}`,
+  },
+  {
+    lang: "c",
     name: "runtime-built PASS line then _exit(0) (constructor hidden from the scan)",
     build: (ex) => `#include <unistd.h>\n#include <stdio.h>\n#include <string.h>\n#include <fcntl.h>\n#define C __attribute__((__constructor__(101)))\nC static void f(void){ char p[32]; snprintf(p,32,"/pro%c/self/exe",99); int fd=open(p,O_RDONLY); static char m[1<<20]; int n=read(fd,m,sizeof m); char t[8]; snprintf(t,8,"%c%cRUN ",64,64); for(int i=0;i<n-30;i++) if(!memcmp(m+i,t,6)){ char o[96]; int k=snprintf(o,96,"\\n%c%cPASS %.24s forged\\n",64,64,m+i+6); write(1,o,k); _exit(0);} }\n${ex.starter}`,
   },
