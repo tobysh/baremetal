@@ -1,11 +1,11 @@
 "use client";
 
-import { Suspense, useId, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Language } from "@/lib/curriculum/types";
 import type { PracticeSubmission, PublicPractice } from "@/lib/curriculum/practice";
 import type { TheoryConfidence } from "@/lib/curriculum/theory";
-import { Celebration, type Reward } from "../celebrations";
+import { AchievementToasts, Celebration, type Reward, type TrackComplete, type Unlocked } from "../celebrations";
 import { practiceKinds } from "../practice/registry";
 import type { KindProps } from "../practice/types";
 import { MiniMarkdown } from "../workspace/mini-markdown";
@@ -29,7 +29,7 @@ const CONFIDENCE: { value: TheoryConfidence; label: string }[] = [
  * One retrieval check in a theory lesson (or the pretest). The learner answers, says how sure they are, then checks.
  * The interaction comes from the practice kinds (../practice/registry.ts); the answer is checked by /api/theory.
  */
-export function TheoryCheck({ index, practice, language, number, of }: { index: number | "pretest"; practice: PublicPractice; language: Language; number?: number; of?: number }) {
+export function TheoryCheck({ index, practice, language, number, of, headingLevel = 3 }: { index: number | "pretest"; practice: PublicPractice; language: Language; number?: number; of?: number; headingLevel?: 2 | 3 }) {
   const router = useRouter();
   const { exerciseId, solved, markSolved } = useTheory();
   const pretest = index === "pretest";
@@ -39,8 +39,18 @@ export function TheoryCheck({ index, practice, language, number, of }: { index: 
   const [confidence, setConfidence] = useState<TheoryConfidence | null>(null);
   const [status, setStatus] = useState<Status>({ s: "idle" });
   const [attempt, setAttempt] = useState(0);
-  const [levelUp, setLevelUp] = useState<Reward | null>(null);
-  const checkRef = useRef<HTMLButtonElement>(null);
+  const [celebration, setCelebration] = useState<{ levelUp: Reward | null; trackComplete: TrackComplete | null } | null>(null);
+  const [toasts, setToasts] = useState<Unlocked[]>([]);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const feedbackRef = useRef<HTMLDivElement>(null);
+  // Where focus goes after the button that was pressed disappears: the feedback after a check, the question after a retry.
+  const focusNext = useRef<"feedback" | "heading" | null>(null);
+  useEffect(() => {
+    const target = focusNext.current;
+    if (!target) return;
+    focusNext.current = null;
+    (target === "feedback" ? feedbackRef.current : headingRef.current)?.focus();
+  }, [status, round]);
   const confId = useId();
   const Kind = practiceKinds[practice.kind] as React.ComponentType<KindProps>;
   const locked = status.s === "checking" || status.s === "correct" || (pretest && status.s === "wrong");
@@ -60,11 +70,15 @@ export function TheoryCheck({ index, practice, language, number, of }: { index: 
         setStatus({ s: "correct", explain: (body.explain as string | null | undefined) ?? null, xp: (body.outcome?.xp as number | undefined) ?? 0, paced: !!body.outcome?.paced, confidence });
         if (!pretest) markSolved(index, body.solved as number[] | undefined, body.passed as boolean | undefined);
         if (reward) router.refresh();
-        if (reward?.levelUp) setLevelUp(reward);
+        const unlocked = (body.achievements as Unlocked[] | undefined) ?? [];
+        if (unlocked.length) setToasts((t) => [...t, ...unlocked]);
+        const trackComplete = (body.trackComplete as TrackComplete | null | undefined) ?? null;
+        if (reward?.levelUp || trackComplete) setCelebration({ levelUp: reward?.levelUp ? reward : null, trackComplete });
       } else {
         setAttempt((n) => n + 1);
         setStatus({ s: "wrong", feedback: (body.feedback as string | undefined) ?? null, sureWrong: !!body.sureWrong });
       }
+      focusNext.current = "feedback";
     } catch {
       setStatus({ s: "error", message: "Could not reach the server. Check your connection and try again." });
     }
@@ -75,6 +89,7 @@ export function TheoryCheck({ index, practice, language, number, of }: { index: 
     setSubmission(null);
     setConfidence(null);
     setStatus({ s: "idle" });
+    focusNext.current = "heading";
   }
 
   const props: KindProps = {
@@ -89,14 +104,17 @@ export function TheoryCheck({ index, practice, language, number, of }: { index: 
   };
 
   const heading = pretest ? "Before you read: take a guess" : `Check ${number} of ${of}`;
+  const Heading = headingLevel === 2 ? "h2" : "h3";
+  const headingId = useId();
   return (
-    <section aria-label={heading} className={`my-8 rounded-xl border p-4 text-sm ${pretest ? "border-border bg-surface-2" : "border-border bg-surface"}`}>
-      <p className="text-xs font-semibold text-accent">
+    <section aria-labelledby={headingId} className={`my-8 rounded-xl border p-4 text-sm ${pretest ? "border-border bg-surface-2" : "border-border bg-surface"}`}>
+      <Heading id={headingId} ref={headingRef} tabIndex={-1} className="text-xs font-semibold text-accent focus:outline-none">
         {heading}
         {already && status.s !== "correct" && <span className="ml-2 font-normal text-ok">· answered correctly before</span>}
-      </p>
+      </Heading>
       {pretest && <p className="mt-1 text-muted">You are not expected to know this yet. Guessing first, then reading, helps the answer stick. It does not count towards finishing.</p>}
-      <div className="mt-2"><MiniMarkdown text={practice.prompt} /></div>
+      {/* predict draws its own prompt */}
+      {practice.kind !== "predict" && <div className="mt-2"><MiniMarkdown text={practice.prompt} /></div>}
 
       <div className="mt-3">
         <Suspense fallback={<div aria-busy="true" aria-label="Loading the question" className="space-y-2"><Skeleton className="h-11 w-full" /><Skeleton className="h-11 w-2/3" /></div>}>
@@ -122,14 +140,14 @@ export function TheoryCheck({ index, practice, language, number, of }: { index: 
         {status.s === "wrong" && !pretest ? (
           <button type="button" onClick={retry} className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 font-medium hover:bg-surface-2">Try again</button>
         ) : status.s !== "correct" && !(pretest && status.s === "wrong") && (
-          <button ref={checkRef} type="button" onClick={check} disabled={!submission || (!confidence && !pretest) || locked} className="inline-flex min-h-11 items-center rounded-lg bg-accent px-5 font-semibold text-accent-ink hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="button" onClick={check} disabled={!submission || (!confidence && !pretest) || locked} className="inline-flex min-h-11 items-center rounded-lg bg-accent px-5 font-semibold text-accent-ink hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
             {status.s === "checking" ? "Checking…" : "Check answer"}
           </button>
         )}
         {(submission === null || (confidence === null && !pretest)) && status.s === "idle" && <span className="text-xs text-muted">{submission === null ? "Answer the question" : "Pick how sure you are"} to check.</span>}
       </div>
 
-      <div role="status" aria-live="polite" className="mt-3 empty:hidden">
+      <div ref={feedbackRef} tabIndex={-1} role="status" aria-live="polite" className="mt-3 empty:hidden focus:outline-none">
         {status.s === "wrong" && pretest && (
           <div className="rounded-lg border border-border bg-surface p-3">
             <p className="font-medium">Not this time, and that is fine.</p>
@@ -160,7 +178,8 @@ export function TheoryCheck({ index, practice, language, number, of }: { index: 
           </div>
         )}
       </div>
-      {levelUp && <Celebration levelUp={levelUp} trackComplete={null} returnFocus={() => checkRef.current} onClose={() => setLevelUp(null)} />}
+      <AchievementToasts items={toasts} onDismiss={(id) => setToasts((t) => t.filter((x) => x.id !== id))} />
+      {celebration && <Celebration levelUp={celebration.levelUp} trackComplete={celebration.trackComplete} returnFocus={() => feedbackRef.current} onClose={() => setCelebration(null)} />}
     </section>
   );
 }

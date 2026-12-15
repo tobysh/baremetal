@@ -16,8 +16,10 @@ export default function OrderPractice({ practice, locked, onAnswer }: KindProps<
   // Nothing is reported until the first move: the public shuffle never equals the answer (see `shuffled`).
   useEffect(() => {
     if (!moved) return;
-    const el = refs.current.get(`${moved.text}:${moved.dir}`) ?? refs.current.get(`${moved.text}:${moved.dir === "up" ? "down" : "up"}`);
-    el?.focus();
+    // Keep focus on the moved step: the same button if it can still move that way, otherwise its other button.
+    const same = refs.current.get(`${moved.text}:${moved.dir}`);
+    const other = refs.current.get(`${moved.text}:${moved.dir === "up" ? "down" : "up"}`);
+    (same && !same.disabled ? same : other)?.focus();
   }, [moved, items]);
 
   function move(i: number, dir: -1 | 1) {

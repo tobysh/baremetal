@@ -14,6 +14,7 @@ import { encrypt, hmac, randomToken, sha256 } from "../src/lib/crypto";
 import { ipBucket } from "../src/lib/rate-limit";
 import { PENDING_2FA_COOKIE, SESSION_COOKIE } from "../src/lib/session-cookie";
 import { hashBackupCode, legacyBackupCodeHash, newBackupCodes } from "../src/lib/totp";
+import { canonicalSubmission, parsePractice } from "../src/lib/curriculum/practice";
 import { accountFailureDocKey, clearLoginFailures, finishLoginFailure, refundLoginAttempt, reserveLoginAttempt } from "../src/lib/security";
 
 const BASE = (process.argv[2] ?? "http://localhost:3100").replace(/\/$/, "");
@@ -355,6 +356,63 @@ try {
     res = await (await post(pb, { exerciseId: PRACTICE_ID, submission: practiceJson.lines })).json() as typeof res;
     check("passing practice again pays nothing", res.ok && !res.outcome.firstPass && res.outcome.xp === 0 && (await users.findOne({ _id: owner._id }))?.xp === 1);
     check("practice schedules no review", (await db.collection("reviews").countDocuments({ userId: owner._id, exerciseId: { $in: [PRACTICE_ID, lessonId] } })) === 0);
+    await reset();
+  }
+
+  // ---------- Theory lessons ----------
+  console.log("\nTheory lessons");
+  {
+    const LESSON = "c-memory/stack-and-heap-lifetimes";
+    const raw = JSON.parse((await import("node:fs")).readFileSync("content/c-memory/09-stack-and-heap-lifetimes/checks.json", "utf8")) as { pretest?: unknown; checks: unknown[][] };
+    const checks = raw.checks.flat().map((q, i) => parsePractice(q, `check ${i}`));
+    const right = (i: number) => canonicalSubmission(checks[i]);
+    const post = (br: Browser, body: unknown, headers: Record<string, string> = {}) => br.fetch("/api/theory", { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+    const owner = (await users.findOne({ email }))!;
+    const progress = db.collection("progress"), events = db.collection("xp_events"), reviews = db.collection("reviews");
+    const reset = async () => {
+      await Promise.all([progress.deleteMany({ userId: owner._id, exerciseId: LESSON }), events.deleteMany({ userId: owner._id, ref: LESSON }), reviews.deleteMany({ userId: owner._id, exerciseId: LESSON })]);
+      await users.updateOne({ _id: owner._id }, { $set: { xp: 0 }, $unset: { xpQuota: "", xpDecision: "" } });
+    };
+    await reset();
+
+    const anon = new Browser(ip(21));
+    const anonRes = await (await post(anon, { exerciseId: LESSON, index: 0, submission: right(0) })).json() as { ok: boolean; explain?: string; solved?: unknown };
+    check("signed-out theory answers are checked but not saved", anonRes.ok === true && typeof anonRes.explain === "string" && anonRes.solved === undefined);
+    const tb = new Browser(ip(22));
+    await tb.submit("/login", { email, password: PASSWORD });
+    check("cross-site theory POST is blocked (403)", (await post(tb, { exerciseId: LESSON, index: 0, submission: right(0) }, { Origin: "https://evil.example" })).status === 403);
+    for (const index of [-1, checks.length, 1.5, "1", "__proto__", null]) {
+      check(`theory index ${JSON.stringify(index)} is rejected (404)`, (await post(tb, { exerciseId: LESSON, index, submission: right(0) })).status === 404);
+    }
+    check("a code lesson is not a theory lesson (404)", (await post(tb, { exerciseId: "c-memory/heap-memory", index: 0, submission: [0] })).status === 404);
+    check("a bad confidence value is 400", (await post(tb, { exerciseId: LESSON, index: 0, submission: right(0), confidence: "very" })).status === 400);
+    check("the code runner refuses a theory lesson (404)", (await tb.fetch("/api/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ exerciseId: LESSON, code: "int main(void){}", mode: "test" }) })).status === 404);
+    check("autosave refuses a theory lesson (404)", (await tb.fetch("/api/progress", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ exerciseId: LESSON, code: JSON.stringify({ theorySolved: [0] }) }) })).status === 404);
+
+    const page = await tb.get("/learn/c-memory/stack-and-heap-lifetimes");
+    check("theory page carries no answers or explanations", page.status === 200 && !/"bucket"|"accepted"|"answers?"/.test(page.html) && checks.every((q) => !page.html.includes((q.explain ?? "").slice(0, 30))));
+
+    // A confident wrong answer; then every check right except the last: not passed yet.
+    const wrong = checks.findIndex((q) => q.kind === "choice");
+    const bad = (checks[wrong] as { answers: number[]; choices: string[] });
+    const wrongPick = [bad.choices.findIndex((_, i) => !bad.answers.includes(i))];
+    const w = await (await post(tb, { exerciseId: LESSON, index: wrong, submission: wrongPick, confidence: "sure" })).json() as { ok: boolean; sureWrong: boolean; explain?: unknown };
+    check("a confident wrong answer is flagged and reveals nothing", !w.ok && w.sureWrong && w.explain === undefined);
+    await progress.updateOne({ userId: owner._id, exerciseId: LESSON }, { $set: { startedAt: new Date(Date.now() - 600_000) } });
+    let last: { ok: boolean; passed?: boolean; outcome?: { firstPass: boolean; xp: number } } = { ok: false };
+    for (let i = 0; i < checks.length - 1; i++) last = await (await post(tb, { exerciseId: LESSON, index: i, submission: right(i), confidence: "unsure" })).json() as typeof last;
+    check("all but one check right: not passed, no XP", last.ok && last.passed === false && (await users.findOne({ _id: owner._id }))?.xp === 0);
+    const [p1, p2] = await Promise.all([0, 1].map(async () => (await post(tb, { exerciseId: LESSON, index: checks.length - 1, submission: right(checks.length - 1) })).json() as Promise<typeof last>));
+    check("the last check passes the lesson, with XP exactly once under concurrency", p1.passed === true && p2.passed === true && [p1, p2].filter((r) => r.outcome?.firstPass).length === 1 && (await users.findOne({ _id: owner._id }))?.xp === 5);
+    const doc = await progress.findOne({ userId: owner._id, exerciseId: LESSON });
+    check("a theory pass is never Unaided", doc?.status === "passed" && doc?.unaided === false);
+    const review = await reviews.findOne({ userId: owner._id, exerciseId: LESSON });
+    check("a confident error brings the first review forward to about a day", !!review && (review.dueAt as Date).getTime() - Date.now() < 1.5 * 86_400_000 && review.interval === 3);
+    await reset();
+
+    // Pacing: every check answered within seconds of the first is withheld as too fast.
+    for (let i = 0; i < checks.length; i++) last = await (await post(tb, { exerciseId: LESSON, index: i, submission: right(i) })).json() as typeof last;
+    check("a theory lesson answered faster than the per-check floor earns no XP", last.passed === true && last.outcome?.xp === 0 && (await progress.findOne({ userId: owner._id, exerciseId: LESSON }))?.xpFlag === "too-fast");
     await reset();
   }
 

@@ -171,6 +171,7 @@ export function parsePractice(raw: unknown, where: string): Practice {
     case "numeric": {
       if (r.code !== undefined && (!isStr(r.code) || r.code.length > MAX_TEXT)) return bad("code must be a string");
       if (typeof r.answer !== "number" || !Number.isFinite(r.answer)) return bad("answer must be a finite number");
+      if (Number.isInteger(r.answer) && !Number.isSafeInteger(r.answer)) return bad("answer must be a safe integer (at most 2^53 - 1); typed numbers above that cannot be compared exactly");
       if (r.tolerance !== undefined && (typeof r.tolerance !== "number" || !Number.isFinite(r.tolerance) || r.tolerance < 0)) return bad("tolerance must be a number of at least 0");
       if (r.unit !== undefined && (!isStr(r.unit) || !r.unit.trim() || r.unit.length > 40)) return bad("unit must be a short non-blank string");
       return { kind: "numeric", ...common, code: r.code as string | undefined, answer: r.answer, tolerance: r.tolerance as number | undefined, unit: r.unit as string | undefined };
@@ -334,7 +335,9 @@ export function checkPractice(p: Practice, submission: unknown): PracticeCheck {
       if (!isStr(submission) || !submission.trim() || submission.length > 80) return invalid("Type a number.");
       const value = parseNumber(submission);
       if (value === null) return invalid("That is not a number. Use digits, or a 0x, 0b or 0o prefix.");
-      const exact = Math.abs(value - p.answer) <= (p.tolerance ?? 0) + 1e-9 * Math.max(1, Math.abs(p.answer));
+      // Integers compare exactly unless a tolerance is given; fractions allow for floating-point rounding of the typed text.
+      const slack = p.tolerance ?? (Number.isInteger(p.answer) ? 0 : 1e-9 * Math.max(1, Math.abs(p.answer)));
+      const exact = Math.abs(value - p.answer) <= slack;
       return { valid: true, exact, testable: false, feedback: exact ? undefined : "Not that number. Work it through again." };
     }
   }
@@ -342,18 +345,25 @@ export function checkPractice(p: Practice, submission: unknown): PracticeCheck {
 
 /**
  * Parses a learner's number: optional sign, then decimal (with an optional fraction or exponent), or an integer with a
- * 0x, 0b or 0o prefix. Underscores and single spaces between digit groups are ignored, as are thousands commas in a
+ * 0x, 0b or 0o prefix. Underscores and spaces between groups of three digits are ignored, as are thousands commas in a
  * plain decimal ("4,096"). Returns null for anything else. Pure and safe on hostile input.
  */
 export function parseNumber(raw: string): number | null {
-  let t = raw.trim().replace(/[_\s]/g, "");
+  let t = raw.trim().replace(/_/g, "");
+  if (/\s/.test(t)) {
+    // "1 000 000" is a grouped number; "4 2" is a typo, not 42.
+    if (!/^[+-]?\d{1,3}( \d{3})+(\.\d+)?$/.test(t)) return null;
+    t = t.replace(/ /g, "");
+  }
   if (/^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, "");
   const m = /^([+-]?)(0[xX]([0-9a-fA-F]+)|0[bB]([01]+)|0[oO]([0-7]+))$/.exec(t);
   if (m) {
     const digits = m[3] ?? m[4] ?? m[5];
     const radix = m[3] ? 16 : m[4] ? 2 : 8;
     if (digits.length > 64) return null;
-    const v = Number(BigInt(`0${radix === 16 ? "x" : radix === 2 ? "b" : "o"}${digits}`));
+    const big = BigInt(`0${radix === 16 ? "x" : radix === 2 ? "b" : "o"}${digits}`);
+    if (big > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+    const v = Number(big);
     return m[1] === "-" ? -v : v;
   }
   if (!/^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(t)) return null;

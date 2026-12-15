@@ -19,7 +19,7 @@ test("parseNumber accepts decimal, hex, binary, octal, separators and rejects ju
   assert.equal(parseNumber("1 000 000"), 1_000_000);
   assert.equal(parseNumber("1.5e3"), 1500);
   assert.equal(parseNumber("-0x10"), -16);
-  for (const bad of ["", "abc", "0x", "0b2", "1,00", "4,0960", "--1", "1e", "Infinity", "NaN", "0x" + "f".repeat(65), "1e400"]) assert.equal(parseNumber(bad), null, bad);
+  for (const bad of ["", "abc", "0x", "0b2", "1,00", "4,0960", "--1", "1e", "Infinity", "NaN", "0x" + "f".repeat(65), "1e400", "4 2", "0x20000000000000", "0b 1010"]) assert.equal(parseNumber(bad), null, bad);
 });
 
 test("numeric checks with tolerance and never leaks the answer", () => {
@@ -32,6 +32,12 @@ test("numeric checks with tolerance and never leaks the answer", () => {
   const tol = parsePractice({ kind: "numeric", prompt: "p", answer: 3.14, tolerance: 0.01 }, "t");
   assert.ok((checkPractice(tol, "3.149") as { exact: boolean }).exact);
   assert.ok(!(checkPractice(tol, "3.16") as { exact: boolean }).exact);
+  const big = parsePractice({ kind: "numeric", prompt: "p", answer: 4294967295 }, "t");
+  assert.ok(!(checkPractice(big, "4294967296") as { exact: boolean }).exact, "integers compare exactly");
+  assert.ok((checkPractice(big, "0xFFFFFFFF") as { exact: boolean }).exact);
+  const frac = parsePractice({ kind: "numeric", prompt: "p", answer: 0.3 }, "t");
+  assert.ok((checkPractice(frac, "0.30000000000000004") as { exact: boolean }).exact, "fractions allow rounding");
+  assert.throws(() => parsePractice({ kind: "numeric", prompt: "p", answer: 2 ** 60 }, "t"), /safe integer/);
   const pub = JSON.stringify(toPublicPractice(numeric, "x/y", "easy"));
   assert.ok(!pub.includes("42") && !pub.includes("answer"), pub);
   assert.equal(revealAnswer(numeric), "42 bytes");

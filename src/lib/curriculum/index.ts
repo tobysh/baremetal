@@ -145,7 +145,7 @@ function lessonHead(dir: string, meta: Record<string, string>) {
 
 /** Kinds a theory check may use: the ones that need no code run and no hidden tests. */
 export const THEORY_KINDS = ["choice", "typed", "match", "predict", "categorise", "order", "numeric"] as const;
-const THEORY_MARKER = /^<!-- check -->[ \t]*$/m;
+const THEORY_MARKER = /^<!-- check -->[ \t]*\r?$/m;
 const MAX_THEORY_CHECKS = 20;
 
 /**
@@ -155,6 +155,12 @@ const MAX_THEORY_CHECKS = 20;
  */
 function loadTheoryLesson(dir: string, dirName: string, language: Track["language"], meta: Record<string, string>, body: string): Lesson {
   const head = lessonHead(dir, meta);
+  const learningFile = path.join(dir, "learning.json");
+  let learning: Lesson["learning"];
+  if (existsSync(learningFile)) {
+    try { learning = parseLearningMetadata(JSON.parse(read(learningFile)), `${dirName}/learning.json`); }
+    catch (error) { throw error instanceof SyntaxError ? new Error(`${dirName}/learning.json is not valid JSON: ${error.message}`) : error; }
+  }
   // Literal paths, so the bundler's file tracing stays narrow.
   const stray = [existsSync(path.join(dir, "task.md")) && "task.md", existsSync(path.join(dir, "hints.md")) && "hints.md", existsSync(path.join(dir, "practice.json")) && "practice.json", existsSync(path.join(dir, "quiz.json")) && "quiz.json", existsSync(path.join(dir, "challenge.md")) && "challenge.md"].filter(Boolean);
   if (stray.length) throw new Error(`${dirName}: a theory lesson has no ${stray.join(", ")} (its checks live in checks.json)`);
@@ -183,6 +189,7 @@ function loadTheoryLesson(dir: string, dirName: string, language: Track["languag
     slug: dirName.replace(/^\d+-/, ""),
     ...head,
     kind: "theory",
+    ...(learning ? { learning } : {}),
     body: body.trim(),
     exercise: { id: meta.id, language, task: "", starter: "", solution: "", mode: "theory", hints: [] },
     theory: { sections, ...(pretest ? { pretest } : {}), checks },

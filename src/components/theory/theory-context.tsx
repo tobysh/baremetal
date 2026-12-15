@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 type TheoryState = {
@@ -50,8 +51,10 @@ export function TheoryHydrate({ solved, passed, signedIn }: { solved: number[]; 
 }
 
 /** "3 of 9 checks" and the finish line. */
-export function TheoryProgress({ nextHref, nextLabel }: { nextHref: string; nextLabel: string }) {
+export function TheoryProgress({ nextHref, nextLabel, pending = false }: { nextHref: string; nextLabel: string; pending?: boolean }) {
   const { total, solved, passed, signedIn, loginHref } = useTheory();
+  // While the learner's state is still loading, say nothing about signing in or saving.
+  const showAccount = !pending;
   const done = Math.min(solved.size, total);
   const finished = passed || done === total;
   return (
@@ -65,14 +68,14 @@ export function TheoryProgress({ nextHref, nextLabel }: { nextHref: string; next
       {finished ? (
         <>
           <p className="mt-3 text-sm text-muted">
-            {signedIn ? "These questions will come back as review cards in a few days. Recalling them after a gap is what makes them stick." : "Sign in to save this and get review cards that bring these questions back after a gap."}
+            {!showAccount ? "These questions come back later as review cards." : signedIn ? "These questions will come back as review cards in a few days. Recalling them after a gap is what makes them stick." : "Sign in to save this and get review cards that bring these questions back after a gap."}
           </p>
-          <a href={nextHref} className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink hover:brightness-110">{nextLabel}</a>
+          {!pending && <Link href={nextHref} className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink hover:brightness-110">{nextLabel}</Link>}
         </>
       ) : (
         <p className="mt-3 text-sm text-muted">
           Answer every check to finish the lesson. Retries are fine: getting it wrong and then working out why is part of learning.
-          {!signedIn && <> <a href={loginHref} className="text-accent underline underline-offset-2">Sign in</a> to save your progress and earn XP.</>}
+          {showAccount && !signedIn && <> <Link href={loginHref} className="text-accent underline underline-offset-2">Sign in</Link> to save your progress and earn XP.</>}
         </p>
       )}
     </section>

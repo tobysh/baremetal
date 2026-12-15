@@ -7,7 +7,8 @@ import type { Rhythm } from "./rhythm";
 export type CodexTrack = {
   slug: string;
   language: string;
-  lessons: { id: string; difficulty: Difficulty; challenge: boolean }[];
+  /** `theory` marks theory lessons: their passes have no test runs, so they never count as first-try or after-many-failures. */
+  lessons: { id: string; difficulty: Difficulty; challenge: boolean; theory?: boolean }[];
 };
 
 export type PassInfo = { passedAt: Date; attemptsAtPass: number; unaided: boolean };
@@ -48,14 +49,14 @@ export const ACHIEVEMENTS: Achievement[] = [
     id: "first-try",
     name: "Clean Strike",
     description: "Pass a medium or harder lesson on your first test run.",
-    check: (c) => passedLessons(c).some((l) => l.difficulty !== "easy" && c.passed.get(l.id)!.attemptsAtPass === 1),
+    check: (c) => passedLessons(c).some((l) => !l.theory && l.difficulty !== "easy" && c.passed.get(l.id)!.attemptsAtPass === 1),
   },
   {
     id: "persevere",
     name: "Siege Breaker",
     description: "Pass a lesson after ten or more failed runs.",
     secret: true,
-    check: (c) => [...c.passed.values()].some((p) => p.attemptsAtPass >= 11),
+    check: (c) => passedLessons(c).some((l) => !l.theory && c.passed.get(l.id)!.attemptsAtPass >= 11),
   },
   { id: "unaided-5", name: "Self-Taught", description: "Earn five Unaided seals.", check: (c) => unaidedCount(c) >= 5 },
   { id: "unaided-25", name: "Own Compass", description: "Earn twenty-five Unaided seals.", check: (c) => unaidedCount(c) >= 25 },

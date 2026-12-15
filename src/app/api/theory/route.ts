@@ -5,6 +5,7 @@ import { levelFor, titleBlurb } from "@/lib/gamification";
 import { hmac } from "@/lib/crypto";
 import { jsonError, readJson, sameOrigin } from "@/lib/http";
 import { recordTheoryCheck } from "@/lib/progress";
+import { evaluateAchievements, trackCompleteFor, type TrackComplete, type Unlocked } from "@/lib/rewards";
 import { clientIp, ipBucket, ipLimit, rateLimit } from "@/lib/rate-limit";
 
 type Body = { exerciseId?: unknown; index?: unknown; submission?: unknown; confidence?: unknown };
@@ -12,7 +13,8 @@ type Body = { exerciseId?: unknown; index?: unknown; submission?: unknown; confi
 /**
  * Answers one check of a theory lesson. The request is `{ exerciseId, index, submission, confidence? }`, where `index`
  * is the check's position across all groups (see toPublicTheory) or `"pretest"`, and `confidence` is guess | unsure |
- * sure. The response is `{ ok, feedback?, explain?, sureWrong, solved?, passed?, outcome? }`. Answers stay on the
+ * sure. The response is `{ ok, feedback?, explain?, sureWrong, solved?, passed?, achievements?, trackComplete?, outcome? }`
+ * (achievements and trackComplete as from /api/run, on the first pass). Answers stay on the
  * server; `explain` is sent only for a right answer. Signed-out visitors may answer too (rate limited per IP), but
  * nothing is saved. With a session, right answers are recorded and the lesson passes once every check is solved.
  * The pretest never counts: it is there to be guessed before reading.
@@ -51,12 +53,21 @@ export async function POST(req: Request) {
 
   const index = body.index as number;
   const r = await recordTheoryCheck({ userId: user.id, exerciseId: found.exercise.id, trackSlug: found.track.slug, difficulty: found.lesson.difficulty, index, total: checks.length, correct, sureWrong });
+  let achievements: Unlocked[] = [];
+  let trackComplete: TrackComplete | null = null;
+  if (r.firstPass) {
+    const evaluated = await evaluateAchievements(user.id);
+    achievements = evaluated.unlocked;
+    trackComplete = trackCompleteFor(found.track.slug, evaluated.ctx);
+  }
   const after = r.totalXp != null ? levelFor(r.totalXp) : null;
   const before = r.totalXp != null ? levelFor(r.totalXp - r.xpAwarded) : null;
   return NextResponse.json({
     ...reply,
     solved: r.solved,
     passed: r.passed,
+    achievements,
+    trackComplete,
     outcome: {
       firstPass: r.firstPass,
       xp: r.xpAwarded,

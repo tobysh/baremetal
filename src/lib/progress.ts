@@ -49,6 +49,9 @@ export const DAILY_XP_CAP = 400;
 /** A first pass sooner than this after the learner first touched the exercise is withheld and flagged. */
 export const MIN_SOLVE_MS: Record<Difficulty, number> = { easy: 15_000, medium: 30_000, hard: 60_000, impossible: 120_000 };
 
+/** A theory lesson passed faster than this per check, counted from its first answered check, is withheld like any too-fast pass. */
+export const THEORY_MIN_MS_PER_CHECK = 5_000;
+
 export type XpFlag = "pace" | "daily-cap" | "too-fast";
 
 type AttemptInput = {
@@ -62,6 +65,8 @@ type AttemptInput = {
   challenge?: boolean;
   /** The lesson revision the code was written against (see saveCode). */
   rev?: number;
+  /** Theory lessons (kind: theory): the number of checks. Never Unaided (there is nothing to be aided by), and the minimum solve time grows with the number of checks. */
+  theoryChecks?: number;
   /** True for a lesson's tap-and-drag practice (a quarter of the XP, no seals, no review, no Codex credit). The exerciseId is the practice id. */
   practice?: boolean;
 };
@@ -103,7 +108,7 @@ async function recordAttemptLocked(o: AttemptInput): Promise<AttemptOutcome> {
   const attempts = after?.attempts ?? 1, hintsUsed = after?.hintsUsed ?? 0;
   let unaided = false;
   const db = await getDb();
-  if (!o.challenge && !o.practice) {
+  if (!o.challenge && !o.practice && o.theoryChecks === undefined) {
     const thread = await db.collection<TutorThreadDoc>("tutor_threads").findOne({ userId, lessonId: o.exerciseId }, { projection: { messages: 1 } });
     const askedTutor = after?.tutorUsed || (thread?.messages ?? []).some((m) => m.role === "user");
     // Unaided records assistance, not speed or number of submissions. First-try
@@ -127,7 +132,8 @@ async function recordAttemptLocked(o: AttemptInput): Promise<AttemptOutcome> {
   // A first submission may be the first server contact after solving locally.
   // Only apply the floor when a previous save, hint or attempt establishes a start.
   const knownStart = after?.startedAt && after.startKnown !== false && attemptUpdate.lastErrorObject?.updatedExisting === true;
-  const tooFast = !!knownStart && now.getTime() - after!.startedAt!.getTime() < (o.practice ? PRACTICE_MIN_SOLVE_MS : MIN_SOLVE_MS[o.difficulty]);
+  const minSolve = o.practice ? PRACTICE_MIN_SOLVE_MS : o.theoryChecks !== undefined ? Math.max(MIN_SOLVE_MS[o.difficulty], o.theoryChecks * THEORY_MIN_MS_PER_CHECK) : MIN_SOLVE_MS[o.difficulty];
+  const tooFast = !!knownStart && now.getTime() - after!.startedAt!.getTime() < minSolve;
   const updated = await users.findOneAndUpdate({ _id: userId }, [
     { $set: { xpQuota: { $filter: { input: { $ifNull: ["$xpQuota", []] }, as: "entry", cond: { $gte: ["$$entry.at", dayStart] } } } } },
     { $set: { xpDecision: { $let: { vars: {
@@ -171,18 +177,19 @@ export async function recordTheoryCheck(o: TheoryCheckInput): Promise<TheoryChec
         ...(o.correct ? { $addToSet: { theorySolved: o.index } } : {}),
         ...(o.sureWrong ? { $inc: { theorySureWrong: 1 } } : {}),
         $set: { updatedAt: now, trackSlug: o.trackSlug },
-        $setOnInsert: { code: "", status: "started", attempts: 0, startedAt: now, startKnown: false },
+        // The first answered check is real server contact, so it starts the clock for the minimum solve time.
+        $setOnInsert: { code: "", status: "started", attempts: 0, startedAt: now, startKnown: true },
       },
       { upsert: true, returnDocument: "after", projection: { theorySolved: 1, theorySureWrong: 1, status: 1 } },
     );
     const solved = [...new Set((doc?.theorySolved ?? []).filter((i) => Number.isInteger(i) && i >= 0 && i < o.total))].sort((a, b) => a - b);
     const complete = solved.length === o.total;
     if (!o.correct || !complete || doc?.status === "passed") {
-      // A wrong answer is an attempt and establishes the start time, like a failed test run.
-      if (!o.correct) await c.updateOne(filter, { $inc: { attempts: 1 }, $set: { startKnown: true } });
+      // A wrong answer before the pass is an attempt, like a failed test run.
+      if (!o.correct && doc?.status !== "passed") await c.updateOne(filter, { $inc: { attempts: 1 } });
       return { firstPass: false, xpAwarded: 0, totalXp: null, solved, passed: doc?.status === "passed" };
     }
-    const outcome = await recordAttemptLocked({ userId: o.userId, exerciseId: o.exerciseId, trackSlug: o.trackSlug, code: "", passed: true, difficulty: o.difficulty });
+    const outcome = await recordAttemptLocked({ userId: o.userId, exerciseId: o.exerciseId, trackSlug: o.trackSlug, code: "", passed: true, difficulty: o.difficulty, theoryChecks: o.total });
     if (outcome.firstPass && (doc?.theorySureWrong ?? 0) > 0) {
       await (await getDb()).collection<ReviewDoc>("reviews").updateOne({ userId, exerciseId: o.exerciseId, count: 0, lastAt: { $gte: now } }, { $set: { dueAt: dueAfter(now, SURE_WRONG_FIRST_REVIEW_DAYS) } });
     }

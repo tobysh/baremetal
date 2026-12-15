@@ -28,7 +28,7 @@ export function TheoryArticle({ track, lesson }: { track: Track; lesson: Lesson 
           {t.checks[i]?.map((c) => <TheoryCheck key={c.index} index={c.index} practice={c.practice} language={language} number={c.index + 1} of={t.total} />)}
         </div>
       ))}
-      <Suspense fallback={<TheoryProgress nextHref="/learn" nextLabel="Back to all courses →" />}>
+      <Suspense fallback={<TheoryProgress nextHref="/learn" nextLabel="Back to all courses →" pending />}>
         <TheoryState track={track} lesson={lesson} />
       </Suspense>
     </TheoryProvider>

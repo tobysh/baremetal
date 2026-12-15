@@ -40,7 +40,7 @@ export async function editLearningProgress(db: Db, userId: ObjectId, adminId: Ob
           xpSettledByAdmin: previous?.status === "passed" || previous?.xpSettledByAdmin === true || status === "passed",
           adminProgressEdit: { by: adminId, at: now, reason },
           ...((previous?.xpSettledAt ?? previous?.passedAt) ? { xpSettledAt: previous?.xpSettledAt ?? previous?.passedAt } : {}), ...(status === "passed" ? { passedAt: now } : {}) },
-        ...(status === "started" ? { $unset: { passedAt: "" } } : {}),
+        ...(status === "started" ? { $unset: { passedAt: "", theorySolved: "", theorySureWrong: "" } } : {}),
         $setOnInsert: { code: lesson.starter, attempts: 0, unaided: false },
       }, { upsert: true });
       if (status === "passed") {
