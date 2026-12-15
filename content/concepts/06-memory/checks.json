@@ -1,0 +1,122 @@
+{
+  "pretest": {
+    "kind": "choice",
+    "prompt": "A program has two `int` variables stored one after the other. What does an address in memory identify?",
+    "choices": [
+      "A whole variable, whatever its type",
+      "One byte, and a larger value starts at the address of its first byte",
+      "One 64-bit word, always",
+      "A line of the source code"
+    ],
+    "answer": 1,
+    "explain": "Memory is numbered byte by byte. A 4-byte int occupies four consecutive addresses and is named by the first."
+  },
+  "checks": [
+    [
+      {
+        "kind": "numeric",
+        "prompt": "An array of `int` (4 bytes each) starts at address `0x1000`. What is the address of element 3, in hex or decimal?",
+        "answer": 4108,
+        "explain": "0x1000 + 3 * 4 = 0x100C, which is 4108 in decimal. Elements are 4 bytes apart, not 1."
+      },
+      {
+        "kind": "numeric",
+        "prompt": "An array of `long` (8 bytes each) starts at address 2000 (decimal). What is the address of element 5?",
+        "answer": 2040,
+        "explain": "2000 + 5 * 8 = 2040."
+      },
+      {
+        "kind": "choice",
+        "prompt": "An `int` b is stored at address `0x3000`. What is the first address that could hold a different, separate variable?",
+        "choices": ["0x3001", "0x3004", "0x3008", "0x3000"],
+        "answer": 1,
+        "explain": "The int uses 4 bytes: 0x3000 to 0x3003. The next free byte is 0x3004."
+      }
+    ],
+    [
+      {
+        "kind": "predict",
+        "prompt": "What does this program print?",
+        "code": "int a = 4;\nint *p = &a;\n*p = *p + 3;\nprintf(\"%d\", a);",
+        "choices": ["4", "7", "The address of a", "3"],
+        "answer": 1,
+        "explain": "p holds the address of a, so `*p` is a itself. Setting `*p` to 4 + 3 changes a to 7."
+      },
+      {
+        "kind": "typed",
+        "prompt": "On x86-64, what is `sizeof(char *)`, in bytes? (Careful: it is the size of the pointer, not of a char.)",
+        "accepted": ["8"],
+        "explain": "Every pointer holds a 64-bit address, 8 bytes, whatever it points to."
+      },
+      {
+        "kind": "numeric",
+        "prompt": "`double *d` holds the address `0x5000`. A `double` is 8 bytes. What is the address held by `d + 2`, in decimal?",
+        "answer": 20496,
+        "explain": "d + 2 moves two elements: 0x5000 + 2 * 8 = 0x5010. In decimal that is 20480 + 16 = 20496. Pointer arithmetic counts elements, not bytes."
+      }
+    ],
+    [
+      {
+        "kind": "categorise",
+        "prompt": "In which region does each of these live?",
+        "buckets": ["Globals", "Stack", "Heap"],
+        "items": [
+          { "text": "A local `double ratio;` inside `main`", "bucket": 1 },
+          { "text": "The 400 bytes returned by `malloc(400)`", "bucket": 2 },
+          { "text": "A global `char board[64];`", "bucket": 0 },
+          { "text": "`static int calls;` declared inside a function", "bucket": 0 },
+          { "text": "The pointer variable `buf` in `char *buf = malloc(10);` inside a function", "bucket": 1 },
+          { "text": "The loop counter `i` in `for (int i = 0; i < 5; i++)`", "bucket": 1 }
+        ],
+        "explain": "Ordinary locals, including pointer variables, are on the stack. A static local is stored like a global even though only its function can see it. The block malloc returns is on the heap."
+      },
+      {
+        "kind": "choice",
+        "prompt": "In `char *s = malloc(8);` inside a function, which statement is correct?",
+        "choices": [
+          "Both `s` and the 8 bytes are on the heap",
+          "Both `s` and the 8 bytes are on the stack",
+          "`s` is on the stack and the 8 bytes it points to are on the heap",
+          "`s` is on the heap and the 8 bytes are on the stack"
+        ],
+        "answer": 2,
+        "explain": "`s` is an ordinary local variable holding an address. malloc created the block it points at on the heap."
+      }
+    ],
+    [
+      {
+        "kind": "match",
+        "prompt": "Match each situation to how long the data lasts.",
+        "pairs": [
+          { "left": "A global `int total;`", "right": "Until the program ends" },
+          { "left": "A local `int temp;` in a function", "right": "Until that function returns" },
+          { "left": "A block from `malloc(64)`", "right": "Until `free` is called on it" }
+        ],
+        "explain": "Each region has its own lifetime rule: the whole run, the call, or until you release it."
+      },
+      {
+        "kind": "order",
+        "prompt": "Put these steps in the right order for using a heap block correctly.",
+        "items": [
+          "Request the block with `malloc`",
+          "Check that the result is not NULL",
+          "Use the block",
+          "Give it back with `free`"
+        ],
+        "explain": "A failed malloc returns NULL, so check before using. Free only when you are done with the block, because it must not be used after that."
+      },
+      {
+        "kind": "choice",
+        "prompt": "A function builds a list of names in a block it will hand back to its caller. Which choice keeps the names valid after the function returns?",
+        "choices": [
+          "Put the names in a local array and return a pointer to it",
+          "Put the names in a `malloc` block and return the pointer; the caller frees it later",
+          "Put the names in a local array and return its size",
+          "Free the block just before returning, then return the pointer"
+        ],
+        "answer": 1,
+        "explain": "Stack memory is reused after the return, and a freed block is gone, so both of those pointers would dangle. A heap block lasts until someone frees it."
+      }
+    ]
+  ]
+}

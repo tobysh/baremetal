@@ -53,6 +53,9 @@ for (const slug of readdirSync(CONTENT).sort()) {
     if (w < (MIN_WORDS[difficulty] ?? 180) && !review) findings.push({ lesson: id, rule: "length", detail: `${w} words, want at least ${MIN_WORDS[difficulty] ?? 180} for ${difficulty}` });
     if (!review && !/```/.test(body)) findings.push({ lesson: id, rule: "no-example", detail: "no code block or diagram in the lesson body" });
 
+    // Theory lessons have no hints, tests or code: their bar is the checks, which the loader and verify:content enforce.
+    if (/^kind:\s*theory/m.test(head)) continue;
+
     const hints = read(path.join(dir, "hints.md")).split(/\n===\n/).map((h) => h.trim()).filter(Boolean);
     if (hints.length < MIN_HINTS) findings.push({ lesson: id, rule: "hints", detail: `${hints.length} hint(s), want at least ${MIN_HINTS}` });
     if (hints.some((h) => BOILERPLATE_HINTS.some((re) => re.test(h)))) findings.push({ lesson: id, rule: "boilerplate-hint", detail: "contains a generic hint pasted across lessons" });
