@@ -195,6 +195,11 @@ button, summary, a { -webkit-tap-highlight-color: transparent; }
 button:not(:disabled), summary { cursor: pointer; }
 input, textarea, select { transition: border-color 150ms ease, background-color 150ms ease; }
 input:hover:not(:disabled), textarea:hover:not(:disabled), select:hover:not(:disabled) { border-color: var(--muted); }
+/* The page scrollbar uses the theme's colours (thumb in the border colour on the page background) instead of the OS default. */
+html { scrollbar-color: var(--line-strong) var(--bg); }
+/* Thin, theme-coloured scrollbar for inner scroll areas such as sidebars: faint until the pointer is over it. */
+.scroll-subtle { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.scroll-subtle:hover, .scroll-subtle:focus-within { scrollbar-color: var(--muted) transparent; }
 
 :focus-visible {
   outline: 2px solid var(--focus);
