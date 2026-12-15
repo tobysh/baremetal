@@ -1,0 +1,12 @@
+{
+  "kind": "predict",
+  "prompt": "A unit is created enabled, you reboot, and `/service-proof` returns the marker. You then `DELETE` the unit (after stopping it) and see a `404` on the next `GET`. What should the final check be?",
+  "choices": [
+    "Done: 404 proves the effect is gone",
+    "Reboot again and require `/service-proof` to return 200 with an empty body",
+    "Create the unit again to confirm the store is empty",
+    "Check only that `Enabled` is false on the old unit"
+  ],
+  "answer": 1,
+  "explain": "A missing definition does not prove nothing else starts the effect. A second reboot with an empty proof is the observation that shows the persistence is gone, and the tests include a lab where it comes back."
+}

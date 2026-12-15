@@ -1,0 +1,53 @@
+{
+  "kind": "predict",
+  "prompt": "One job: Start 0, Fails 3, MaxTries 4, Backoff 10, no cancellation. After attempt `n` fails the next is due `Backoff << (n-1)` ticks later. Attempts fail while `n <= Fails`; a failure on the last allowed try is `gave-up`.",
+  "trace": [
+    {
+      "label": "The event at tick 0 is",
+      "choices": [
+        "retry",
+        "done",
+        "gave-up"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "The tick of the last event is",
+      "choices": [
+        "50",
+        "60",
+        "70",
+        "80"
+      ],
+      "answer": 2
+    },
+    {
+      "label": "The kind of the last event is",
+      "choices": [
+        "done",
+        "gave-up",
+        "retry"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "With MaxTries 3 instead, the event at tick 30 is",
+      "choices": [
+        "retry",
+        "done",
+        "gave-up"
+      ],
+      "answer": 2
+    },
+    {
+      "label": "With MaxTries 4 and CancelAt 70, the last event is",
+      "choices": [
+        "done at 70",
+        "cancelled at 70",
+        "retry at 70"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "Attempts happen at 0, 10 (0 + 10), 30 (10 + 20) and 70 (30 + 40), because the delay doubles each time. The fourth attempt is number 4 > Fails, so it is `done`. With MaxTries 3 the third attempt at 30 fails on the last allowed try, so it is `gave-up`. A cancellation tick that has been reached wins even when an attempt is due at that same tick, so with CancelAt 70 the job is cancelled instead of succeeding. Jumping from event to event keeps the scheduler pure and instant."
+}

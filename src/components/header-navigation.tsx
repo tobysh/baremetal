@@ -92,7 +92,7 @@ function RhythmDots({ goal, done }: { goal: number; done: number }) {
       {Array.from({ length: goal }, (_, i) => (
         <span key={i} aria-hidden="true" className={`h-2 w-2 rounded-full border ${i < done ? "border-accent bg-accent" : "border-muted"}`} />
       ))}
-      <span aria-hidden="true" className="ml-1 text-xs tabular-nums text-muted">{Math.min(done, goal)}/{goal}</span>
+      <span aria-hidden="true" className="ml-1 text-xs tabular-nums text-muted">{Math.min(done, goal)}/{goal}<span className="hidden xl:inline"> this week</span></span>
     </Link>
   );
 }

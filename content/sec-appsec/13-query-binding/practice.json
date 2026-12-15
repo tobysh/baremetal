@@ -1,0 +1,34 @@
+{
+  "kind": "predict",
+  "prompt": "A binder replaces each real `?` with the next value in single quotes, doubling every quote inside the value. Template: `SELECT id FROM u WHERE name = ? AND note = 'why?'` with the single value `x' OR '1'='1`.",
+  "trace": [
+    {
+      "label": "The first `?` becomes",
+      "choices": [
+        "`'x' OR '1'='1'`",
+        "`'x'' OR ''1''=''1'`",
+        "`x'' OR ''1''=''1`"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "The `?` inside `'why?'`",
+      "choices": [
+        "stays as the text `?`",
+        "becomes a second placeholder",
+        "is an error"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "If the template had two real placeholders but only this one value, the binder should",
+      "choices": [
+        "reuse the value for both",
+        "leave the second `?` as it is",
+        "fail and leave `out[0] == 0`"
+      ],
+      "answer": 2
+    }
+  ],
+  "explain": "Doubling the quotes inside the value keeps it a single string literal, so the hostile text can no longer end the string early. A `?` inside a quoted literal is plain text, which is why the binder tracks whether it is inside quotes. A mismatch between placeholders and values must fail (with an empty output, so a half-built query cannot be used) rather than silently drop or reuse a value. Quote doubling is only a stand-in for real prepared statements."
+}

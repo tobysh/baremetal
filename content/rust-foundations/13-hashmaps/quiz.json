@@ -1,0 +1,38 @@
+[
+  {
+    "kind": "choice",
+    "prompt": "What does `*counts.entry(word).or_insert(0) += 1;` do for a new word?",
+    "choices": [
+      "Inserts 0 for the key, then adds one to it",
+      "Panics",
+      "Does nothing",
+      "Inserts 1 twice"
+    ],
+    "answer": 0,
+    "explain": "`or_insert(0)` puts in 0 if the slot is empty and returns a mutable reference either way. The `*` follows it so the number itself is incremented."
+  },
+  {
+    "kind": "choice",
+    "prompt": "`ages.get(\"Ada\")` returns",
+    "choices": [
+      "An `Option` holding a reference to the value",
+      "The value itself",
+      "A copy of the key",
+      "A `Result`"
+    ],
+    "answer": 0,
+    "explain": "The key may be missing, so you get `Some(&value)` or `None`."
+  },
+  {
+    "kind": "choice",
+    "prompt": "Can you rely on the order of `for (k, v) in &map`?",
+    "choices": [
+      "No, it is in no particular order, so sort the keys when you need a stable order",
+      "Yes, it is insertion order",
+      "Yes, alphabetical",
+      "Yes, by value"
+    ],
+    "answer": 0,
+    "explain": "A `HashMap` does not keep any order."
+  }
+]

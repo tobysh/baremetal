@@ -1,0 +1,38 @@
+{
+  "kind": "predict",
+  "prompt": "Reset tokens live for `TTL = 60` seconds (expired when `time - issued >= TTL`). Alice requests token T1 at t=0 and token T2 at t=30. A rejected password does not consume a token.",
+  "trace": [
+    {
+      "label": "T1 is presented at t=40 with a good password",
+      "choices": [
+        "invalid",
+        "superseded",
+        "already-used",
+        "expired",
+        "ok"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "T2 is presented at t=89 with a password the policy rejects",
+      "choices": [
+        "expired",
+        "already-used",
+        "password rejected, token still usable",
+        "ok"
+      ],
+      "answer": 2
+    },
+    {
+      "label": "T2 is then presented at t=90 with a good password",
+      "choices": [
+        "expired",
+        "already-used",
+        "password rejected, token still usable",
+        "ok"
+      ],
+      "answer": 0
+    }
+  ],
+  "explain": "Asking for a new link cancels the old one, so T1 is `superseded` even though it is only 40 s old; otherwise every reset email ever sent would be a standing key to the account. A bad password must not burn the token, or a typo would lock the user out, so T2 stays usable at t=89. At t=90 its age is 60, which is `>= TTL`, so it is expired. The public page shows one generic message for all of these; the detail is for logs."
+}

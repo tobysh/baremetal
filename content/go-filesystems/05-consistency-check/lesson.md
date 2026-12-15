@@ -3,55 +3,59 @@ title: Find Orphans and Duplicate Owners
 summary: Audit a block ownership graph without trusting inode pointers or bitmap state.
 minutes: 40
 difficulty: hard
+tags: filesystem, fsck, consistency
 id: go-filesystems/consistency-check
 ---
-After a crash, or after a bug, a filesystem's metadata can disagree with itself. A checker (`fsck`) compares independent views of the same facts and reports where they disagree. This lesson gives you two views of every data block:
+A filesystem keeps the same fact in two places. The **bitmap** says which blocks are in use; the **inodes** say which blocks each file owns. They are updated by separate writes, so a crash, a bug or a failing disk can make them disagree. A consistency checker (`fsck`) is the tool that compares them. Lesson 6 shows how a crash creates the disagreements; this lesson is the audit that finds them.
 
-- the **allocation bitmap**: "is this block marked in use?"
-- the **ownership graph**: "which inodes actually point at this block?"
+## The four findings
 
-In a healthy filesystem they agree: a block is marked used exactly when something points at it, and exactly one thing does.
+For each data block, count how many inode pointers name it and compare with its bitmap bit:
 
-## The four disagreements
+```text
+references  bitmap   verdict
+0           used     Orphan     allocated but nobody owns it: leaked space
+>= 1        free     Dangling   owned but marked free: the allocator may reuse it
+>= 2        any      Duplicate  two owners (or one inode listing it twice)
+0           free     fine
+1           used     fine
+```
 
-For each block in the data region `[DataStart, NBlocks)`:
-
-| Bitmap | Pointers | Name | Meaning |
-|---|---|---|---|
-| used | none | **Orphan** | allocated but unreachable, so space is leaked |
-| free | at least one | **Dangling** | a file points at a block the allocator may hand out again |
-| any | two or more | **Duplicate** | two owners (or one inode listing it twice) will overwrite each other |
-| n/a | outside the region | **Invalid** | a pointer to a metadata block or past the end of the device |
-
-They are not equally dangerous. An orphan only wastes space. A dangling pointer or a duplicate can cause **data loss**: the next file written may land in a block another file still believes it owns.
+A pointer outside the data region `[DataStart, NBlocks)` is **Invalid**: it could point into the superblock, the inode table, or past the end of the disk. Orphan and Dangling are the two halves of "the bitmap is wrong"; Duplicate and Invalid mean "an inode is wrong", which is more serious.
 
 ## A worked example
 
-Five blocks, data region starting at block 2. Bitmap: blocks 0 to 2 used, block 3 free, block 4 used. Inode A points at `[2, 3]` and inode B at `[2]`.
-
-Count the references per data block: block 2 has two, block 3 has one, block 4 has none.
-
-```
-Orphan:    [4]   used, nobody points at it
-Dangling:  [3]   somebody points at it, but it is marked free
-Duplicate: [2]   A and B both claim it
-Invalid:   []
+```text
+NBlocks=10  DataStart=3
+Used:   0 1 2 3 4 5 6 7 8 9
+        T T T T T F T F F F
+inode A: [3, 4]
+inode B: [4, 5, 12]
 ```
 
-A second image: four blocks, data from block 1, everything marked used, one inode listing `[9, 9, -1, 1]`. Blocks 2 and 3 are used with no owner, so they are orphans. The pointers 9, 9 and -1 are outside the data region, and **each occurrence is reported**: `Invalid: [-1 9 9]`, sorted.
+Block 3 has one owner and is marked used: fine. Block 4 has two owners: **Duplicate**. Block 5 is owned but free: **Dangling**. Block 6 is used but nobody points at it: **Orphan**. Pointer 12 is past the end: **Invalid**. Bits 0 to 2 are metadata and are not examined. The report is `Orphan [6]`, `Dangling [5]`, `Duplicate [4]`, `Invalid [12]`.
+
+The core is a reference count, built before any classification so the order of inodes does not matter:
+
+```go
+counts := make([]int, im.NBlocks)
+for _, inode := range im.Inodes {
+	for _, b := range inode {
+		if b >= im.DataStart && b < im.NBlocks {
+			counts[b]++
+		}
+	}
+}
+```
+
+## Do not trust the input
+
+The image is the thing being audited, so it may be garbage. Check the geometry (`0 <= DataStart <= NBlocks`, and `len(Used) == NBlocks`) **before** indexing anything, and report `BadGeometry` instead of panicking. Pointers can be negative or enormous; they must be range-checked before they index `counts`. A pointer that repeats (`[9, 9]`) counts twice, both as a duplicate reference and, if invalid, as two Invalid findings.
 
 ## Report, do not repair
 
-The checker returns evidence and changes nothing. Automatically "fixing" a duplicate by freeing the block would delete another file's data. A real tool decides based on policy: clone the block for one owner, ask the administrator, or move orphans to `lost+found`.
+The checker only reports. Automatic repair is dangerous: "free the duplicate block" frees a block that another file is still using, and "mark dangling blocks used" may bless a pointer that was corrupted. Real tools show evidence first and let a policy or a person choose. The checker also must not mutate the image; the same image should be checkable twice with the same answer.
 
-## Never trust the input
+## Limits of the model
 
-The image comes from a possibly damaged disk. Check the geometry first: `len(Used)` must equal `NBlocks`, and `0 <= DataStart <= NBlocks`. If not, return `BadGeometry` and no findings, because indexing with bad numbers would panic or read the wrong thing. The bitmap bits for metadata blocks are ignored.
-
-## What the model leaves out
-
-Real checkers also verify directory trees, link counts, superblock copies and journal state, and they run on multi-gigabyte structures with their own memory limits. Here the graph is already decoded so you can focus on the counting.
-
-## Your turn
-
-Implement `Check(image) Report`. Count valid references into a slice first, then compare against the bitmap block by block. Do not mutate the input.
+The image is already decoded (`Inodes` is a list of block lists), so there is no parsing here. Directory trees, link counts and sizes are not checked, and there is no notion of which of several owners is the "real" one.

@@ -1,5 +1,7 @@
-Ask of every write: "if the machine stopped right after this, is everything the inode points at already durable?" Publication is the inode write, so anything it exposes must come before it.
+Four fixed writes, each a `Write{Kind, Block, Value}`. Decide first what each of them targets: three of them are about `fresh` and exactly one is about `old`.
 ===
-The order is reserve the new block, fill it, switch the pointer, then release the old block. The first two writes target `fresh`, the pointer write names `fresh`, and only the last write names `old`.
+The inode write is the commit point. Everything the new pointer exposes (a reserved block, with its contents written) must come before it, and nothing that the old pointer still needs may be released before it.
 ===
-Return a slice literal with four `Write` values: kinds `"alloc"`, `"data"`, `"inode"`, `"free"`. Only the `"data"` write has a nonzero `Value`; use `value` there and `0` everywhere else. Run the starter with `Replacement(3, 7, 42)` and compare with the table in the lesson.
+The order of kinds is `alloc`, `data`, `inode`, `free`. Check it against each crash cut: after `alloc` and `data` the file is still the old one; after `inode` it is the new one; only after that may `old` be freed.
+===
+`Value` is `value` for the `data` write and `0` for the others, including the `inode` write. Return a fresh slice literal; do not keep a package-level slice that callers could modify.

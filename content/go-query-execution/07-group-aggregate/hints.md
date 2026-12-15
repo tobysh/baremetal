@@ -1,5 +1,7 @@
-You need two things: a result slice in first-seen order, and a `map[Value]int` from a key to its position in that slice. Ranging over the map would give a random order, so never build the output from it.
+A `Value` is a struct, so `Value{N: 3, Valid: false}` and `Value{}` are different map keys. Before looking a key up, turn every NULL key into `Value{}`.
 ===
-Before looking a key up, normalise a NULL key: if `!Key.Valid`, set `Key.N = 0`. Otherwise two NULLs with different `N` fields become two groups.
+Use two structures together: a `[]Group` that keeps first-seen order, and a `map[Value]int` from the (normalised) key to its position in that slice. On a miss, append a new `Group{Key: k}` and record `len(out)-1`.
 ===
-For each row: `Rows++` always; only if `Value.Valid`, `Count++`, add `Value.N` to `Sum.N` and set `Sum.Valid = true`. A group that never sees a valid value keeps `Sum.Valid == false`, which is a NULL sum. Check the group from the lesson whose key is 2.
+Per row, always do `Rows++`. Only when `r.Value.Valid` do `Count++`, add to `Sum.N` and set `Sum.Valid = true`. A group of only NULL values then keeps the zero `Sum`, which is NULL.
+===
+If the tests complain about the input changing, check you never write through `rows[i]`; you only need to read from it.

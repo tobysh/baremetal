@@ -1,0 +1,35 @@
+[
+  {
+    "kind": "choice",
+    "prompt": "Why does the compiler reject a `match` that leaves out one variant?",
+    "choices": [
+      "`match` must be exhaustive, covering every variant",
+      "Variants are required to be unique",
+      "`match` needs a default branch",
+      "It would run slower"
+    ],
+    "answer": 0,
+    "explain": "This means that adding a variant later shows you every `match` that needs updating. `_ =>` silences this safety net, so use it sparingly."
+  },
+  {
+    "kind": "predict",
+    "prompt": "What does `describe(&Message::Move(3, 4))` return?",
+    "code": "match m {\n    Message::Quit => String::from(\"quit\"),\n    Message::Move(x, y) => format!(\"move to {}, {}\", x, y),\n    Message::Write(text) => format!(\"write {}\", text),\n}",
+    "choices": [
+      "\"move to 3, 4\"",
+      "\"quit\"",
+      "\"write 3\"",
+      "\"move to x, y\""
+    ],
+    "answer": 0,
+    "explain": "The pattern `Move(x, y)` pulls the data out into new variables."
+  },
+  {
+    "kind": "typed",
+    "prompt": "Heron's formula: for sides 3, 4 and 5, what is `s = (a + b + c) / 2`? Type the number.",
+    "accepted": [
+      "6"
+    ],
+    "explain": "(3 + 4 + 5) / 2 = 6, and the area is the square root of 6 * 3 * 2 * 1 = 36, which is 6."
+  }
+]

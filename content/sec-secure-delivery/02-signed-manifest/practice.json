@@ -1,0 +1,20 @@
+{
+  "kind": "parsons",
+  "prompt": "Order the core of `VerifyRelease` (simplified). Authenticate the exact manifest bytes first, only then parse, then compare the files. Two lines are traps.",
+  "lines": [
+    "if len(pub) != ed25519.PublicKeySize || !ed25519.Verify(pub, manifest, sig) {",
+    "    return ErrBadSignature",
+    "}",
+    "m, err := parseManifest(manifest)",
+    "if err != nil {",
+    "    return ErrBadManifest",
+    "}",
+    "return matchFiles(m, files)"
+  ],
+  "distractors": [
+    "if !ed25519.Verify(pub, bytes.TrimSpace(manifest), sig) {",
+    "m, err := parseManifest(bytes.TrimSpace(manifest))"
+  ],
+  "runTests": false,
+  "explain": "Anything read from unauthenticated bytes is attacker-controlled, so the signature is checked over the raw bytes before the parser ever sees them. The key length is checked in the same condition because `ed25519.Verify` panics on a wrong-length key. Trimming or normalising the manifest before verifying would check different bytes from the ones that were signed. Only after authentication is the (still possibly hostile) manifest parsed and the files compared."
+}

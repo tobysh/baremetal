@@ -6,7 +6,7 @@ import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate
 import { indentLess, indentMore } from "@codemirror/commands";
 import { EditorSelection, EditorState, Prec, StateEffect, StateField, type Extension } from "@codemirror/state";
 import { tags as t } from "@lezer/highlight";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Language } from "@/lib/curriculum/types";
 import { SymbolBar, useCoarsePointer, useHardwareKeyboard } from "./symbol-bar";
 
@@ -108,6 +108,16 @@ const errorLineField = StateField.define<DecorationSet>({
 const barInset = { px: 0 };
 
 const NO_LANGUAGE: Extension = [];
+// One promise per language for the page's lifetime, so `use()` sees a stable promise. A failed load falls back to plain text.
+const grammars = new Map<Language, Promise<Extension>>();
+function grammarFor(language: Language) {
+  let grammar = grammars.get(language);
+  if (!grammar) {
+    grammar = loadLanguage(language).catch(() => NO_LANGUAGE);
+    grammars.set(language, grammar);
+  }
+  return grammar;
+}
 
 const NO_LINES: number[] = [];
 
@@ -167,15 +177,8 @@ export default function CodeEditor({
   const coarse = useCoarsePointer();
   const hardwareKeyboard = useHardwareKeyboard();
   const showBar = coarse && !hardwareKeyboard && focused && !!editor;
-  const [grammar, setGrammar] = useState<{ language: Language; ext: Extension } | null>(null);
-  useEffect(() => {
-    let live = true;
-    loadLanguage(language).then((ext) => live && setGrammar({ language, ext }));
-    return () => {
-      live = false;
-    };
-  }, [language]);
-  const languageExt = grammar?.language === language ? grammar.ext : NO_LANGUAGE;
+  // Suspends until the grammar is in, so the placeholder stays up instead of an unhighlighted editor flashing first.
+  const languageExt = use(grammarFor(language));
 
   const theme = useMemo(() => makeTheme(fontSize), [fontSize]);
   const extensions = useMemo(
@@ -199,6 +202,8 @@ export default function CodeEditor({
         keymap.of([
           { key: "Mod-Enter", run: () => (onTest(), true) },
           { key: "Shift-Mod-Enter", run: () => (onRun(), true) },
+          // Swallow Ctrl/Cmd+S so the browser's "save page" dialog doesn't open.
+          { key: "Mod-s", run: () => true, preventDefault: true },
         ]),
       ),
     ],

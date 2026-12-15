@@ -1,0 +1,27 @@
+{
+  "kind": "match",
+  "prompt": "Apply the lesson's labelling rules. Match each body of evidence for one claim with the label it earns.",
+  "pairs": [
+    {
+      "left": "static supports and dynamic supports",
+      "right": "confirmed"
+    },
+    {
+      "left": "static supports (twice), and a report contradicts",
+      "right": "disputed"
+    },
+    {
+      "left": "static supports, dynamic contradicts",
+      "right": "refuted"
+    },
+    {
+      "left": "only a report supports",
+      "right": "assumption"
+    },
+    {
+      "left": "static supports three times, nothing else",
+      "right": "supported (static)"
+    }
+  ],
+  "explain": "A first-hand contradiction (static or dynamic) refutes the claim however much supports it, so something you saw directly beats everything else. A contradicting report only disputes it. Confirmation needs two different first-hand kinds; repeating the same kind counts once, so three static clues give only `supported (static)`. A claim resting on a report alone is an assumption, which is fine as long as it is labelled as one."
+}

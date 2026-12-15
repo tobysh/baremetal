@@ -1,0 +1,8 @@
+{
+  "kind": "typed",
+  "prompt": "A message was encrypted with a Caesar shift of 3 (`A` becomes `D`, `Z` wraps to `C`). By how many places do you shift each letter forward to decrypt it? (Type a number.)",
+  "accepted": [
+    "23"
+  ],
+  "explain": "The alphabet has 26 letters, so undoing a shift of `s` means shifting by `26 - s`: 26 - 3 = 23 (the `% 26` does the wrap-around). With only 25 useful keys, breaking a Caesar cipher needs no cleverness: try them all and keep the shift whose result scores most English-like. Vigenere is the same attack once you guess the key length, because every Lth letter is a plain Caesar cipher."
+}

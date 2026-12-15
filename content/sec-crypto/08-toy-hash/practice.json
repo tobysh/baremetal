@@ -1,0 +1,8 @@
+{
+  "kind": "typed",
+  "prompt": "A toy hash keeps only 8 bits, so it has 256 possible outputs. What is the smallest number of distinct inputs that **guarantees** two of them collide? (Type a number.)",
+  "accepted": [
+    "257"
+  ],
+  "explain": "This is the pigeonhole principle: 256 inputs could each land in a different bucket, but the 257th must share one. Real hashes have huge output spaces, so collisions are practically unfindable, but they still exist. FNV is also noncryptographic even before truncation: it is not a password hash, MAC or signature, and a plain hash alone does not authenticate who made a message."
+}

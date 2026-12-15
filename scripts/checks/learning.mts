@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { getTracks } from "../../src/lib/curriculum";
 import { recommendLearning, validateLearningPaths, type LearningProgress } from "../../src/lib/learning";
+import { getLongCourse, getLongCourses, longCourseOf, longCourseState } from "../../src/lib/curriculum/long-courses";
 import { buildLearningCohorts, type LearnerCourse } from "../../src/lib/learning-cohorts";
 import { explainFailure, type FailureInput } from "../../src/lib/diagnostics";
 
@@ -34,6 +35,24 @@ assert.throws(() => validateLearningPaths([{ ...zero, prerequisite: c.slug }, c]
 const beforeLast = new Map(zero.lessons.slice(0, -1).map((lesson) => [lesson.exercise.id, { exerciseId: lesson.exercise.id, status: "passed", updatedAt: new Date(1) }]));
 assert.equal(recommendLearning(tracks, beforeLast, { track: zero, afterPass: zero.lessons.at(-1)!.exercise.id })?.track.slug, c.slug);
 assert(!beforeLast.has(zero.lessons.at(-1)!.exercise.id), "hypothetical completion doesn't mutate progress");
+
+// Long courses (content/paths.json): every core track is a required chapter of exactly one, and the recommendation
+// after a chapter is the course's next chapter, not the next elective in catalogue order.
+const longCourses = getLongCourses(tracks);
+for (const t of tracks.filter((x) => x.core)) assert(longCourseOf(t.slug, tracks), `${t.slug} belongs to a long course`);
+const passedAll = (...slugs: string[]) => new Map(slugs.flatMap((slug) => tracks.find((t) => t.slug === slug)!.lessons.map((l) => [l.exercise.id, { exerciseId: l.exercise.id, status: "passed", updatedAt: new Date(1) }] as const)));
+for (const course of longCourses) {
+  const required = course.chapters.filter((ch) => !ch.optional);
+  for (let i = 0; i + 1 < required.length; i++) {
+    const done = passedAll(...required.slice(0, i + 1).map((ch) => ch.track.slug));
+    assert.equal(recommendLearning(tracks, done, { track: required[i].track })?.track.slug, required[i + 1].track.slug, `${course.id}: ${required[i].track.slug} leads to the next chapter`);
+  }
+}
+const rustCourse = getLongCourse("rust", tracks)!;
+assert.equal(longCourseState(rustCourse, new Map()).next.track.slug, "rust-foundations", "an optional chapter is not where a new learner starts");
+const zeroStarted = new Map([[zero.lessons[0].exercise.id, { exerciseId: zero.lessons[0].exercise.id, status: "passed", updatedAt: new Date(1) }]]);
+assert.equal(longCourseState(rustCourse, zeroStarted).next.track.slug, zero.slug, "a learner part-way through the optional chapter is sent back to it");
+assert.equal(longCourseState(rustCourse, zeroStarted).done, 0, "optional chapters don't count towards the course total");
 
 const track = { ...zero, lessons: zero.lessons.slice(0, 2) };
 const groups: LearnerCourse[] = Array.from({ length: 5 }, (_, i) => ({ trackSlug: track.slug, lessons: [

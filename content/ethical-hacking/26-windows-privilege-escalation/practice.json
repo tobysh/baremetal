@@ -1,0 +1,10 @@
+{
+  "kind": "typed",
+  "prompt": "A service is configured, unquoted, as `C:\\Program Files\\My App\\agent.exe`. Ordinary users cannot write to `C:\\`, but folder permissions on `C:\\Program Files\\` are loose, so they can create files there. Which file, written as a full path, could an ordinary user create so that Windows runs it instead of the real program?",
+  "accepted": [
+    "C:\\Program Files\\My.exe",
+    "Program Files\\My.exe"
+  ],
+  "caseSensitive": false,
+  "explain": "Without quotes Windows tries each reading of the path in turn: `C:\\Program.exe`, then `C:\\Program Files\\My.exe`, then `C:\\Program Files\\My App\\agent.exe`. The first candidate needs write access to `C:\\`, which the user lacks, so the first one they can plant is `C:\\Program Files\\My.exe`, and it runs as the service's account. This only works where folder permissions are loose. The fix is to quote the path so there is just one reading, and to keep program folders writable by administrators only."
+}

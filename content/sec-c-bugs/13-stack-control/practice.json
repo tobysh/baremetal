@@ -1,0 +1,7 @@
+{
+  "kind": "bug",
+  "prompt": "In the byte-array frame model the first `offset` bytes are the local buffer and the next eight bytes hold the saved return address. `safe_copy` must never let the input reach that return slot. Tap the line with the wrong bound.",
+  "code": "int safe_copy(uint8_t *frame, size_t offset, const uint8_t *input, size_t n) {\n    if (n == 0) return 1;\n    if (!frame || !input) return 0;\n    if (n > offset + 8) return 0;\n    memcpy(frame, input, n);\n    return 1;\n}\n",
+  "bugLine": 4,
+  "explain": "The bound counts the eight bytes of the saved return address as if they were part of the buffer, so up to eight attacker-controlled bytes can overwrite it. The destination capacity is just the buffer: reject `n > offset` and write nothing. Identify the real destination capacity for every external length, and let the compiler, stack canaries and a bounded copy each do their part."
+}

@@ -1,0 +1,47 @@
+{
+  "kind": "predict",
+  "prompt": "`clean_path` resolves segments the way a filesystem would: empty and `.` segments vanish, `..` removes the previous segment (rejecting the path if there is none), and `..a` or `...` are ordinary names. What does each input give?",
+  "trace": [
+    {
+      "label": "`/docs/./a//b/`",
+      "choices": [
+        "/docs/a/b",
+        "/docs/./a//b",
+        "rejected",
+        "/docs/a/b/"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "`/a/b/../c`",
+      "choices": [
+        "/a/b/c",
+        "/a/c",
+        "rejected",
+        "/a/b/../c"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "`/a/../../etc`",
+      "choices": [
+        "/etc",
+        "/a/etc",
+        "rejected",
+        "/../etc"
+      ],
+      "answer": 2
+    },
+    {
+      "label": "`/a/..b`",
+      "choices": [
+        "/a",
+        "/a/..b",
+        "rejected",
+        "/a/b"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "Normalise first, then check containment. Empty and `.` segments change nothing and there is no trailing slash, so the first path becomes `/docs/a/b`. `..` pops one segment, so `/a/b/../c` is `/a/c`. In `/a/../../etc` the second `..` has nothing left to remove, which means the path tries to climb out of the root and is rejected. Rejecting any path that merely contains the text `..` would be too crude: `..b` is a legitimate name."
+}

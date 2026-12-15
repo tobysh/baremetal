@@ -1,0 +1,7 @@
+{
+  "kind": "bug",
+  "prompt": "This finding has one line that must never appear in a report. Tap it.",
+  "code": "FINDING: Invoice page returns other users' invoices\nSEVERITY: High\nROOT CAUSE: the handler never compares the invoice owner with the caller\nEVIDENCE:\n- GET /invoice/1043 as alice returned an invoice owned by bob\n- the test login used password=hunter2\nREMEDIATION: compare invoice.owner with the session user on every request",
+  "bugLine": 6,
+  "explain": "A report is read by many people and kept for years, so a live secret in it is a second incident: write `password=[redacted]` instead. The rest is well formed: the root cause names the missing comparison rather than the symptom, the evidence is a verifiable observation, and the remediation says exactly what to change."
+}

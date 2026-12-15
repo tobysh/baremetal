@@ -1,0 +1,17 @@
+{
+  "kind": "choice",
+  "prompt": "The allow-list holds only `api.cdn-example.test`, which resolves to a public address. Which of these URLs does the policy **reject**? Select all that apply.",
+  "choices": [
+    "`http://api.cdn-example.test@evil.test/`",
+    "`HTTPS://API.CDN-EXAMPLE.TEST/img`",
+    "`http://api.cdn-example.test:8080/`",
+    "`file:///etc/passwd`",
+    "`https://api.cdn-example.test./x`"
+  ],
+  "answer": [
+    0,
+    2,
+    3
+  ],
+  "explain": "The `@` makes everything before it credentials: the real host is `evil.test`. Only the default port (80 for http, 443 for https) is allowed, so `:8080` is out, and only `http` and `https` schemes pass. Scheme and host are case-insensitive, and one trailing dot is removed from the host, so the other two are the allowed name and are fine, provided the resolved address is not internal and the connection is made to the validated address."
+}

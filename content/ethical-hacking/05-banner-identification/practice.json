@@ -1,0 +1,43 @@
+{
+  "kind": "predict",
+  "prompt": "Compare dotted versions component by component as numbers, treat a missing component as 0, and ignore a non-numeric tail such as `-rc1`.",
+  "trace": [
+    {
+      "label": "`1.10` versus `1.9`",
+      "choices": [
+        "1.10 is newer",
+        "1.9 is newer",
+        "equal"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "`1.0` versus `1.0.0`",
+      "choices": [
+        "1.0 is newer",
+        "1.0.0 is newer",
+        "equal"
+      ],
+      "answer": 2
+    },
+    {
+      "label": "`2.4.1-rc1` versus `2.4.1`",
+      "choices": [
+        "2.4.1-rc1 is newer",
+        "2.4.1 is newer",
+        "equal"
+      ],
+      "answer": 2
+    },
+    {
+      "label": "A mail banner reads `220 mail.example.test ESMTP` (no version). The inventory should record it as",
+      "choices": [
+        "fine, nothing vulnerable is announced",
+        "outdated",
+        "unknown, review by hand"
+      ],
+      "answer": 2
+    }
+  ],
+  "explain": "Versions are numbers, not strings: as text `1.10` sorts before `1.9`, but 10 is greater than 9. A missing component counts as 0, so `1.0` equals `1.0.0`, and the `-rc1` tail is ignored. A banner with no version hides the information from your own inventory too; hiding is not a fix, so the honest answer is `unknown, review by hand`, never `fine`."
+}

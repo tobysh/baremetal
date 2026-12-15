@@ -1,0 +1,23 @@
+{
+  "kind": "match",
+  "prompt": "`Verify` checks unknown key, revoked, wrong role, outside the window, then the signature, stopping at the first failure. Match each situation with the error returned.",
+  "pairs": [
+    {
+      "left": "The envelope names key id `r9`, which is not in the store, and its signature is also bad",
+      "right": "ErrUnknownKey"
+    },
+    {
+      "left": "A release key that was revoked and whose window has also ended",
+      "right": "ErrRevoked"
+    },
+    {
+      "left": "A valid, current release key signs a rotation payload that needs a root key",
+      "right": "ErrWrongRole"
+    },
+    {
+      "left": "A release key with window [100, 200) is used at now = 200 with a good signature",
+      "right": "ErrKeyExpired"
+    }
+  ],
+  "explain": "Cheap policy checks run before the cryptography, in the stated order, so the first one that fails wins: an unknown key never gets as far as its signature, and a revoked key is reported as revoked even though it has also expired. A key that signs releases must not be able to rotate keys, so the role check rejects it even though everything else is fine. The window is inclusive at NotBefore and exclusive at NotAfter, so now = 200 is already expired."
+}

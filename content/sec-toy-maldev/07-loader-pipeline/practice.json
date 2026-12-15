@@ -1,0 +1,17 @@
+{
+  "kind": "parsons",
+  "prompt": "Order the body of `ExecuteBundle`. Every stage must succeed before the next result is accepted, and only the suffix starting at the entry is executed. Two lines are traps.",
+  "lines": [
+    "raw, err := Unpack(bundle)",
+    "if err != nil { return Trace{}, err }",
+    "image, err := LoadCapsule(raw)",
+    "if err != nil { return Trace{}, err }",
+    "return Run(image.Instructions[image.Entry:], caps, maxOps, maxTicks)"
+  ],
+  "distractors": [
+    "image, err := LoadCapsule(bundle)",
+    "return Run(image.Instructions, caps, maxOps, maxTicks)"
+  ],
+  "runTests": false,
+  "explain": "Each layer validates its own boundary: the envelope (Unpack), then the capsule structure and entry (LoadCapsule), then capabilities and budgets (Run). A checksum-valid package can still hold a malformed capsule, so the inner validation must run on the unpacked bytes, not on the outer bundle. Execution starts at `image.Entry`; the prefix is validated but not run, which is why a whole-artifact audit answers a different question from the trace."
+}

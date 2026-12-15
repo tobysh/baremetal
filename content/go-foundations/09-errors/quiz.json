@@ -1,0 +1,47 @@
+[
+  {
+    "kind": "typed",
+    "prompt": "Which verb in `fmt.Errorf` wraps an error so the original cause can be found later? Type it, with the `%`.",
+    "accepted": [
+      "%w"
+    ],
+    "caseSensitive": true,
+    "explain": "`fmt.Errorf(\"read config: %w\", err)` adds context and keeps `err` in the chain for `errors.Is` and `errors.As`."
+  },
+  {
+    "kind": "predict",
+    "prompt": "Wrapping and comparing.",
+    "code": "var ErrEmpty = errors.New(\"empty\")\ne := fmt.Errorf(\"load: %w\", ErrEmpty)",
+    "trace": [
+      {
+        "label": "`errors.Is(e, ErrEmpty)` is",
+        "choices": [
+          "true",
+          "false"
+        ],
+        "answer": 0
+      },
+      {
+        "label": "`e == ErrEmpty` is",
+        "choices": [
+          "true",
+          "false"
+        ],
+        "answer": 1
+      }
+    ],
+    "explain": "`errors.Is` looks through the wrapping chain. `==` compares only the outer error, which is a new value, so it is false. Never use `==` on a wrapped error."
+  },
+  {
+    "kind": "choice",
+    "prompt": "What is the usual place for the `error` in a function's results?",
+    "choices": [
+      "Last",
+      "First",
+      "Anywhere, it does not matter",
+      "As a global variable"
+    ],
+    "answer": 0,
+    "explain": "By convention the error is the final result: `n, err := strconv.Atoi(s)`. A `nil` error means success."
+  }
+]

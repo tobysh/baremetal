@@ -1,49 +1,76 @@
 ---
 title: A Bounded Pipe
 summary: Move bytes through a circular pipe buffer and distinguish empty from EOF.
-minutes: 35
+minutes: 45
 difficulty: medium
 tags: kernel, systems
 id: osdev-2/pipes
 mode: harness
 ---
-A **pipe** is a one-way channel: one side writes bytes in, the other reads them out in the same order. It is how `a | b` connects two programs in a shell. The kernel keeps a small buffer between the two sides, and the interesting part is what happens at the edges: when the buffer is empty, when it is full, and when the writer goes away.
+`ls | grep txt` runs two programs at once and connects the standard output of the first to the standard input of the second. The connection is a **pipe**: a small buffer inside the kernel with a writing end and a reading end. Neither program knows the other exists; one writes bytes, the other reads them, and the kernel moves them through the buffer. Pipes were one of the defining ideas of Unix, and the same structure sits behind sockets, terminals and message queues.
 
-## A circular buffer
+This lesson builds the buffer and its rules. It brings together the [wait queue's](/learn/osdev-2/sleep-wake) ring buffer and a new idea: the difference between "no data **yet**" and "no data **ever again**".
 
-Capacity is 16 bytes, stored in `data[16]` with `head` (the index of the oldest byte) and `count` (how many bytes are buffered). To write a byte, store it at `(head + count) % 16` and increment `count`. To read a byte, take `data[head]`, move `head` to `(head + 1) % 16` and decrement `count`. The modulo makes the array wrap, so neither side ever shifts data around. A trace:
+## A ring of bytes
 
+The pipe holds at most 16 bytes, in a ring exactly like the wait queue's: `head` is the index of the oldest unread byte and `count` is how many bytes are buffered. A write appends at `(head + count) % 16`; a read takes from `head` and advances it.
+
+```text
+After writing "abcdefghijklmnop" (16 bytes) and reading 10:
+
+index: 0   1   2   3   4   5   6   7   8   9   10  11  12  13  14  15
+     [ .   .   .   .   .   .   .   .   .   .   k   l   m   n   o   p ]
+                                               ^head=10        count=6
+
+Write "qrstuvwx" (8 bytes): slots (10 + 6) % 16 = 0, then 1 .. 7
+     [ q   r   s   t   u   v   w   x   .   .   k   l   m   n   o   p ]
+                                               ^head=10        count=14
+
+A read of 24 bytes returns 14: "klmnop" then "qrstuvwx", in order.
 ```
-write 20 bytes "0123456789abcdefghij"  -> 16   only 16 fit; "ghij" is not accepted
-write 1 byte                           -> 0    full: nothing transferred
-read 5                                 -> 5    "01234", head = 5, count = 11
-write 8 bytes "ABCDEFGH"               -> 5    room for 5: "ABCDE" wraps to slots 0..4
+
+No byte is ever shifted. That is the whole point of a ring: reads and writes cost only the bytes they move.
+
+## Short transfers
+
+A pipe is bounded, so a write may not fit and a read may ask for more than there is. Rather than fail, both **transfer what they can and return how many bytes moved**:
+
+```text
+pipe holds 0 bytes,  write 20 bytes  -> returns 16   (now full)
+pipe is full,        write 1 byte    -> returns 0    (nothing fitted)
+pipe holds 16 bytes, read 10 bytes   -> returns 10
+pipe holds 6 bytes,  read 24 bytes   -> returns 6
 ```
 
-Both calls returned **less than requested**. That is normal and not an error: callers must loop over short writes and short reads.
+This is exactly the contract of the Unix `read` and `write` system calls, and the reason every correct program calls them in a loop until the whole buffer is transferred. Code that assumes `write(fd, buf, n)` always writes `n` bytes works on files and breaks on pipes.
 
-## Three kinds of "nothing"
+## Empty is not the end
 
-Reading 0 bytes of data can mean three different things, and the return value has to tell them apart:
+When a reader finds the pipe empty, there are two very different situations:
 
-| Situation | `pipe_read` returns |
-|---|---|
-| bytes are buffered | the number transferred (at least 1) |
-| empty, writer still open | **-1**: nothing now, try again later |
-| empty, writer closed | **0**: end of file |
+```text
+                      writer still open            writer closed
+pipe has data         return the bytes             return the bytes   (drain first!)
+pipe is empty         -1: try again later          0: end of file
+```
 
-A real blocking pipe would put the reader to sleep in the first empty case and wake it when data arrives (the previous lessons' wait queue and lock). This lesson uses nonblocking calls so the scheduler is not needed, and returns -1 instead of waiting.
+An empty pipe with an open writer means the writer just hasn't produced anything yet; the reader should wait. An empty pipe whose writer has **closed** means nothing will ever arrive; the reader should stop. Returning 0 for "end of file" is the Unix convention: `while ((n = read(fd, buf, sizeof buf)) > 0)` is how every program reads to the end, and it only terminates because EOF is 0 and is distinct from "nothing yet".
 
-## Closing the writer
+In a blocking kernel, the -1 case would not return at all: the reader would `sleep_on` the pipe's wait queue and the writer would `wake_one` it after each write, all under the lock that protects the buffer (the lost-wakeup race again). This exercise is **nonblocking**, so the "try again" is reported as -1, like `EAGAIN` from a pipe opened with `O_NONBLOCK`.
 
-`pipe_close_writer` marks the pipe closed. It **does not discard buffered bytes**: the reader must still receive everything that was written before the close, and only then sees end of file. In the trace above, after closing, a read of 32 bytes returns the 16 buffered bytes `56789abcdefABCDE` (including the wrapped part), and the next read returns 0.
+Two details trip people up:
 
-A write after the close fails with -1, even a zero-length one (there is no one left to be sure the data reaches). A zero-length read on an open pipe returns 0 without checking anything else.
+- **Closing does not discard data.** `printf` output that the writer produced just before exiting must still reach the reader. After `pipe_close_writer`, reads keep returning buffered bytes until the buffer is empty; only then do they return 0.
+- **Zero-length requests** do not report data status. A read of 0 bytes returns 0 immediately, even when the pipe is empty and open, because nothing was asked for. A write of 0 bytes to an open pipe returns 0.
 
-## What this model leaves out
+## Writing after close
 
-There is one reader and one writer and no concurrency, so no lock is needed (a real pipe protects `head` and `count` under a lock and wakes sleepers). Real pipes also signal the writer when the **reader** goes away (`SIGPIPE`), guarantee that writes up to a size such as `PIPE_BUF` are not interleaved with other writers', and grow beyond 16 bytes.
+Once the writer has closed its end, further writes are a bug in the caller. They return -1, including a zero-length write: the end itself is gone, so there is nothing to write *to*. (In Unix the opposite case, writing when the *reader* has closed, sends the writer a `SIGPIPE` signal. That is why `yes | head -1` terminates.)
+
+## Initialisation
+
+Pipes are created at run time, often inside freshly allocated memory, so `pipe_init` sets `head`, `count` and the closed flag explicitly. It does not need to clear the data array: bytes outside `[head, head + count)` are never read.
 
 ## Your turn
 
-Implement `pipe_init`, `pipe_write`, `pipe_read` and `pipe_close_writer`. Write the copy loops byte by byte, stopping when the request is satisfied or the buffer is full (or empty).
+The `Pipe` type is in the starter. Implement the four operations with the rules above. The tests fill the pipe, wrap around its end, drain after close and check every return value.

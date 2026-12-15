@@ -1,0 +1,47 @@
+{
+  "kind": "predict",
+  "prompt": "`detect_v2` ignores comments, deletes every `\"` and `+`, lower-cases, squeezes spaces and tabs, then reports a hit if the line is exactly `net beacon` or starts with `net beacon ` (a space after). Does it flag each line?",
+  "trace": [
+    {
+      "label": "`net  Beacon` (two spaces)",
+      "choices": [
+        "hit",
+        "no hit"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "`NET \"bea\"+\"con\" update.example.test`",
+      "choices": [
+        "hit",
+        "no hit"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "`ECHO \"NET BEACON\"`",
+      "choices": [
+        "hit",
+        "no hit"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "`# NET BEACON is disabled`",
+      "choices": [
+        "hit",
+        "no hit"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "`NET beaconing x`",
+      "choices": [
+        "hit",
+        "no hit"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "The rule looks at what a line means, not how it is spelled: case and spacing are normalised, and the quotes and `+` used to split the word are removed, so the first two are hits. An `ECHO` of the text and a comment are only text, not behaviour, so a v1 substring rule flags them falsely while v2 does not. `net beaconing` is a different word (no space after `beacon`). It is still a toy rule: anything it does not model, like encodings it does not decode, gets through."
+}

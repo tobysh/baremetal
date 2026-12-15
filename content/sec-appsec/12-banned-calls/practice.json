@@ -1,0 +1,18 @@
+{
+  "kind": "choice",
+  "prompt": "A lexer-based scanner reports a banned function when it sees the whole identifier followed (after optional spaces or tabs) by `(`, outside comments and string literals, and not as a member name. Which lines does it report as banned calls? Select all that apply.",
+  "code": "1: strcpy(dst, src);\n2: // strcpy(dst, src);\n3: my_strcpy(dst, src);\n4: puts(\"call strcpy(x)\");\n5: cfg.system(\"ls\");\n6: sprintf (buf, \"%d\", n);",
+  "choices": [
+    "Line 1",
+    "Line 2",
+    "Line 3",
+    "Line 4",
+    "Line 5",
+    "Line 6"
+  ],
+  "answer": [
+    0,
+    5
+  ],
+  "explain": "Line 1 is a real call, and line 6 is too (spaces before the parenthesis do not change that). Line 2 is a comment and line 4 a string literal, which are noise that teaches people to ignore the tool. `my_strcpy` is a different identifier, so a plain `grep strcpy` would wrongly flag it, and a member called `system` is not the library function. Even then, scanners find patterns, not bugs, so treat the output as a worklist for a reviewer."
+}

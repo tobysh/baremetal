@@ -1,5 +1,13 @@
-Write one range check and use it in both functions. Test `offset > 512` first; only then is `512 - offset` safe to compute, and the request fits when `len <= 512 - offset`. Avoid `offset + len`: it can wrap around.
+A request is valid when every byte it touches is inside `[0, 512)`. Decide that **once**, before the copy loop, and return -1 straight away if it fails. If the loop discovers a problem half-way, part of the copy has already happened.
 ===
-Do the check before copying anything, and return -1 straight away on failure, so a request that does not fit leaves the disk untouched. Then copy `len` bytes with a simple loop (`disk[offset + i]`). `disk_init` sets all 512 bytes to zero.
+The tempting check `offset + len > 512` breaks for huge values: `size_t` addition wraps, so `10 + (size_t)-5` is 5. The test cases include exactly that. Rearrange the inequality so that nothing is ever added.
 ===
-Try these by hand: `(500, 8)` succeeds, `(505, 8)` fails and changes nothing, `(512, 0)` succeeds, `(513, 0)` fails, and `(10, (size_t)-1)` fails without crashing.
+Check `offset` on its own first: anything above 512 is invalid. After that, `512 - offset` is a safe number (0 to 512), and `len` must not exceed it. Mind the boundary: `offset == 512` is allowed with `len == 0`.
+===
+The same shape for a different bounded buffer, a 4096-byte message area:
+
+```c
+if (pos > 4096 || n > 4096 - pos)
+    return -1;                 /* nothing copied */
+memcpy(area + pos, src, n);
+```

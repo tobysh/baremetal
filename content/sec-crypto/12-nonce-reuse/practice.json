@@ -1,0 +1,9 @@
+{
+  "kind": "typed",
+  "prompt": "A stream cipher is used with these log lines (`key=NAME nonce=HEX msg=ID`). How many (key, nonce) pairs show nonce reuse, meaning two or more **different** message ids? (Type a number.)",
+  "code": "key=K1 nonce=0A msg=m1\nkey=K1 nonce=0a msg=m2\nkey=K2 nonce=0A msg=m3\nkey=K1 nonce=0a msg=m1\nkey=K1 nonce=0B msg=m4",
+  "accepted": [
+    "1"
+  ],
+  "explain": "Hex case does not matter, so `0A` and `0a` are the same nonce. Under key `K1` the nonce `0a` carries two different messages (`m1` and `m2`): their ciphertexts XOR to the XOR of the plaintexts. The repeat of `m1` is just a retransmission, not a second use. `K2` with `0A` is a different key, which is harmless, and `0B` is used once. The rule is about the key and nonce pair together."
+}

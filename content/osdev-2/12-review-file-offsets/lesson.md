@@ -1,51 +1,82 @@
 ---
 title: Review: File Offsets and Bounded Storage
 summary: Combine bounded storage and descriptor offsets in a small file table.
-minutes: 35
+minutes: 40
 difficulty: medium
 tags: kernel, systems
 id: osdev-2/review-file-offsets
 mode: harness
 kind: review
 ---
-This review adds no new idea. It combines two you have already built: the **bounds checks** of the [RAM disk](/learn/osdev-2/ramdisk) and the **state transitions** of the [pipe](/learn/osdev-2/pipes), applied to a small piece of the file API.
+This review puts two earlier ideas side by side: the overflow-safe bounds checks from the [RAM disk](/learn/osdev-2/ramdisk), and the "transfer what you can, report how much" contract from [pipes](/learn/osdev-2/pipes). The new piece that joins them is the **file descriptor** and the **offset** it carries. Nothing here needs a new mechanism; it is about getting familiar rules right in a slightly different arrangement.
 
-## Descriptors and offsets
+## Where the offset lives
 
-A file descriptor is just a small integer. It names an **open file description**, a record the kernel keeps for each open, whose most important field is the **current offset**: where the next read starts. Reading advances it. That is why reading a file twice in a row returns different bytes, and why two independent `open` calls on the same file each have their own place.
+When a program calls `read(fd, buf, 100)` it does not say *where* in the file to read. The kernel remembers that for it. Each `open` creates an **open file description** holding the current offset (plus flags and permissions in a real kernel), and the integer the program gets back, the **file descriptor**, is an index into a per-process table of them.
 
-In this model there is one 32-byte file whose bytes are `0, 1, 2, ..., 31` (so the value tells you the position it came from) and four descriptor slots, each `{open, offset}`. The file itself never changes.
+The important consequence: the offset belongs to the **open**, not to the file. Opening the same file twice gives two descriptors with two independent offsets:
 
+```text
+descriptor table                     the file (32 bytes: 0, 1, 2, ... 31)
+
+fd 0  [ open,   offset 8 ] --+
+fd 1  [ open,   offset 3 ] --+--> [ 00 01 02 03 04 05 06 07 08 09 ... 1F ]
+fd 2  [ closed           ]                   ^              ^
+fd 3  [ closed           ]                   fd 1 next      fd 0 next
 ```
-open() -> 0                       slot 0 = offset 0
-open() -> 1                       slot 1 = offset 0
-read(0, 4)  -> 4 bytes 0,1,2,3     slot 0 offset is now 4
-read(1, 2)  -> 2 bytes 0,1         slot 1 starts from its own offset 0
-read(0, 4)  -> 4 bytes 4,5,6,7     slot 0 continues where it stopped
-read(0, 100) -> 24 bytes 8..31     stops at the end of the file
-read(0, 10) -> 0                   at EOF: no bytes, not an error
+
+Reading through fd 0 moves only fd 0's offset. That is why two programs can each `cat` the same file at the same time without interfering. (Descriptors that **share** an offset exist too: `dup(fd)` and `fork()` make a second descriptor that points at the *same* open file description. This model leaves sharing out; every `file_open` creates a fresh description.)
+
+## Choosing a descriptor number
+
+`file_open` returns the **lowest** free slot. POSIX requires this, and real programs rely on it: the classic way to redirect standard output was `close(1); open("out.txt", ...)`, trusting that the new file lands in slot 1. When all four slots are in use, `file_open` returns -1 (Unix would report `EMFILE`, too many open files).
+
+A closed slot is free again and is reused with **a fresh offset of zero**. Nothing from the previous user of the slot may leak into the new open.
+
+## Reading with an offset
+
+A read of `n` bytes at offset `off` in a 32-byte file can move at most `32 - off` bytes. Clamp, copy, advance:
+
+```text
+fd at offset 30, file_read(fd, buf, 5):
+    left = 32 - 30 = 2        n = min(5, 2) = 2
+    copy bytes 30, 31         offset becomes 32       returns 2   (a short read)
+
+same fd, file_read(fd, buf, 5):
+    left = 32 - 32 = 0        n = 0                   returns 0   (end of file)
 ```
 
-Reading never writes the file and never touches another descriptor's offset.
+As with pipes, a short read is not an error, and 0 means end of file. The difference is that a file at EOF never gets more data in this model, so there is no "try again" case.
 
-## The rules
+The offset is always between 0 and 32, because it only ever grows by at most `32 - offset`. That is the RAM-disk trick turned around: since `offset <= 32` is guaranteed, `32 - offset` cannot underflow, and nothing is ever added before it is checked. A zero-length read on a valid descriptor returns 0 and moves nothing.
 
-- `open` picks the **lowest** free slot, starts its offset at 0 and returns its number, or -1 if all four are in use.
-- `read(fd, dst, n)` returns the bytes transferred, which may be fewer than `n`: it stops at the end of the file. It advances only that descriptor's offset, by the amount actually read.
-- A zero-length read on a valid descriptor returns 0. A negative or too-large descriptor, or one that is not open, returns -1.
-- `close` returns 0 and frees the slot, or -1 for an invalid or closed descriptor (so closing twice fails the second time).
-- After `close(0)`, the next `open` returns 0 again, **and its offset starts from 0**, not where the old descriptor stopped. Whatever state a slot had must be reset when it is reused.
+## Validating descriptors
 
-## Where reviews like this go wrong
+The descriptor is an integer that came from a user program, so it must be checked before it is used as an array index:
 
-- Bounds-check the descriptor **before** indexing `fds[fd]`: `fd = -1` or `fd = 4` would read outside the array.
-- Clamp the length first: `n = min(n, 32 - offset)`. This is the RAM disk's `len <= size - offset` check in a new place, with the difference that here an over-long read is **shortened** (reads may be short) instead of rejected.
-- Advance the offset by the **actual** count, not the requested `n`.
+```c
+if (fd < 0 || fd >= 4 || !fds[fd].open)
+    return -1;                  /* EBADF in Unix */
+```
 
-## What real kernels add
+All three conditions matter. A negative `fd` would index before the array; `fd >= 4` past it; and a closed slot must be refused so that reading through a stale descriptor (one the program already closed) cannot quietly continue. `file_close` uses the same check, which also makes a double close return -1.
 
-Sharing: `dup` and `fork` make two descriptors point at the *same* open file description, so they share one offset, unlike two separate `open` calls here. They also check permissions, support writing and seeking, keep metadata and take locks. The table you are writing is the core that those features hang off.
+## A full trace
+
+```text
+files_init()                  file = 0..31, all slots closed
+x = file_open()     -> 0
+y = file_open()     -> 1
+file_read(x, a, 5)  -> 5      a = 0 1 2 3 4        fd 0 offset 5
+file_read(y, b, 3)  -> 3      b = 0 1 2            fd 1 offset 3 (independent)
+file_read(x, a, 40) -> 27     a = 5 .. 31          fd 0 offset 32
+file_read(x, a, 1)  -> 0      end of file
+file_close(y)       -> 0
+file_read(y, b, 1)  -> -1     closed descriptor
+file_close(y)       -> -1     already closed
+file_open()         -> 1      lowest free slot, offset 0 again
+```
 
 ## Your turn
 
-Implement `files_init`, `file_open`, `file_read` and `file_close`. The hidden tests open several descriptors, exhaust and reuse slots, and read through EOF.
+The file's 32 bytes and the descriptor table are in the starter. Implement the four functions. The tests open and close slots in different orders, read through EOF and use invalid descriptors.

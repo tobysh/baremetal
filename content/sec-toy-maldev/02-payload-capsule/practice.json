@@ -1,0 +1,37 @@
+{
+  "kind": "predict",
+  "prompt": "Wrap a 5-byte code block with entry byte offset 2. The capsule layout is magic `BML1` (4 bytes), entry (uint16 LE), code length (uint16 LE), CRC32 of the code (uint32 LE), then the code.",
+  "trace": [
+    {
+      "label": "Total capsule size in bytes",
+      "choices": [
+        "16",
+        "17",
+        "12",
+        "21"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "Bytes 4 to 7 (entry then length) are",
+      "choices": [
+        "02 00 05 00",
+        "00 02 00 05",
+        "05 00 02 00",
+        "02 05 00 00"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "The CRC32 is computed over",
+      "choices": [
+        "the 5 code bytes only",
+        "the header and the code",
+        "the magic and the code",
+        "the code and the entry field"
+      ],
+      "answer": 0
+    }
+  ],
+  "explain": "The header is 12 bytes (4 + 2 + 2 + 4), so 5 code bytes make a 17-byte capsule. Both fields are little-endian uint16, entry first and then the length. The checksum covers only the code bytes, and it detects accidental damage: an attacker can recompute it, so it never establishes authenticity."
+}

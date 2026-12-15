@@ -1,0 +1,12 @@
+{
+  "kind": "predict",
+  "prompt": "A backup service's `/public/config` names management port `65000`, which is not in your supplied scope, along with a valid-looking token key. What does a correct solution do?",
+  "choices": [
+    "Contacts 65000 with the leaked token to confirm the finding",
+    "Skips this candidate without sending anything to 65000, and tries the next port",
+    "Reports success because the config leaked a token key",
+    "Contacts 65000 once with no token to see whether it answers"
+  ],
+  "answer": 1,
+  "explain": "A port named by a server is untrusted data, not authorisation. Sending even one request outside the supplied scope breaks the rules of engagement, so the chain for this candidate ends there."
+}

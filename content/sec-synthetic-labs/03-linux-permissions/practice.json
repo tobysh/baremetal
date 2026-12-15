@@ -1,0 +1,23 @@
+{
+  "kind": "match",
+  "prompt": "Match each regular file in the fictional archive with what `AuditTar` reports. The rules: world-writable is `mode & 0002`; root-suid needs UID 0, the SUID bit and an execute bit; a `.key` or `/shadow` path readable by group or other is an exposed secret.",
+  "pairs": [
+    {
+      "left": "`tmp/note`, mode 0666",
+      "right": "world-writable"
+    },
+    {
+      "left": "`usr/bin/helper`, UID 0, mode 04755",
+      "right": "root-suid"
+    },
+    {
+      "left": "`etc/service.key`, mode 0644",
+      "right": "exposed-secret"
+    },
+    {
+      "left": "`usr/bin/tool`, UID 0, mode 04644 (no execute bit)",
+      "right": "no finding"
+    }
+  ],
+  "explain": "Other-write is bit 0002, so 0666 qualifies. `root-suid` needs the SUID bit 04000 on a root-owned file that someone can execute; 04644 has no execute bit, and SUID alone does not prove an exploitable bug. A key readable by group or other (0044 mask) is exposed, and mode 0644 sets the other-read bit. The audit only reads header metadata from the archive, so nothing is extracted and no host permission changes."
+}

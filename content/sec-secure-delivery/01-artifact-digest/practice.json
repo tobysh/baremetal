@@ -1,0 +1,12 @@
+{
+  "kind": "choice",
+  "prompt": "You download `app.bin` and its `app.bin.sha256` file from the same mirror, and the SHA-256 of the download equals the value in that file. What have you established?",
+  "choices": [
+    "The bytes are consistent with what that mirror published, nothing more.",
+    "The publisher released these exact bytes.",
+    "The program is safe to run.",
+    "The mirror has not been compromised."
+  ],
+  "answer": 0,
+  "explain": "A digest proves integrity only against an expected value that reached you by a channel you trust. When the expected value comes from the same server as the file, a compromised server simply serves a matching pair. The digest also says nothing about whether the program is safe: a digest of a bad program verifies perfectly. Authenticity needs a signature or a pinned, reviewed digest."
+}

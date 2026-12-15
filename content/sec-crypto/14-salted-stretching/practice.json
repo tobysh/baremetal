@@ -1,0 +1,23 @@
+{
+  "kind": "match",
+  "prompt": "Match each ingredient of password storage with what it does.",
+  "pairs": [
+    {
+      "left": "A per-user random salt",
+      "right": "Equal passwords give different hashes, and the attacker must work on each account separately"
+    },
+    {
+      "left": "An iteration count",
+      "right": "Makes every guess cost many hash steps, which an attacker doing billions of guesses pays for"
+    },
+    {
+      "left": "scrypt, Argon2 or PBKDF2 from a vetted library",
+      "right": "A reviewed construction whose stored parameters can be raised later"
+    },
+    {
+      "left": "Storing the salt beside the hash",
+      "right": "Fine: the salt is not a secret, it only forces per-account work"
+    }
+  ],
+  "explain": "One fast hash per password is only a little better than plain text: users sharing a password share a hash, and a precomputed table of common passwords cracks every account at once. A salt defeats that sharing and precomputation, iterations slow each guess (a login checks only one password and barely notices), and a purpose-built hash does both correctly with tuned parameters. The salt needs uniqueness, not secrecy."
+}

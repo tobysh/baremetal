@@ -1,0 +1,53 @@
+[
+  {
+    "kind": "predict",
+    "prompt": "Run `name_starts_with(name, prefix)` by hand: it compares character by character and returns 0 at the first difference.",
+    "trace": [
+      {
+        "label": "`name_starts_with(\"grace\", \"gr\")` returns",
+        "choices": [
+          "1",
+          "0"
+        ],
+        "answer": 0
+      },
+      {
+        "label": "`name_starts_with(\"grace\", \"gx\")` returns",
+        "choices": [
+          "1",
+          "0"
+        ],
+        "answer": 1
+      },
+      {
+        "label": "`name_starts_with(\"ada\", \"adam\")` returns (the name is shorter than the prefix)",
+        "choices": [
+          "1",
+          "0"
+        ],
+        "answer": 1
+      }
+    ],
+    "explain": "A prefix matches only if every prefix character equals the name's. For \"gx\" the second pair differs. For \"adam\", the name's terminator `'\\0'` is compared with `'m'` and differs, so a name shorter than the prefix never matches."
+  },
+  {
+    "kind": "choice",
+    "prompt": "Which statement turns the lowercase letter `name[0]` into its capital?",
+    "choices": [
+      "`name[0] = name[0] - 'a' + 'A';`",
+      "`name[0] = name[0] + 'A';`",
+      "`name[0] = 'A';`",
+      "`name[0] = name[0] * 2;`"
+    ],
+    "answer": 0,
+    "explain": "Subtracting `'a'` gives the letter's position (0 to 25) and adding `'A'` places it in the capitals. Letters are consecutive in both ranges, so the offset is preserved."
+  },
+  {
+    "kind": "typed",
+    "prompt": "`oldest_index` returns the index of the largest age. What does it return for ages `{31, 52, 45, 20}`? Type the number.",
+    "accepted": [
+      "1"
+    ],
+    "explain": "52 is the largest and sits at index 1. A maximum search that returns an index remembers the position of the best value, not the value itself."
+  }
+]

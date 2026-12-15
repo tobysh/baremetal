@@ -1,0 +1,34 @@
+[
+  {
+    "kind": "typed",
+    "prompt": "The students are `ada 91`, `grace 78`, `linus 91`. Which name is printed on the line starting `2.` after the stable ranking? Type the name.",
+    "accepted": [
+      "linus"
+    ],
+    "explain": "Ada and Linus tie on 91. A stable sort keeps them in input order, so Ada is 1, Linus is 2 and Grace is 3."
+  },
+  {
+    "kind": "predict",
+    "prompt": "What does `average: X.XX` show for the scores 91, 78 and 91?",
+    "choices": [
+      "average: 86.67",
+      "average: 86.00",
+      "average: 87.00",
+      "average: 86"
+    ],
+    "answer": 0,
+    "explain": "The total is 260 and 260 / 3 is 86.666..., printed with two decimals as 86.67. The division must be done in `double`: with integers it would give 86."
+  },
+  {
+    "kind": "choice",
+    "prompt": "In `scanf(\"%15s %d\", s.name, &s.score)`, what does the 15 do?",
+    "choices": [
+      "It stops `%s` from reading more than 15 characters into the name array",
+      "It reads exactly 15 characters",
+      "It sets the score's maximum to 15",
+      "It skips 15 characters of input"
+    ],
+    "answer": 0,
+    "explain": "`%s` alone keeps reading until whitespace and can run past the end of the array. The width caps it at 15 characters, leaving room for the terminator in a 16-byte array."
+  }
+]

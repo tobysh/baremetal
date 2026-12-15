@@ -1,0 +1,59 @@
+[
+  {
+    "kind": "choice",
+    "prompt": "How does a type become a `Shape` in Go?",
+    "choices": [
+      "It has all the methods of the interface, with no declaration needed",
+      "It writes `implements Shape`",
+      "It embeds `Shape` in its struct",
+      "It is registered with `RegisterShape`"
+    ],
+    "answer": 0,
+    "explain": "Interfaces are satisfied implicitly. If `Rect` has `Area() float64`, it is a `Shape`, and the interface can even be defined after the type."
+  },
+  {
+    "kind": "predict",
+    "prompt": "Single type assertions return a value and an `ok` flag.",
+    "code": "var s Shape = Circle{1}\n_, ok1 := s.(Rect)\ns = Rect{3, 4}\nr, ok2 := s.(Rect)",
+    "trace": [
+      {
+        "label": "`ok1` is",
+        "choices": [
+          "true",
+          "false"
+        ],
+        "answer": 1
+      },
+      {
+        "label": "`ok2` is",
+        "choices": [
+          "true",
+          "false"
+        ],
+        "answer": 0
+      },
+      {
+        "label": "`r.W` is",
+        "choices": [
+          "3",
+          "4",
+          "0"
+        ],
+        "answer": 0
+      }
+    ],
+    "explain": "`s.(Rect)` succeeds only if the interface currently holds a `Rect`. A circle fails with `ok == false` and no panic; with a rectangle you get the value back."
+  },
+  {
+    "kind": "choice",
+    "prompt": "A `*Rect` variable that is `nil` is stored in a `Shape`. Is the `Shape` `== nil`?",
+    "choices": [
+      "No, it holds a type (`*Rect`) with a nil value, so it is not nil",
+      "Yes, nil is nil",
+      "It does not compile",
+      "It depends on the size of `Rect`"
+    ],
+    "answer": 0,
+    "explain": "An interface is nil only when it has neither a type nor a value. This classic gotcha makes `if s != nil` pass and a later method call fail."
+  }
+]

@@ -1,0 +1,16 @@
+{
+  "kind": "choice",
+  "prompt": "After deleting a planted account, which checks together show it is really gone (select all that apply)?",
+  "choices": [
+    "`DELETE` returned a success status",
+    "`GET /accounts/all` no longer lists the name",
+    "Logging in again with the same credentials returns 401",
+    "The session token issued earlier no longer reads `/root/proof`"
+  ],
+  "answer": [
+    1,
+    2,
+    3
+  ],
+  "explain": "A delete status only says the request was accepted. Absence from the audit listing, a rejected fresh login and a revoked earlier session are the independent observations that show the account and its access are gone."
+}

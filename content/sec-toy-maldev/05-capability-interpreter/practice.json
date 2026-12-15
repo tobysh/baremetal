@@ -1,0 +1,17 @@
+{
+  "kind": "choice",
+  "prompt": "The program is `READ \"note\"; WAIT 2; EMIT \"done\"; HALT` (4 instructions, HALT included). Select every variation that makes `Run` fail and return an empty trace.",
+  "choices": [
+    "`maxOps` is 3",
+    "`caps` has no `note` key",
+    "`caps[\"note\"]` is the empty string",
+    "`maxTicks` is 2",
+    "The program reads `/etc/hosts` and `caps` has no such key"
+  ],
+  "answer": [
+    0,
+    1,
+    4
+  ],
+  "explain": "`maxOps` counts every instruction including HALT, so 3 is too few for 4. READ is valid syntax for any key, but only a key present in `caps` is authorised, and a path-like key is only a map key: the interpreter never opens a host file. A present key with an empty value is fine, and a total of 2 ticks does not exceed a budget of 2. On any failure there is no partial trace, which models a fail-closed boundary."
+}

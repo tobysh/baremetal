@@ -1,0 +1,16 @@
+{
+  "kind": "choice",
+  "prompt": "A strict base64url decoder uses only the 64-character alphabet (`-` and `_`, no `+` or `/`), allows no padding or whitespace, rejects a length of 1 mod 4, and requires the leftover bits after the last full byte to be zero. Which of these does it accept? Select all that apply.",
+  "choices": [
+    "`QQ`",
+    "`QR`",
+    "`QQ==`",
+    "`QUJD`",
+    "`Q`"
+  ],
+  "answer": [
+    0,
+    3
+  ],
+  "explain": "`QQ` decodes to `A` with zero leftover bits, and `QUJD` decodes to `ABC`. `QR` also decodes to `A`, but its stray low bits are set, so it is a second spelling of the same byte; accepting it lets a blocklist or cache key (which sees the text) disagree with the signature check (which sees the meaning). `QQ==` has padding, and a single character carries only six bits, so `Q` cannot be valid."
+}

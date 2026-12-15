@@ -28,6 +28,7 @@ export function SiteFooter() {
         <nav aria-label="Legal">
           <h2 className="font-medium">Legal</h2>
           <ul className="mt-3 space-y-2 text-muted">
+            <li><Link className="hover:text-text" href="/glossary">Glossary</Link></li>
             <li><Link className="hover:text-text" href="/terms">Terms of Service</Link></li>
             <li><Link className="hover:text-text" href="/privacy">Privacy Notice</Link></li>
             <li><Link className="hover:text-text" href="/cookies">Cookie Policy</Link></li>

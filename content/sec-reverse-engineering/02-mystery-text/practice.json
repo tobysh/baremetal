@@ -1,0 +1,23 @@
+{
+  "kind": "match",
+  "prompt": "Apply what the observations of `squeeze` showed: runs of 3 or more become the character plus the full count, shorter runs stay, and case matters. Match each input with its output.",
+  "pairs": [
+    {
+      "left": "kkkkkkkkkk (ten k's)",
+      "right": "k10"
+    },
+    {
+      "left": "AAAaaa",
+      "right": "A3a3"
+    },
+    {
+      "left": "ddeee",
+      "right": "dde3"
+    },
+    {
+      "left": "zz",
+      "right": "zz"
+    }
+  ],
+  "explain": "Ten k's make a run of 10, written in full as `k10` (never `k9k1`). `AAAaaa` is two separate runs of three because case matters. In `ddeee` the run of two d's is too short and stays, while the three e's become `e3`. A run of exactly two never changes, as `hello` and `aab` showed."
+}

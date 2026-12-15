@@ -1,0 +1,17 @@
+[
+  {
+    "name": "encoding only",
+    "stdin": "0 hi\n",
+    "expected": "6869\n"
+  },
+  {
+    "name": "with a key",
+    "stdin": "42 hello\n255 ABC\n",
+    "expected": "424f464645\nbebdbc\n"
+  },
+  {
+    "name": "same word, two keys",
+    "stdin": "1 secret\n2 secret\n",
+    "expected": "726462736475\n716761706776\n"
+  }
+]

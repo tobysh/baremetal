@@ -1,0 +1,46 @@
+{
+  "kind": "predict",
+  "prompt": "`copy_bytes(dst, cap, src, n)` must validate the whole request before writing anything and treat the data as raw bytes. `dst` holds `aa aa aa aa` and `cap` is 4. Evaluate each call.",
+  "trace": [
+    {
+      "label": "`src = 01 02 03 04 05`, `n = 5`: return value",
+      "choices": [
+        "0",
+        "1",
+        "4",
+        "5"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "After that call, `dst` is",
+      "choices": [
+        "aa aa aa aa",
+        "01 02 03 04",
+        "01 02 03 04 05",
+        "00 00 00 00"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "`src = 01 00 02`, `n = 3`, `cap` 4: bytes copied",
+      "choices": [
+        "3 (the zero is ordinary data)",
+        "1 (it stops at the zero)",
+        "0",
+        "4"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "`n = 0` with `dst` and `src` both NULL returns",
+      "choices": [
+        "1 (a successful no-op)",
+        "0",
+        "a crash"
+      ],
+      "answer": 0
+    }
+  ],
+  "explain": "A length is a claim, not proof of room: with `n = 5 > cap = 4` the whole request is rejected and nothing is written, so a failed call leaves `dst` untouched; it neither truncates nor copies and then checks. This is a byte copy, not a string copy, so an embedded zero is just data and all 3 bytes are copied. Zero length succeeds even with NULL pointers, while a nonempty request needs both pointers."
+}

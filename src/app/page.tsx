@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Fragment, type CSSProperties } from "react";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { JsonLd } from "@/components/json-ld";
@@ -78,8 +77,8 @@ async function HomeContent() {
         <Container className={`${W} relative grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[1.12fr_1fr] lg:gap-12 lg:py-24`}>
           <div>
             <p className="text-sm font-medium text-accent">Free · {lessonCount} hands-on lessons · C, Rust, Go, asm</p>
-            <h1 aria-label={SLOGAN.join(" ")} className="display mt-5 text-4xl font-bold leading-[1.06] sm:text-5xl lg:text-[3.1rem] xl:text-[3.5rem]">
-              <TypedSlogan />
+            <h1 className="display mt-5 text-4xl font-bold leading-[1.06] sm:text-5xl lg:text-[3.1rem] xl:text-[3.5rem]">
+              <Slogan />
             </h1>
             <p className="mt-5 max-w-xl text-lg text-muted">
               Write C, Rust, Go and assembly in your browser. Start with your first program and build up to your own HTTP server, with an AI tutor to help you reason through the hard parts.
@@ -199,36 +198,17 @@ async function HomeContent() {
 /** Shared inner width for the landing sections, a little wider than the default so the hero is not a narrow column. */
 const W = "max-w-7xl";
 
-const SLOGAN = ["Learn", "how", "computers", "really", "work."];
-const SLOGAN_ACCENT = "really";
-
-/** The headline, typed out by CSS (see .type-char). The h1 carries the plain sentence as its aria-label. */
-function TypedSlogan() {
-  let i = 0;
-  const total = SLOGAN.join(" ").length;
+/** The headline, complete from the first paint. The full stop is a block cursor (.slogan-cursor), blinking only when motion is welcome. */
+function Slogan() {
   return (
     <>
-      <span aria-hidden="true">
-        {SLOGAN.map((word, w) => {
-          if (w > 0) i++;
-          return (
-            <Fragment key={word}>
-              {w > 0 && (w === 3 ? <><span className="lg:hidden"> </span><br className="hidden lg:block" /></> : " ")}
-              <span className={`inline-block ${word === SLOGAN_ACCENT ? "text-accent" : ""}`}>
-                {[...word].map((ch) => {
-                  const index = i++;
-                  return <span key={index} className="type-char" data-last={index === total - 1 ? "" : undefined} style={{ "--i": index } as CSSProperties}>{ch}</span>;
-                })}
-              </span>
-            </Fragment>
-          );
-        })}
-      </span>
+      Learn how computers<span className="lg:hidden"> </span><br className="hidden lg:block" />
+      <span className="text-accent">really</span> work<span className="slogan-cursor">.</span>
     </>
   );
 }
 
-const DEMO_SECONDS = 12;
+const DEMO_SECONDS = 4;
 const demoPct = (t: number) => Math.round((t / DEMO_SECONDS) * 10000) / 100;
 
 /** Code lines for the demo. Each is [indent, parts]; a string is plain text, [text] is a keyword. */
@@ -245,29 +225,24 @@ const DEMO_CODE: Array<Array<string | [string]>> = [
 ];
 const DEMO_TESTS = ['reverse("hello") gives "olleh"', 'reverse("") leaves an empty string', 'reverse("ab") gives "ba"'];
 const DEMO_DESCRIPTION =
-  "Animated example of a lesson. Code for a function that reverses a string is typed into the editor, the Run button is pressed, and three tests appear one by one, all passing: 3 of 3 passed. With reduced motion the finished state is shown without animation.";
+  "Example of a lesson: code for a function that reverses a string in the editor, a Run button, and three passing tests: 3 of 3 passed.";
 
 /**
- * A looping write, Run, tests-pass demo in plain CSS (no JavaScript, no images). Each moving piece
- * gets its own generated keyframes so it can start at its own moment in one 12 s timeline. The
- * default styles are the finished frame, and the animation is only attached when motion is
- * welcome, so reduced-motion visitors see a static, complete picture. It plays once and
- * pauses under the pointer, then rests on the final frame.
+ * A write, Run, tests-pass picture in plain HTML and CSS (no JavaScript, no images). The code, the tests and the
+ * result are all there from the first paint, so nothing waits on an animation. When motion is welcome, one short
+ * pass (generated keyframes on a shared 4 s timeline) presses Run and then lights up each passing test and the result
+ * in turn; it plays once and pauses under the pointer. Reduced motion gets the same picture, still.
  */
 function RunDemo() {
-  const codeAt = (i: number) => 0.4 + i * 0.45;
-  const runAt = 5.2;
-  const testAt = (i: number) => 6.2 + i * 0.6;
-  const doneAt = 8.2;
-  const reveal = (t: number, d: number, hidden: string, shown: string) =>
-    `0%,${demoPct(t)}%{${hidden}}${demoPct(t + d)}%,100%{${shown}}`;
+  const runAt = 0.6;
+  const testAt = (i: number) => 1.2 + i * 0.4;
+  const doneAt = 2.4;
+  const flash = (name: string, t: number, tint: string) =>
+    `@keyframes ${name}{0%,${demoPct(t)}%{background-color:transparent}${demoPct(t + 0.12)}%{background-color:${tint}}${demoPct(t + 0.9)}%,100%{background-color:transparent}}`;
   const frames: string[] = [];
-  DEMO_CODE.forEach((_, i) => frames.push(`@keyframes demo-c${i}{${reveal(codeAt(i), 0.4, "clip-path:inset(0 100% 0 0)", "clip-path:inset(0 0 0 0)")}}`));
-  DEMO_TESTS.forEach((_, i) => frames.push(`@keyframes demo-t${i}{${reveal(testAt(i), 0.15, "opacity:0", "opacity:1")}}`));
-  frames.push(`@keyframes demo-done{${reveal(doneAt, 0.15, "opacity:0", "opacity:1")}}`);
-  frames.push(`@keyframes demo-run{0%,${demoPct(runAt)}%{background:var(--surface-2);transform:none}${demoPct(runAt + 0.15)}%{background:var(--accent);color:var(--accent-ink);transform:translateY(1px)}${demoPct(runAt + 0.9)}%,100%{background:var(--surface-2);color:var(--text);transform:none}}`);
-  frames.push(`@keyframes demo-ph{0%,${demoPct(runAt)}%{opacity:1}${demoPct(runAt + 0.15)}%,100%{opacity:0}}`);
-  frames.push(`@keyframes demo-reset{0%,95%{opacity:1}98%,99.9%{opacity:0}100%{opacity:1}}`);
+  DEMO_TESTS.forEach((_, i) => frames.push(flash(`demo-t${i}`, testAt(i), "var(--ok-soft)")));
+  frames.push(`@keyframes demo-done{0%,${demoPct(doneAt)}%{box-shadow:none}${demoPct(doneAt + 0.12)}%{box-shadow:inset 0 0 0 2px var(--ok)}${demoPct(doneAt + 1)}%,100%{box-shadow:none}}`);
+  frames.push(`@keyframes demo-run{0%,${demoPct(runAt)}%{background:var(--surface-2);color:var(--text);transform:none}${demoPct(runAt + 0.15)}%{background:var(--accent);color:var(--accent-ink);transform:translateY(1px)}${demoPct(runAt + 0.6)}%,100%{background:var(--surface-2);color:var(--text);transform:none}}`);
   return (
     <figure className="min-w-0">
     <div className="overflow-hidden panel shadow-2xl shadow-black/30 ring-1 ring-accent/10" role="img" aria-label={DEMO_DESCRIPTION}>
@@ -276,30 +251,27 @@ function RunDemo() {
         <div className="flex items-center gap-2 border-b border-border px-4 py-2.5 text-xs text-muted">
           <span className="font-mono">reverse.c</span>
           <span className="ml-auto hidden sm:inline">Example, not live</span>
-          <span className="demo-run ml-auto rounded-md border border-line-strong bg-surface-2 px-3 py-1 font-medium text-text sm:ml-3" style={{ animationName: "demo-run" }}>
+          <span className="demo-a ml-auto rounded-md border border-line-strong bg-surface-2 px-3 py-1 font-medium text-text sm:ml-3" style={{ animationName: "demo-run" }}>
             Run ▸
           </span>
         </div>
-        <div className="demo-reset" style={{ animationName: "demo-reset" }}>
-          <pre className="overflow-x-auto px-4 py-4 font-mono text-sm leading-7" style={{ background: "var(--code-bg)", color: "var(--code-text)" }}>
-            <code>
-              {DEMO_CODE.map((line, i) => (
-                <span key={i} className="demo-a block whitespace-pre" style={{ animationName: `demo-c${i}` }}>
-                  {line.map((part, k) => (typeof part === "string" ? part : <span key={k} style={{ color: i === 0 ? "var(--code-comment)" : part[0] === "void" || part[0] === "char" || part[0] === "size_t" ? "var(--code-type)" : "var(--code-keyword)" }}>{part[0]}</span>))}
-                  {"\u200b"}
-                </span>
-              ))}
-            </code>
-          </pre>
-          <div className="relative min-h-[8.5rem] space-y-1.5 border-t border-border px-4 py-3 font-mono text-[13px]">
-            <p className="demo-ph absolute opacity-0 inset-x-4 top-3 text-muted">Press Run to check the code against the tests.</p>
-            {DEMO_TESTS.map((t, i) => (
-              <p key={t} className="demo-a text-ok" style={{ animationName: `demo-t${i}` }}>✓ {t}</p>
+        <pre className="overflow-x-auto px-4 py-4 font-mono text-sm leading-7" style={{ background: "var(--code-bg)", color: "var(--code-text)" }}>
+          <code>
+            {DEMO_CODE.map((line, i) => (
+              <span key={i} className="block whitespace-pre">
+                {line.map((part, k) => (typeof part === "string" ? part : <span key={k} style={{ color: i === 0 ? "var(--code-comment)" : part[0] === "void" || part[0] === "char" || part[0] === "size_t" ? "var(--code-type)" : "var(--code-keyword)" }}>{part[0]}</span>))}
+                {"\u200b"}
+              </span>
             ))}
-          </div>
-          <div className="demo-a border-t border-border bg-surface-2 px-4 py-3 text-sm font-medium text-ok" style={{ animationName: "demo-done" }}>
-            3 of 3 tests passed
-          </div>
+          </code>
+        </pre>
+        <div className="space-y-1 border-t border-border px-2 py-2.5 font-mono text-[13px]">
+          {DEMO_TESTS.map((t, i) => (
+            <p key={t} className="demo-a rounded px-2 py-0.5 text-ok" style={{ animationName: `demo-t${i}` }}>✓ {t}</p>
+          ))}
+        </div>
+        <div className="demo-a border-t border-border bg-surface-2 px-4 py-3 text-sm font-medium text-ok" style={{ animationName: "demo-done" }}>
+          3 of 3 tests passed
         </div>
       </div>
     </div>

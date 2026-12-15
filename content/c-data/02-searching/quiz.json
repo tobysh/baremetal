@@ -1,0 +1,56 @@
+[
+  {
+    "kind": "predict",
+    "prompt": "Follow these two searches. The array is `{4, 9, 7, 9}` and `n` is 4.",
+    "code": "int a[4] = {4, 9, 7, 9};\nint r1 = index_of(a, 4, 9);\nint r2 = index_of(a, 4, 3);\nint r3 = all_positive(a, 0);",
+    "trace": [
+      {
+        "label": "`r1` holds",
+        "choices": [
+          "1",
+          "3",
+          "-1"
+        ],
+        "answer": 0
+      },
+      {
+        "label": "`r2` holds",
+        "choices": [
+          "0",
+          "-1",
+          "4"
+        ],
+        "answer": 1
+      },
+      {
+        "label": "`r3` holds (an empty array, `n` is 0)",
+        "choices": [
+          "0",
+          "1",
+          "-1"
+        ],
+        "answer": 1
+      }
+    ],
+    "explain": "`index_of` returns at the first match, index 1, and never looks at the second 9. The loop finishes without a match for 3, so it returns -1. With `n` equal to 0 the loop body never runs, and no element breaks the rule, so `all_positive` answers 1."
+  },
+  {
+    "kind": "choice",
+    "prompt": "Why do searching functions return `-1` for \"not found\"?",
+    "choices": [
+      "-1 can never be a valid index, so it cannot be confused with a real answer",
+      "C requires every search to return a negative number",
+      "`-1` makes the loop stop early",
+      "an array index of -1 is the last element"
+    ],
+    "answer": 0,
+    "explain": "Valid indexes run from 0 upwards, so a negative number is free to mean \"nothing here\". Callers check for it before using the result as an index."
+  },
+  {
+    "kind": "bug",
+    "prompt": "`all_positive` should return 1 only if every element is above zero. Which line is wrong?",
+    "code": "int all_positive(int a[], int n) {\n    for (int i = 0; i < n; i++) {\n        if (a[i] > 0) return 1;\n    }\n    return 0;\n}",
+    "bugLine": 3,
+    "explain": "For \"is it true for everything\" one counterexample settles it, not one example. Returning 1 at the first positive value ignores the rest. The test should be `a[i] <= 0` returning 0, with 1 only after the loop finishes."
+  }
+]

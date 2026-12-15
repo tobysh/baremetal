@@ -65,3 +65,10 @@ test("loader keeps absent sidecars compatible, validates published metadata and 
     assert.deepEqual(inspect(), [], "draft courses remain excluded before lesson loading");
   } finally { rmSync(scratch, { recursive: true, force: true }); }
 });
+
+test("every suggested lesson exists", async () => {
+  const { getTracks } = await import("../../src/lib/curriculum/index");
+  const lessons = getTracks().flatMap((t) => t.lessons.map((l) => ({ id: `${t.slug}/${l.slug}`, helpful: l.learning?.helpful ?? [] })));
+  const ids = new Set(lessons.map((l) => l.id));
+  for (const l of lessons) for (const h of l.helpful) assert.ok(ids.has(h.lesson) && h.lesson !== l.id, `${l.id}: ${h.lesson}`);
+});

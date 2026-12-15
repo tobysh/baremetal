@@ -1,0 +1,93 @@
+[
+  {
+    "kind": "predict",
+    "prompt": "Turn the text `\"472\"` into a number, one digit at a time: `value = value * 10 + digit`.",
+    "code": "int value = 0;\nvalue = value * 10 + ('4' - '0');\nvalue = value * 10 + ('7' - '0');\nvalue = value * 10 + ('2' - '0');",
+    "trace": [
+      {
+        "label": "`'7' - '0'` is the number",
+        "choices": [
+          "7",
+          "55",
+          "48"
+        ],
+        "answer": 0
+      },
+      {
+        "label": "After line 2, `value` is",
+        "choices": [
+          "4",
+          "40",
+          "44"
+        ],
+        "answer": 0
+      },
+      {
+        "label": "After line 3, `value` is",
+        "choices": [
+          "11",
+          "47",
+          "74"
+        ],
+        "answer": 1
+      },
+      {
+        "label": "After line 4, `value` is",
+        "choices": [
+          "472",
+          "479",
+          "247"
+        ],
+        "answer": 0
+      }
+    ],
+    "explain": "The digit characters have consecutive codes, so subtracting `'0'` gives the digit's value. Each new digit pushes the earlier ones up one decimal place: 4, then 47, then 472."
+  },
+  {
+    "kind": "predict",
+    "prompt": "Turn 305 back into digits with `n % 10` and `n / 10`.",
+    "code": "int n = 305;\nint d1 = n % 10;\nn = n / 10;\nint d2 = n % 10;",
+    "trace": [
+      {
+        "label": "`d1` holds",
+        "choices": [
+          "3",
+          "5",
+          "0"
+        ],
+        "answer": 1
+      },
+      {
+        "label": "After line 3, `n` holds",
+        "choices": [
+          "30",
+          "5",
+          "300"
+        ],
+        "answer": 0
+      },
+      {
+        "label": "`d2` holds",
+        "choices": [
+          "0",
+          "3",
+          "5"
+        ],
+        "answer": 0
+      }
+    ],
+    "explain": "`n % 10` is the last digit and `n / 10` drops it. The digits therefore come out backwards (5, 0, 3), which is why the buffer is reversed afterwards."
+  },
+  {
+    "kind": "choice",
+    "prompt": "Why does `int_to_text` need special handling for 0?",
+    "choices": [
+      "A loop of `while (n > 0)` runs zero times, so nothing would be written",
+      "0 has no digits",
+      "`0 % 10` is undefined",
+      "zero has no sign"
+    ],
+    "answer": 0,
+    "explain": "The digit loop only runs while there are digits left to peel off. For 0 it never starts, leaving an empty string instead of \"0\", so zero is handled before the loop."
+  }
+]

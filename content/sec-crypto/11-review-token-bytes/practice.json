@@ -1,0 +1,47 @@
+{
+  "kind": "predict",
+  "prompt": "The expected token is the two bytes `0xAB 0xCD`. A presented token is hex text; the check needs exactly two digits per expected byte (upper or lower case), rejects invalid text, then compares the decoded bytes. Does each presented token match?",
+  "trace": [
+    {
+      "label": "`abcd`",
+      "choices": [
+        "match",
+        "no match"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "`ABCD`",
+      "choices": [
+        "match",
+        "no match"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "`abc` (3 digits)",
+      "choices": [
+        "match",
+        "no match"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "`abcg`",
+      "choices": [
+        "match",
+        "no match"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "`abce`",
+      "choices": [
+        "match",
+        "no match"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "Hex digits are case-insensitive spellings of the same bytes, so `abcd` and `ABCD` both decode to `AB CD`. A wrong length or a non-hex digit such as `g` is rejected immediately, which is fine because the syntax and length are public. `abce` is well formed but decodes to different bytes, so it fails the full-scan comparison. Encoding changes representation, not secrecy: nothing here adds authenticity."
+}

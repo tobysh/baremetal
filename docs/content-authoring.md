@@ -19,6 +19,7 @@ content/
                             — or —  driver.c (C/assembly; external transcript verdict, see below)
       challenge.md          optional harder variant (see below)
       challenge-starter.<ext>, challenge-solution.<ext>, challenge-tests.<ext> | challenge-cases.json
+  paths.json                the recommended long courses, built from core tracks (see "Recommended long courses")
   legal/                    Terms, Privacy and Cookie notices (rendered at /terms, /privacy, /cookies)
   .lesson-ids.json          snapshot of published lesson ids (see "Stable ids")
 ```
@@ -37,14 +38,48 @@ The `//` comments below are explanatory only; real JSON can't contain them.
   "level": "Beginner",          // Beginner | Intermediate | Advanced
   "language": "c",              // c | rust | go | asm | kernel
   "path": "c",                  // start | c | rust | go | low | security  (src/lib/curriculum/paths.ts)
-  "order": 1,                   // position within the path
+  "order": 1,                   // position within the path; unique per path, and a prerequisite in the same path must have a lower order
+  "core": true,                 // optional; a chapter of a recommended long course (content/paths.json); everything else is a specialist course
   "prerequisite": "c-data",     // optional track slug; recommendations and the course map use it
   "outcomes": ["Concrete things a learner can do after finishing."],
   "draft": true                 // optional; hides the whole course (see "Drafts")
 }
 ```
 
-The track slug is the folder name. `npm run verify:content` validates prerequisites (missing slugs and cycles fail).
+The track slug is the folder name (`path` is reserved: it is the `/learn/path/<course>` route). `npm run verify:content` validates prerequisites (missing slugs and cycles fail).
+
+## Recommended long courses (`content/paths.json`)
+
+The catalogue at `/learn` opens on a few long courses, one per path, and lists the rest as specialist courses. A long course owns no lessons: its chapters are existing core tracks, in order, so lesson ids, lesson URLs and progress are those of the tracks, and a pass counts in both places. Each course has a page at `/learn/path/<id>` with combined progress and a Continue button, and each chapter's track page says "Part N of <course>".
+
+```jsonc
+{
+  "courses": [
+    {
+      "id": "rust",                       // URL segment, lowercase kebab-case
+      "path": "rust",                     // a path id from paths.ts
+      "title": "Rust: Ownership to Fearless Concurrency",
+      "summary": "One or two sentences (card text and meta description).",
+      "description": "A paragraph for the course page.",
+      "outcomes": ["Concrete things a learner can do after finishing."],
+      "prerequisite": "c-memory",         // optional track slug, shown as advice before the course starts
+      "chapters": [
+        { "track": "first-steps", "optional": true },   // offered to beginners, not counted in totals or progress
+        { "track": "rust-foundations" },
+        { "track": "rust-traits" }
+      ]
+    }
+  ]
+}
+```
+
+Rules, checked when the curriculum loads (so `npm run dev`, `verify:content` and `check:learning` all fail on a mistake):
+
+- Every chapter must be a track with `"core": true`, and every core track must be a required (non-optional) chapter of exactly one course. Making a track core therefore means adding it to a course here, and the reverse.
+- Chapters from the same path must follow their `order`. A chapter whose track is a draft is skipped; an unknown slug is an error.
+- Required chapters are numbered from 1; an optional chapter is shown as "Before you start (optional)".
+- After a learner finishes a required chapter, the recommendation is the course's next unfinished chapter (`nextCourse` in `src/lib/learning.ts`), not the next specialist course in the path. After the last chapter it falls back to the path's next course whose prerequisite is done.
+- On a long-course page a chapter whose track `prerequisite` is outside the earlier chapters (for example the kernel chapter needing Systems Programming in C) shows it as "Best after ...".
 
 ## `lesson.md`
 
@@ -119,6 +154,8 @@ educational quality or learning outcomes.
 ## `task.md` and `hints.md`
 
 `task.md` states exactly what to write: function signatures, input and output formats, edge cases the tests will exercise. Everything the hidden tests demand must be derivable from the task.
+
+The task strip above the editor shows the task's first paragraph and, when that paragraph ends in a colon, the block it introduces if it is short (a code block of up to 8 lines, up to 4 list items, at most 280 characters); the rest is behind "Full task". In a `mode: stdout` lesson, a fenced block right after a sentence that ends in a colon and mentions printing or output is also shown as "Expected output" in the Output panel, next to what Run printed. So open with the objective, and put a short expected output right after an introducing colon.
 
 `hints.md` needs **at least two hints**, ordered from a nudge to nearly the answer, separated by a line containing only `===`. They are served one at a time through `/api/hint`. Hints should not paste the full solution.
 
@@ -250,7 +287,7 @@ A trace label may start with the register or stack slot it fills in square brack
 
 Rules: a distractor must not equal a correct line; `answers` must be drawn from `tokens` (one token per slot); `answer` and `bugLine` must be in range. For parsons and blanks the assembled source is also what the lesson's hidden tests run against: `verify:content` requires the canonical answer to pass them, every distractor (inserted after the first line) to fail, and a reversed order to fail. A learner's non-canonical arrangement is accepted if it passes the same tests. Stdout lessons that use `set` variables need the variables to survive in the assembled source. Set `"runTests": false` for a fragment that cannot run on its own.
 
-In the lesson workspace a lesson with `practice.json` gets a "Practice (tap & drag)" tab beside "Code"; the editor stays mounted behind it. `PracticePanel` (`src/components/practice/practice-panel.tsx`) shows the prompt, the practice XP against the full task's XP, the Check button (it posts to `/api/practice`), feedback and the reward. Each kind is a component registered in `src/components/practice/registry.ts` (`practiceKinds`), receiving `KindProps` from `types.ts` and reporting its current submission through `onAnswer`. Parsons: tap a line to add it, drag the grip or press and hold a line to reorder, or use the Move up / Move down / Remove buttons (Alt+Arrow also moves the focused line). Blanks: tap a blank then a piece, tap pieces to fill the next blank, tap a filled blank to clear it, or drag a piece onto a blank. Authors: keep each line short (the board scrolls sideways on phones) and give blanks at most a handful of slots.
+In the lesson workspace a lesson with `practice.json` gets a "Practice" tab beside "Code"; the editor stays mounted behind it. `PracticePanel` (`src/components/practice/practice-panel.tsx`) shows the prompt, the practice XP against the full task's XP, the Check button (it posts to `/api/practice`), feedback and the reward. Each kind is a component registered in `src/components/practice/registry.ts` (`practiceKinds`), receiving `KindProps` from `types.ts` and reporting its current submission through `onAnswer`. Parsons: tap a line to add it, drag the grip or press and hold a line to reorder, or use the Move up / Move down / Remove buttons (Alt+Arrow also moves the focused line). Blanks: tap a blank then a piece, tap pieces to fill the next blank, tap a filled blank to clear it, or drag a piece onto a blank. Authors: keep each line short (the board scrolls sideways on phones) and give blanks at most a handful of slots.
 
 ### Review questions (`quiz.json`)
 
@@ -300,7 +337,7 @@ Security lessons use **synthetic data and simulated systems only**: fictional ta
 npm run verify:content -- <track>   # every solution passes; every starter compiles but fails; summaries ≤ 160 chars; ≥ 2 hints; ids unique
 npm run verify:content              # the whole curriculum (needs gcc, rustc, go, bubblewrap, qemu-system-x86_64)
 npm run check:ids                   # no published id disappeared
-npm run check:learning              # prerequisites and recommendations still resolve
+npm run check:learning              # prerequisites, recommendations and long courses still resolve
 npm run check:curriculum            # draft isolation and strict loading
 ```
 
@@ -363,3 +400,21 @@ Lessons refer to these by name and link the first lesson that introduces each. D
 - Include a public example the learner can actually run (a `main` that exercises the function) so they can explore before testing.
 - Check that new exercises don't need toolchain features the runner lacks. For example, C cannot be linked into Rust or Go lessons today ([language-interop-feasibility.md](language-interop-feasibility.md)).
 - Record the limits of any simulation: a model demonstrates its stated model, not a real system.
+
+## Glossary
+
+The first use of each term in `src/lib/glossary.ts` is linked automatically in a lesson's body and task, to the term's page at `/glossary/<id>` (opened in a new tab), so don't add those links by hand. When a lesson introduces a technical term that isn't listed, add it there with a plain one-line `definition`, a `category` (one of `CATEGORIES` in the same file), and, if one exists, the `lesson` that teaches it. Give ambiguous words a `tracks` list.
+
+Every term also needs a full explanation in `content/glossary/<id>.md`, written as a short lecture: an opening that says what it is and why it matters, then `##` sections such as how it works, a worked example with code, common mistakes, and where it comes up in the courses. Start the file with frontmatter listing at least two related term ids:
+
+```markdown
+---
+related: stack, heap, pointer
+---
+```
+
+Don't use a `#` heading (the page supplies the `<h1>`). Other terms in the explanation are linked automatically. `/glossary` lists every term with search, category and course filters; the courses a term "comes up in" are worked out from where lessons use it. `npm run check:glossary` (also run by `npm run test:unit`) fails if a term has no explanation, an explanation is under 250 words, a related term or linked lesson doesn't exist, or a file has no matching term.
+
+## Helpful before this lesson
+
+Add `helpful` to a lesson's `learning.json` to suggest up to three lessons to read first: `[{ "lesson": "track/slug", "why": "few words" }]`. They appear in a collapsed section on the lesson page and lock nothing. Choose lessons this one really depends on, not every lesson that shares a term.

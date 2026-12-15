@@ -1,0 +1,32 @@
+{
+  "kind": "predict",
+  "prompt": "Lines are `TS DST USER SRC RESULT`, in time order. A source with 5 or more `FAIL` events is a guessing source; its suspected success is its first `OK` after the fifth failure.\n\n1. `10 web01 root ws-9 FAIL`\n2. `11 web01 admin ws-9 FAIL`\n3. `12 web01 guest ws-9 FAIL`\n4. `13 web01 test ws-9 FAIL`\n5. `14 web01 oracle ws-9 OK`\n6. `15 web01 deploy ws-9 FAIL`\n7. `16 web01 svc ws-9 OK`\n8. `17 web01 bob ws-3 FAIL`",
+  "trace": [
+    {
+      "label": "Is `ws-9` a guessing source?",
+      "choices": [
+        "yes",
+        "no"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "Which line is the suspected success for `ws-9`?",
+      "choices": [
+        "line 5",
+        "line 7",
+        "line 8"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "Is `ws-3` a guessing source?",
+      "choices": [
+        "yes",
+        "no"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "`ws-9` has five failures (lines 1 to 4 and 6). The `OK` on line 5 came after only four failures, so it does not count; the first `OK` after the fifth failure is line 7. `ws-3` has a single failure. Even so, the log only shows that failures were followed by a success, which a forgetful user also produces, so a write-up should say what happened, never why."
+}

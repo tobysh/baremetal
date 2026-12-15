@@ -1,0 +1,35 @@
+[
+  {
+    "kind": "typed",
+    "prompt": "What is `total`? Type the number.",
+    "code": "let total: i32 = (1..=4).map(|x| x * x).filter(|&x| x > 4).sum();",
+    "accepted": [
+      "25"
+    ],
+    "explain": "`(1..=4)` gives 1 to 4, `map` squares them to 1, 4, 9, 16, and `filter` keeps those above 4: 9 and 16. Their sum is 25. Nothing runs until `sum` consumes the iterator."
+  },
+  {
+    "kind": "choice",
+    "prompt": "After `for x in v { }` where `v` is a `Vec`, why can't you use `v` again?",
+    "choices": [
+      "The loop moved the vector; use `for x in &v` to borrow",
+      "The loop emptied it",
+      "`v` is now a slice",
+      "Vectors are single-use"
+    ],
+    "answer": 0,
+    "explain": "`for x in v` takes ownership. `for x in &v` borrows each element."
+  },
+  {
+    "kind": "predict",
+    "prompt": "What does `first(&[])` return, given `fn first(v: &[i32]) -> Option<i32> { if v.is_empty() { None } else { Some(v[0]) } }`?",
+    "choices": [
+      "None",
+      "Some(0)",
+      "a panic",
+      "-1"
+    ],
+    "answer": 0,
+    "explain": "Rust uses `Option` for a value that might not exist instead of `NULL` or `-1`, and the caller must handle `None`."
+  }
+]

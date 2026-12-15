@@ -1,0 +1,19 @@
+{
+  "kind": "choice",
+  "prompt": "Which statements match the current guidance this lesson teaches for password policies? Select all that apply.",
+  "choices": [
+    "Length matters most: a longer password is harder to guess than a short one with a few symbols",
+    "Block passwords that appear in breach lists and common-word lists",
+    "Check the policy only in the browser, which saves server work",
+    "Tell a rejected user which rule failed",
+    "Store only a salted slow hash of the accepted password",
+    "Require one uppercase letter and one symbol instead of a minimum length"
+  ],
+  "answer": [
+    0,
+    1,
+    3,
+    4
+  ],
+  "explain": "Length first, plus blocking known-breached and common passwords, helps more than complicated composition rules. Rules should be explainable, so a rejected user is told which one failed. The server must enforce the policy because a browser check can be skipped, and it stores only a salted slow hash, never the password. Composition rules in place of length are weak guidance."
+}

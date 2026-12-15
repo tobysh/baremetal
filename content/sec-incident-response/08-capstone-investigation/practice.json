@@ -1,0 +1,12 @@
+{
+  "kind": "choice",
+  "prompt": "A successful login for `kim` from 203.0.113.9 happens at 10:10:00Z. Failures from that same IP: 09:59:59Z, 10:00:00Z, 10:04:00Z, 10:08:00Z and `2026-03-04T11:09:00+01:00`. Another IP also fails at 10:05:00Z. The rule needs 5 failures from the same IP in `[t-600, t)`. Is there an `initial-access` finding?",
+  "choices": [
+    "No, only 4 failures from that IP fall in the window",
+    "Yes, all 5 failures count",
+    "Yes, 6 failures count including the other IP",
+    "No, a failure from another IP resets the count"
+  ],
+  "answer": 0,
+  "explain": "The window is `[t-600, t)` = [10:00:00Z, 10:10:00Z). 09:59:59Z is one second too early. 10:00:00Z is inside, because the start is inclusive, and `11:09:00+01:00` is 10:09:00Z, so it counts after the offset is applied. That makes 4 in-window failures from the right IP; the other IP's failure is irrelevant and does not reset anything. Four is below the threshold, so reporting a breach would be inventing one. Applying criteria exactly, with offsets and boundaries, is what the capstone tests."
+}

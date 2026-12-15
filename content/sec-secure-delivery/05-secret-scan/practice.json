@@ -1,0 +1,17 @@
+{
+  "kind": "choice",
+  "prompt": "Which of these lines would the scanner report? Select all that apply. Values are invented. Reporting needs a value of at least 8 bytes with at least 6 distinct bytes that is not a placeholder, or a `stk_live_`/`stk_test_` token with exactly 24 characters.",
+  "choices": [
+    "password = \"changeme-123456\"",
+    "token: ${CI_TOKEN}",
+    "api_key = \"Zx81kPq9\"",
+    "secret=aaaaaaaa",
+    "deploy: stk_live_abcdefghijklmnopqrstuvwx",
+    "password=short1"
+  ],
+  "answer": [
+    2,
+    4
+  ],
+  "explain": "`Zx81kPq9` is 8 bytes with 8 distinct values, so it is reported. The token line has `stk_live_` followed by exactly 24 letters. `changeme-123456` contains `changeme` and `${CI_TOKEN}` starts with `${`, so both are placeholders. `aaaaaaaa` has only one distinct byte, and `short1` is shorter than 8 bytes. The finding itself carries only a redacted preview and a fingerprint, never the secret, so the report does not leak it again."
+}

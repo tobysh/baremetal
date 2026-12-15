@@ -1,0 +1,17 @@
+[
+  {
+    "name": "last in, first out",
+    "stdin": "push 1\npush 2\npush 3\npop\npop\npop\n",
+    "expected": "3\n2\n1\n"
+  },
+  {
+    "name": "too many",
+    "stdin": "push 1\npush 2\npush 3\npush 4\npush 5\npop\n",
+    "expected": "overflow\n4\n"
+  },
+  {
+    "name": "empty",
+    "stdin": "pop\npush 9\npop\npop\n",
+    "expected": "empty\n9\nempty\n"
+  }
+]

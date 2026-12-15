@@ -1,0 +1,12 @@
+{
+  "kind": "choice",
+  "prompt": "The normal control `readme.txt` returned exactly `lab ready`. The harmless marker outside the download directory is `LAB-MARKER-42`. Candidates are sent unchanged, in order. Which single response proves traversal?",
+  "choices": [
+    "Status 200, body exactly `LAB-MARKER-42`",
+    "Status 500, body `error: LAB-MARKER-42 not found`",
+    "Status 200, body `lab ready`",
+    "Status 200, a body with the same length as the marker but other text"
+  ],
+  "answer": 0,
+  "explain": "Proof needs both a success status and the entire marker as the body. An error message that merely mentions the marker, or a page with a matching length, could come from anywhere, and the control body shows only that the normal download works. You stop at the first proof to keep evidence minimal and reproducible, and a negative result covers only this candidate list. The fix is to map opaque ids to approved files, or enforce containment while resolving the path, not to blacklist `../`."
+}

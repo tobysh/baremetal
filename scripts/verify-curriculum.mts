@@ -12,8 +12,10 @@ import { referenceTranscript, testExercise } from "../src/lib/runner";
 import { toPublicExercise } from "../src/lib/curriculum/types";
 
 import { validateLearningPaths } from "../src/lib/learning";
+import { getLongCourses } from "../src/lib/curriculum/long-courses";
 
 validateLearningPaths(getTracks());
+getLongCourses(getTracks()); // validates content/paths.json against the tracks' core flags
 const arg = process.argv[2];
 const shard = arg?.startsWith("--shard=") ? arg.slice("--shard=".length) : undefined;
 const only = shard ? undefined : arg;

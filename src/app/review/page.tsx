@@ -50,7 +50,7 @@ async function Cards() {
     });
   if (cards.length === 0) {
     return (
-      <div className="panel mt-6 p-6">
+      <div className="mt-6">
         <p className="font-medium">Nothing is due.</p>
         <p className="mt-1 text-sm text-muted">Reviews appear here a few days after you pass a lesson.</p>
         <Link href="/dashboard" className="mt-4 inline-flex min-h-11 items-center rounded-lg border border-line-strong px-4 text-sm font-medium hover:bg-surface-2">Back to your dashboard</Link>

@@ -1,0 +1,21 @@
+{
+  "kind": "blanks",
+  "prompt": "Rebuild `mix` from the listing: the state starts at the decimal constant, is rotated left by 5, xored with the byte, multiplied, and finally folded with a logical shift right.",
+  "template": "uint32_t h = {{0}};\nfor (size_t i = 0; i < n; i++) {\n    h = {{1}};\n    h ^= p[i];\n    h *= 625341585u;\n}\nreturn h ^ ({{2}});",
+  "tokens": [
+    "524114809u",
+    "625341585u",
+    "(h << 5) | (h >> 27)",
+    "(h << 5) | (h >> 5)",
+    "h << 5",
+    "h >> 15",
+    "h >> 17"
+  ],
+  "answers": [
+    "524114809u",
+    "(h << 5) | (h >> 27)",
+    "h >> 15"
+  ],
+  "runTests": false,
+  "explain": "`rol edx, 5` is a rotate: the five bits shifted out at the top come back in at the bottom, so it is `(h << 5) | (h >> 27)` (27 = 32 - 5), not a plain shift. The initial `mov edx, 524114809` is the starting state, and `shr eax, 15` is a logical shift that is xored back into the value at the end. The 32-bit multiply wraps, exactly what `uint32_t` does."
+}

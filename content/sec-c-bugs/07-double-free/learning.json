@@ -1,0 +1,8 @@
+{
+  "helpful": [
+    {
+      "lesson": "c-memory/heap-memory",
+      "why": "malloc and free"
+    }
+  ]
+}

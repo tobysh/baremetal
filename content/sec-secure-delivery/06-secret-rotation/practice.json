@@ -1,0 +1,41 @@
+{
+  "kind": "predict",
+  "prompt": "Grace period is 100 ticks. At t=0 `secret1` is added as version 1; at t=50 `secret2` is rotated in as version 2, so version 1 stays valid until 150 (exclusive). Evaluate the calls in this order.",
+  "trace": [
+    {
+      "label": "`Check(secret1, 149)` returns",
+      "choices": [
+        "(1, true)",
+        "(0, false)"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "`Check(secret1, 150)` returns",
+      "choices": [
+        "(1, true)",
+        "(0, false)"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "After `Revoke(2)` at t=160, `Check(secret2, 160)` returns",
+      "choices": [
+        "(2, true)",
+        "(0, false)"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "`Rotate(secret1, 200)` (re-adopting the old value) returns",
+      "choices": [
+        "version 3 is created",
+        "ErrReuse",
+        "ErrWeak",
+        "ErrClock"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "A rotated-out version is valid while `now < end`, so it still works at 149 and is dead at 150. Revocation is the emergency button: version 2 stops working immediately, grace or no grace, and the ring has no valid current secret until the next rotation. Re-adopting any earlier value, even an expired or revoked one, is `ErrReuse`, because a leaked value must never become valid again."
+}

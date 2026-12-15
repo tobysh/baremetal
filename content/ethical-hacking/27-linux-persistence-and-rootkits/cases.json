@@ -1,0 +1,17 @@
+[
+  {
+    "name": "new entry",
+    "stdin": "B cron.d/backup /usr/bin/backup\nC cron.d/backup /usr/bin/backup\nC systemd/updater /tmp/.u\n",
+    "expected": "added systemd/updater\n"
+  },
+  {
+    "name": "changed and removed",
+    "stdin": "B bashrc alias\nB unit/sync /usr/bin/sync\nC bashrc /tmp/x\n",
+    "expected": "changed bashrc\nremoved unit/sync\n"
+  },
+  {
+    "name": "same",
+    "stdin": "B a x\nC a x\n",
+    "expected": "no changes\n"
+  }
+]

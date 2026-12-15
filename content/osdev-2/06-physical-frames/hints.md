@@ -1,5 +1,15 @@
-The whole pool is one `uint64_t`: bit `i` is frame `i`, which lives at `BASE + 4096 * i`. `frame_take` scans `i` from 0 to 63 for a clear bit, sets it, and returns that address. If every bit is set it returns 0.
+Treat `used` as 64 independent yes/no answers. Every operation is one of three bit operations on bit `i`: test it with `used & (1ULL << i)`, set it with `|=`, clear it with `&= ~`. The work is in deciding *which* `i` is safe to touch.
 ===
-`frame_reserve(first, count)`: do nothing when `first >= 64`; otherwise clamp `count` to `64 - first` *before* you compute `first + count`, so the sum can never wrap. Then set each bit with `used |= 1ULL << i`. Setting a bit twice is harmless, which is what makes reserve idempotent.
+In `frame_reserve`, the dangerous expression is `first + count`. Both are `unsigned`, so the sum can wrap around to a small number and your loop runs zero times. Decide whether `first` is inside the pool before doing any arithmetic with `count`.
 ===
-`frame_release(addr)`: reject `addr < BASE`, an address at or beyond `BASE + 64 * 4096`, and any `(addr - BASE) % 4096 != 0`, and only then compute the index. Return -1 without changes if that bit is already clear; otherwise clear it with `used &= ~(1ULL << i)` and return 0. Test release of a free frame, of a misaligned address, and a double release.
+Once `first < 64` is known, `64 - first` cannot underflow, and comparing `count > 64 - first` tells you whether the range runs off the end. Shrink `count` to fit; after that, `first + count <= 64` and the loop bound is safe.
+===
+For `frame_release`, check in the order that keeps every later step well defined. A similar pattern on a different structure:
+
+```c
+/* slot table of 16 entries, 32 bytes each, starting at TABLE */
+if (p < TABLE || p >= TABLE + 16 * 32) return -1;   /* range first */
+if ((p - TABLE) % 32) return -1;                    /* then alignment */
+unsigned i = (p - TABLE) / 32;                      /* only now an index */
+if (!in_use[i]) return -1;                          /* then state */
+```

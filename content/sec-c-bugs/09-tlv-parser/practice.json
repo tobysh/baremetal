@@ -1,0 +1,7 @@
+{
+  "kind": "bug",
+  "prompt": "A record is a type byte, a 2-byte big-endian length and the value. Before using the announced length `l`, the parser must compare it with the bytes that really remain after the header. Tap the line whose check is wrong.",
+  "code": "size_t pos = 0;\nwhile (pos < len) {\n    if (len - pos < 3) return -1;\n    size_t l = ((size_t)buf[pos + 1] << 8) | buf[pos + 2];\n    if (3 + l > len) return -1;\n    if (buf[pos] == type) { *off = pos + 3; *vlen = l; return 1; }\n    pos += 3 + l;\n}\nreturn 0;\n",
+  "bugLine": 5,
+  "explain": "`3 + l > len` compares against the whole buffer length instead of what is left after `pos`, so a record near the end can announce a value that runs past the buffer and the parser still reports it (or skips beyond the end). The check must use the remaining bytes, by subtraction on values already known to be in range: `l > len - pos - 3`."
+}

@@ -1,3 +1,4 @@
+import { longCourseOf } from "./curriculum/long-courses";
 import type { Lesson, Track } from "./curriculum/types";
 
 export type LearningProgress = { exerciseId: string; status: string; updatedAt: Date };
@@ -19,8 +20,17 @@ export function courseComplete(track: Track, progress: ReadonlyMap<string, Learn
   return track.lessons.length > 0 && !unfinishedLesson(track, progress);
 }
 
-/** Prerequisites are advice, never access restrictions. Catalogue order breaks ties. */
+/**
+ * A required chapter of a long course (content/paths.json) is followed by the next unfinished chapter of that course.
+ * Otherwise, and after a long course's last chapter, the next course in the same path whose prerequisite is done.
+ * Prerequisites are advice, never access restrictions. Catalogue order breaks ties.
+ */
 export function nextCourse(tracks: Track[], current: Track, progress: ReadonlyMap<string, LearningProgress>) {
+  const owner = longCourseOf(current.slug, tracks);
+  if (owner) {
+    const later = owner.course.chapters.slice(owner.index + 1).find((c) => !c.optional && c.track.lessons.length && !courseComplete(c.track, progress));
+    if (later) return later.track;
+  }
   const path = current.slug === "first-steps" ? "c" : current.path;
   const bySlug = new Map(tracks.map((track) => [track.slug, track]));
   return tracks.find((track) => {
@@ -59,6 +69,14 @@ export function recommendLearning(tracks: Track[], progress: ReadonlyMap<string,
 
 export function validateLearningPaths(tracks: Track[]) {
   const bySlug = new Map(tracks.map((track) => [track.slug, track]));
+  const positions = new Map<string, string>();
+  for (const track of tracks) {
+    const key = `${track.path}:${track.order}`;
+    if (positions.has(key)) throw new Error(`${track.slug}: order ${track.order} in path "${track.path}" is already used by ${positions.get(key)}; orders must be unique within a path`);
+    positions.set(key, track.slug);
+    const prerequisite = track.prerequisite ? bySlug.get(track.prerequisite) : undefined;
+    if (prerequisite && prerequisite.path === track.path && prerequisite.order >= track.order) throw new Error(`${track.slug}: its prerequisite ${prerequisite.slug} must come earlier in path "${track.path}" (order ${prerequisite.order} is not below ${track.order})`);
+  }
   for (const track of tracks) {
     if (!Array.isArray(track.outcomes) || !track.outcomes.length || track.outcomes.some((value) => typeof value !== "string" || !value.trim())) throw new Error(`${track.slug}: needs authored course outcomes`);
     const seen = new Set<string>();

@@ -1,0 +1,39 @@
+{
+  "kind": "predict",
+  "prompt": "A `BCFG` reader supports versions 1 and 2. Tags below 0x80 that it does not know are critical, tags at 0x80 or above are ignorable, and tags 4 (Allow) and 5 (token) exist only in version 2. What happens in each case?",
+  "trace": [
+    {
+      "label": "Unknown tag 0x90 with a 2-byte value inside a record",
+      "choices": [
+        "skipped, decoding continues",
+        "whole record rejected"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "Unknown tag 0x07 with a 1-byte value",
+      "choices": [
+        "skipped, decoding continues",
+        "whole record rejected"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "Tag 5 (token) inside a version-1 record",
+      "choices": [
+        "skipped, decoding continues",
+        "whole record rejected"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "`Encode` of a Config with no Allow list and no Token writes version",
+      "choices": [
+        "1",
+        "2"
+      ],
+      "answer": 0
+    }
+  ],
+  "explain": "A reader cannot know what an unknown low tag means, so it must reject the record, while a high tag promises that skipping it is safe (the same idea as PNG chunks and TLS extensions). A tag introduced in version 2 is unknown to version 1, so it is rejected there. The writer emits the lowest version that can express the Config, so a plain Config stays at version 1. Reversible encoding of a token is still no protection, so `Describe` must never print it."
+}

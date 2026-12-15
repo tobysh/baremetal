@@ -1,59 +1,85 @@
 ---
 title: Spinlocks and Interrupt State
 summary: Protect a critical section with an atomic lock and restore the caller’s interrupt state.
-minutes: 35
+minutes: 45
 difficulty: medium
 tags: kernel, systems
 id: osdev-2/spinlocks
 mode: harness
 ---
-Once the kernel can be interrupted (the timer from the preemption lesson fires at any moment) and can run on more than one CPU, two pieces of code can reach the same data at the same time. A **lock** makes the shared update happen one at a time. In a kernel the cheapest lock is a **spinlock**: if it is taken, you loop until it is free instead of going to sleep.
+The frame bitmap, the heap's descriptor list and every wait queue are **shared state**: more than one flow of control can reach them. On a single CPU those flows are the running task and whatever interrupts it. On a multiprocessor they are also other CPUs, running kernel code at the very same moment. A **spinlock** is the kernel's basic tool for making a short stretch of code (a **critical section**) run by one flow at a time. This lesson builds one and, just as importantly, gets its interaction with interrupts right.
 
-## Why one lock needs two protections
+## Why `held = 1` is not a lock
 
-There are two different ways to be interrupted in the middle of a critical section, and they need different cures.
-
-**Another CPU.** CPU 1 holds the lock; CPU 2 wants it. CPU 2 spins until CPU 1 releases it. This needs an **atomic** operation, because "read the lock, see it free, then write it as taken" is a race when two CPUs do it together: both could see it free.
-
-**An interrupt on the same CPU.** The CPU holds the lock, a timer interrupt arrives, and the handler wants the same lock. The handler spins, but the code that would release the lock is the very code it interrupted, which cannot run until the handler returns. The CPU is **deadlocked with itself**. The cure is to disable local interrupts (`cli`) before taking the lock.
-
-Neither cure replaces the other: `cli` does nothing about other CPUs, and the atomic does nothing about interrupts on the same CPU.
-
-## Taking and releasing the lock
-
-The lock word is `held`, 0 for free and 1 for taken. Acquire is an atomic exchange that writes 1 and returns the **old** value:
+The obvious lock is broken:
 
 ```c
-while (__atomic_exchange_n(&l->held, 1, __ATOMIC_ACQUIRE)) pause;
+while (l->held)      /* 1. wait until it is free */
+    ;
+l->held = 1;         /* 2. take it */
 ```
 
-If the old value was 0 you took the lock; if it was 1 someone else has it, so try again. The `pause` instruction tells the CPU this is a spin loop, which saves power and helps hyperthreaded cores. Release is a plain atomic store of 0 with release ordering.
+Two CPUs can both execute step 1, both see 0, and both execute step 2. Each believes it owns the lock. The test and the set must be **one indivisible operation**. x86 provides it as `xchg`: swap a register with memory, atomically, with the bus (or cache line) locked for the duration. GCC exposes it as a builtin:
 
-**Memory ordering.** CPUs and compilers may reorder memory accesses. *Acquire* ordering keeps the critical section's reads and writes from moving **before** the lock is taken; *release* ordering keeps them from moving **after** it is dropped. Together they guarantee the next CPU to take the lock sees everything the previous one wrote.
-
-## Saving the interrupt state
-
-A critical section may itself be entered from a place where interrupts were already off (an interrupt handler, or another locked region). If unlock always executed `sti`, it would wrongly turn interrupts back on there. So the pair works like this:
-
-```
-flags = lock_irqsave(l);     // save RFLAGS, cli, then take the lock
-...                          // critical section
-unlock_irqrestore(l, flags); // drop the lock, then sti only if IF was set in flags
+```c
+int old = __atomic_exchange_n(&l->held, 1, __ATOMIC_ACQUIRE);
+/* old == 0: it was free and now it is ours.
+   old == 1: someone else holds it; we wrote 1 over a 1, which changes nothing. */
 ```
 
-Bit 9 of RFLAGS (`0x200`) is the interrupt-enable flag, IF. Because each call restores what it saved, the pairs **nest** correctly:
+Spinning on that exchange until it returns 0 is a correct lock. Inside the loop, the `pause` instruction tells the CPU this is a spin-wait: it saves power and avoids a costly pipeline flush when the lock is finally released.
 
-| caller's IF on entry | after unlock |
-|---|---|
-| 1 (enabled) | 1: interrupts back on |
-| 0 (disabled) | 0: still off |
+## Ordering: acquire and release
 
-Two ordering rules follow. On the way in, disable interrupts **before** trying the lock. On the way out, release the lock **before** restoring interrupts; the other order lets an interrupt arrive while the lock is still held, which is the deadlock again.
+Compilers and CPUs reorder memory accesses when they think nobody can tell. A lock is precisely the place where somebody can tell. Two guarantees are needed:
 
-## Limits of the design
+```text
+lock:      exchange (ACQUIRE)  --+   no read or write of the protected data
+           ... critical section ...   may move above the acquire
+unlock:    store 0  (RELEASE)  --+   or below the release
+```
 
-Keep critical sections short and never sleep while holding a spinlock, since a sleeping holder makes every waiter burn CPU. This lock is unfair: whichever CPU wins the exchange gets it, so one CPU can starve another, and real kernels use ticket or queue locks for that. The caller never takes the same lock twice, because a spinlock is not recursive and would deadlock on itself.
+`__ATOMIC_ACQUIRE` on the exchange stops the critical section's accesses from being hoisted before the lock is taken. `__ATOMIC_RELEASE` on the unlocking store makes every write in the critical section visible before other CPUs can see the lock as free. Unlock with `__atomic_store_n(&l->held, 0, __ATOMIC_RELEASE)`, not a plain assignment, which the compiler may move or merge.
+
+## The single-CPU deadlock
+
+Now the part that is specific to kernels. Suppose task code takes the lock protecting a wait queue, and while it holds it, the timer interrupt fires. The interrupt handler wants to wake a task, so it takes the same lock:
+
+```text
+task:       lock(&q_lock)          held = 1
+            ... editing the queue ...
+  IRQ  -->  timer handler:
+            lock(&q_lock)          spins: held is 1
+                                   the holder is the task we interrupted,
+                                   and it cannot run until we return
+            spins forever
+```
+
+Nobody else can release the lock: its owner is suspended underneath the handler on the same CPU. The machine hangs. The fix is to make sure that interrupts **cannot** arrive on this CPU while it holds a lock that an interrupt handler also takes. So the lock function disables interrupts (`cli`) **before** it acquires the lock, and the unlock function re-enables them **after** releasing it.
+
+Note what this does and does not do. `cli` affects only the local CPU. It prevents the self-deadlock above, but another CPU can still race for the lock, so the atomic exchange is still essential. The two mechanisms solve two different problems.
+
+Order matters in both directions. If `lock` took the lock first and then executed `cli`, an interrupt could arrive in between, inside the window the whole design exists to close. If `unlock` executed `sti` before releasing the lock, a pending interrupt would be delivered at once and its handler would spin on the still-held lock.
+
+## Restore, don't enable
+
+The tempting unlock ends with `sti`. That is a bug whenever the caller had interrupts **off** to begin with: an interrupt handler that takes a lock, or code that holds two locks.
+
+```text
+outer = lock_irqsave(&a)      IF was 1 -> saved, now 0
+inner = lock_irqsave(&b)      IF was 0 -> saved, still 0
+unlock_irqrestore(&b, inner)  must leave IF = 0: we still hold a!
+unlock_irqrestore(&a, outer)  IF back to 1
+```
+
+So `lock_irqsave` returns the flags **as they were on entry** and `unlock_irqrestore` restores exactly that state. The interrupt flag, IF, is bit 9 (`0x200`) of RFLAGS. The starter's `irq_save` reads RFLAGS with `pushfq; popq` and then executes `cli`; `irq_restore` executes `sti` only if bit 9 was set in the saved value. These are the same helpers as in the preemption lesson; your job is to put them around the lock in the right order. Linux names this pair `spin_lock_irqsave` and `spin_unlock_irqrestore`.
+
+## Rules of thumb
+
+- Keep critical sections short. Other CPUs burn cycles spinning, and interrupts on this one are delayed.
+- Never sleep while holding a spinlock. A sleeping holder means everyone else spins until it is scheduled again.
+- Locks are not recursive. Taking a lock you already hold spins forever; the tests never do that.
 
 ## Your turn
 
-Implement `lock_irqsave` and `unlock_irqrestore` with the supplied helpers `irq_save` and `irq_restore`. The tests read the real interrupt flag before and after, and the uncontended path avoids timing.
+`irq_save` and `irq_restore` are provided. Write `lock_irqsave` and `unlock_irqrestore`. The tests check the lock word and the real IF bit of the CPU after every step, with interrupts initially on and initially off, and with two nested locks. They never contend, so nothing depends on timing.

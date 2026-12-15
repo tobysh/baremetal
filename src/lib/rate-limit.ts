@@ -1,5 +1,5 @@
 import "server-only";
-import { isIP } from "node:net";
+import { isIP, isIPv4, isIPv6 } from "node:net";
 import { randomBytes } from "node:crypto";
 import { getDb } from "./db";
 
@@ -54,7 +54,34 @@ export function clientIp(headers: Headers): string {
   // A chain shorter than the configured hop count means the proxy contract is
   // broken (or the request skipped the proxy). Never fall back to chain[0]: that
   // entry is client-controlled.
-  return chain[chain.length - hops] ?? UNKNOWN_IP;
+  const ip = chain[chain.length - hops];
+  return ip ? ipNetwork(ip) : UNKNOWN_IP;
+}
+
+/**
+ * The unit every per-IP limit counts in. IPv4 stays one address; IPv6 becomes its /64, because one home or
+ * server is normally given a whole /64 and could otherwise take a fresh address (and a fresh allowance)
+ * for every request. IPv4-mapped IPv6 is read as the IPv4 address it carries.
+ */
+export function ipNetwork(raw: string): string {
+  let ip = raw.trim().toLowerCase();
+  const bracketed = /^\[([^\]]+)\](?::\d+)?$/.exec(ip);
+  if (bracketed) ip = bracketed[1];
+  ip = ip.replace(/%.*$/, "");
+  if (isIPv4(ip)) return ip;
+  if (!isIPv6(ip)) return UNKNOWN_IP;
+  const mapped = /^(?:0{0,4}:){0,5}(?:0{0,4}:)?ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(ip.replace(/^::/, "0:"));
+  if (mapped && isIPv4(mapped[1])) return mapped[1];
+  const tail = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(ip);
+  if (tail) {
+    const [a, b, c, d] = tail.slice(1).map(Number);
+    ip = ip.slice(0, tail.index) + ((a << 8) | b).toString(16) + ":" + ((c << 8) | d).toString(16);
+  }
+  const [head, rest] = ip.split("::");
+  const left = head ? head.split(":") : [];
+  const right = rest === undefined ? [] : rest ? rest.split(":") : [];
+  const groups = rest === undefined ? left : [...left, ...Array(8 - left.length - right.length).fill("0"), ...right];
+  return `${groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(":")}::/64`;
 }
 
 /**
@@ -74,6 +101,7 @@ export function ipLimit(ip: string, limit: number): number {
  */
 export function ipBucket(ip: string): string {
   if (ip === UNKNOWN_IP) return ip;
+  if (ip.endsWith("/64") && isIPv6(ip.slice(0, -3))) return ip;
   const family = isIP(ip);
   if (family === 4) return ip;
   if (family !== 6 || ip.includes("%")) return UNKNOWN_IP;

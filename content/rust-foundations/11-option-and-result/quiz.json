@@ -1,0 +1,61 @@
+[
+  {
+    "kind": "predict",
+    "prompt": "Follow the `Option`.",
+    "code": "let n: Option<i32> = Some(4);\nlet doubled = n.map(|x| x * 2);\nlet value = doubled.unwrap_or(0);\nlet none: Option<i32> = None;\nlet other = none.map(|x| x * 2);",
+    "trace": [
+      {
+        "label": "`doubled` is",
+        "choices": [
+          "Some(8)",
+          "8",
+          "None"
+        ],
+        "answer": 0
+      },
+      {
+        "label": "`value` is",
+        "choices": [
+          "8",
+          "0",
+          "Some(8)"
+        ],
+        "answer": 0
+      },
+      {
+        "label": "`other` is",
+        "choices": [
+          "None",
+          "Some(0)",
+          "0"
+        ],
+        "answer": 0
+      }
+    ],
+    "explain": "`map` applies the closure only when there is a value and keeps `None` as it is. `unwrap_or` then yields the inside or a default."
+  },
+  {
+    "kind": "choice",
+    "prompt": "What is `\"x\".parse::<i32>()`?",
+    "choices": [
+      "An `Err(ParseIntError)`",
+      "`None`",
+      "0",
+      "A panic"
+    ],
+    "answer": 0,
+    "explain": "Parsing can fail, so it returns a `Result`. `Ok(42)` for \"42\" and an `Err` for text that is not a number."
+  },
+  {
+    "kind": "choice",
+    "prompt": "What does `opt.unwrap()` do when `opt` is `None`?",
+    "choices": [
+      "Panics",
+      "Returns 0",
+      "Returns `None`",
+      "Does nothing"
+    ],
+    "answer": 0,
+    "explain": "`unwrap` gives the inside or crashes the thread. Handle the other case in real code."
+  }
+]

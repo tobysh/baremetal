@@ -1,0 +1,34 @@
+[
+  {
+    "kind": "typed",
+    "prompt": "The two-index reversal swaps pairs while `left < right`. How many swaps does it make on a string of 7 characters? Type the number.",
+    "accepted": [
+      "3"
+    ],
+    "explain": "The pairs are (0, 6), (1, 5) and (2, 4). The middle character at index 3 stays put."
+  },
+  {
+    "kind": "choice",
+    "prompt": "Why can you reverse `char good[] = \"hello\";` but not `const char *bad = \"hello\";`?",
+    "choices": [
+      "A string literal lives in read-only memory, while the array holds its own writable copy",
+      "`const` strings are always empty",
+      "Pointers cannot be indexed",
+      "Arrays are faster to write to"
+    ],
+    "answer": 0,
+    "explain": "`char good[]` copies the text into an array you own. `bad` points straight at the literal in read-only memory, and writing there is undefined behaviour that usually crashes."
+  },
+  {
+    "kind": "predict",
+    "prompt": "`size_t len = 0;` What is `len - 1`?",
+    "choices": [
+      "-1",
+      "a gigantic number",
+      "0",
+      "a compile error"
+    ],
+    "answer": 1,
+    "explain": "`size_t` is unsigned and cannot go below zero, so 0 - 1 wraps around to the largest possible value. That is why the empty string is handled before subtracting."
+  }
+]

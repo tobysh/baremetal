@@ -31,6 +31,8 @@ cleanup() {
 trap cleanup EXIT
 
 export MONGODB_URI="${MONGODB_URI:-mongodb://127.0.0.1:27017}"
+# The local mongod from `npm run db` has no auth; production refuses that unless told this is a throwaway database.
+export MONGODB_ALLOW_UNAUTHENTICATED=1
 export MONGODB_DB="${MONGODB_DB:-bm_prod_local}"
 [ "$MONGODB_DB" != baremetal ] || { echo "refusing to use the dev database" >&2; exit 2; }
 export NEXT_PUBLIC_SITE_URL="https://localhost:$PORT"

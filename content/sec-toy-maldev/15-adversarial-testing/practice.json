@@ -1,0 +1,23 @@
+{
+  "kind": "match",
+  "prompt": "Match each practice from the lesson with the reason it is used.",
+  "pairs": [
+    {
+      "left": "Derive each case's random seed from the test name and index",
+      "right": "a failure can be reproduced exactly"
+    },
+    {
+      "left": "Change the code, then recompute the length field and CRC32",
+      "right": "the mutant gets past the outer checks and reaches deeper loader code"
+    },
+    {
+      "left": "Flip random bits anywhere in the capsule",
+      "right": "most mutants die at the magic or checksum check"
+    },
+    {
+      "left": "Repeatedly remove chunks of a failing input while it still fails",
+      "right": "a small 1-minimal input that is easy to reason about"
+    }
+  ],
+  "explain": "A seed taken from the clock would make a CI failure impossible to replay. Blind bit flips mostly fail the first checks, so a good generator also makes consistent-header mutants; that is the same reason CRC32 is no defence, since anyone can recompute it. Delta-debugging style reduction ends with an input where removing any single byte makes the failure disappear (1-minimal), not necessarily the smallest possible."
+}

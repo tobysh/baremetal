@@ -5,44 +5,51 @@ minutes: 40
 difficulty: medium
 id: go-query-execution/group-aggregate
 ---
-`SELECT key, COUNT(*), COUNT(value), SUM(value) FROM t GROUP BY key` collapses many rows into one result row per distinct key. It looks simple, and NULL changes the rules in three places.
+Aggregation collapses many rows into one row per **group**. `SELECT k, COUNT(*), COUNT(v), SUM(v) FROM t GROUP BY k` splits the input by the value of `k`, then folds each group into running totals. The operator is *blocking*: it cannot emit a group until it has seen every row, because a later row may still belong to it. Here it takes a whole slice, which is the same thing after the child has been drained.
 
-## NULL in the key: one shared group
+## Two different NULL rules
 
-In SQL, `NULL = NULL` is not true (it is unknown), so two NULL keys are never "equal" in a comparison. `GROUP BY` is the exception: it treats all NULL keys as **one group**. If your code stores keys in a Go map, a `Value{N, Valid}` struct has a trap: two NULL keys with different leftover `N` fields are different map keys. **Normalise a NULL key** (set `N` to zero) before using it as a map key.
+NULL shows up in two places and SQL treats them differently:
 
-## NULL in the value: skipped by COUNT(value) and SUM
+- **NULL as a group key.** `NULL = NULL` is Unknown in a filter, but `GROUP BY` asks a different question, "are these two keys not distinct?", and the answer for two NULLs is yes. All NULL keys land in **one** group.
+- **NULL as an aggregated value.** Aggregates skip NULLs. `COUNT(*)` counts rows, `COUNT(v)` counts rows whose `v` is not NULL, and `SUM(v)` adds only the non-NULL values. If a group has *no* non-NULL values, `SUM` is **NULL**, not 0. `SUM` of `5` and `-5` is a real, valid `0`.
 
-- `COUNT(*)` counts every row in the group.
-- `COUNT(value)` counts only rows whose value is not NULL.
-- `SUM(value)` adds only the non-NULL values, and when there are **none** the result is **NULL, not 0**. Zero would claim "we added up some numbers and got nothing", while NULL says "there was nothing to add". The `Sum.Valid` field carries that difference.
+## Worked example
 
-## A worked example
-
-Rows as `(key, value)`:
-
+```text
+input (k, v)        output: k     COUNT(*)  COUNT(v)  SUM(v)
+(a, 1)                      a     2         1         1
+(a, NULL)                   NULL  2         1         5
+(NULL, 5)                   b     1         0         NULL
+(NULL, NULL)
+(b, NULL)
 ```
-(1, 7)   (NULL, 2)   (1, NULL)   (NULL, 3)   (2, NULL)
+
+Groups appear in order of first appearance: `a`, `NULL`, `b`. No sorting is needed, and the output is deterministic.
+
+## The shape of the code
+
+A slice keeps the order and a map finds the group quickly:
+
+```go
+index := map[Value]int{}   // key -> position in out
+out := []Group{}
+for _, r := range rows {
+    i, seen := index[r.Key]
+    if !seen {
+        i = len(out)
+        index[r.Key] = i
+        out = append(out, Group{Key: r.Key})
+    }
+    // update out[i] ...
+}
 ```
 
-Groups appear in order of first appearance: key 1, then NULL, then key 2.
+## Pitfalls
 
-| Key | Rows | Count | Sum |
-|---|---|---|---|
-| 1 | 2 | 1 | 7 |
-| NULL | 2 | 2 | 5 |
-| 2 | 1 | 0 | NULL |
+- A `Value` has two fields. `Value{N: 7, Valid: false}` and `Value{N: 0, Valid: false}` are different map keys even though both are NULL. Normalise a NULL key (set `N` to 0) **before** the lookup, and store the normalised key in the output.
+- Do not confuse NULL with zero. The key `0` and a NULL key are different groups, and `Sum` must not become valid just because a row exists; it becomes valid only when a non-NULL value is added.
+- `Rows` and `Count` differ exactly by the NULL values. Track both.
+- Appending to the slice may move it, so take `&out[i]` only after the append, or index by position each time.
 
-Key 2 has one row but no usable value, so its sum is NULL, not 0. Empty input produces no groups at all, and not one group with zero rows: `SELECT COUNT(*) FROM t` without a `GROUP BY` returns a row of zero, but a grouped query over nothing returns nothing.
-
-## Keeping the output deterministic
-
-A Go map iterates in random order, so you cannot build the result by ranging over it. Keep an ordered slice of groups and a map from key to **slice position**: look the key up, append a new group the first time you see it, then update the group in place. Real databases usually hash-aggregate and then sort, or sort first and aggregate runs. This model fixes "first seen" so tests are exact.
-
-## What the model skips
-
-Values are signed 64-bit integers and the inputs are guaranteed not to overflow (real systems must decide what `SUM` does on overflow). There is no `AVG`, `MIN`/`MAX`, `HAVING`, or `DISTINCT` aggregate, and everything lives in memory. A real executor also has to spill to disk when the number of groups exceeds memory.
-
-## Your turn
-
-Implement `Aggregate(rows) []Group`. Run the starter for the public example, then check yourself against the table above, including the all-NULL-value group. Do not mutate the input.
+This model uses signed 64-bit integers and the inputs never overflow.

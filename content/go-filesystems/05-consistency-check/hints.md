@@ -1,5 +1,7 @@
-Validate the geometry before you index anything: `len(im.Used) == im.NBlocks` and `0 <= im.DataStart <= im.NBlocks`. If it fails, return a report with only `BadGeometry` set.
+Count first, classify second. Make `counts := make([]int, NBlocks)` and add one for every pointer that lies in `[DataStart, NBlocks)`. Pointers outside that range never index `counts`; they go into `Invalid`.
 ===
-Make `counts := make([]int, NBlocks)`. Loop over every pointer in every inode: if it is below `DataStart` or at or above `NBlocks`, append it to `Invalid` (every occurrence); otherwise `counts[b]++`. Sort `Invalid` at the end.
+Validate geometry at the very top: `NBlocks < 0`, `DataStart < 0`, `DataStart > NBlocks`, or `len(Used) != NBlocks` all return `Report{BadGeometry: true}`. Do this before `make([]int, NBlocks)`, which would panic on a negative size.
 ===
-Then loop `b` from `DataStart` to `NBlocks`. Orphan is `counts[b] == 0 && Used[b]`, Dangling is `counts[b] > 0 && !Used[b]`, Duplicate is `counts[b] > 1`. Going in ascending order gives you sorted, unique lists for free. Do not look at `Used` for blocks below `DataStart`.
+Then loop `b` over `DataStart .. NBlocks-1` once and append to `Orphan`, `Dangling` and `Duplicate` as the three conditions allow. Because you walk upward, those lists come out ascending and unique without any sorting. Only `Invalid` needs `sort.Ints`.
+===
+Watch the edge cases the tests use: a pointer repeated inside one inode is two references (a Duplicate), an invalid pointer repeated twice appears twice in `Invalid`, and a block can be Dangling and Duplicate at the same time.

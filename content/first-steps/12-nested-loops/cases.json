@@ -2,5 +2,29 @@
   {
     "name": "prints the triangle and the table",
     "expected": "*\n**\n***\n****\n1 2 3\n2 4 6\n3 6 9\n"
+  },
+  {
+    "name": "one row and a 1 by 1 table",
+    "set": {
+      "rows": "1",
+      "size": "1"
+    },
+    "expected": "*\n1\n"
+  },
+  {
+    "name": "taller triangle, 4 by 4 table",
+    "set": {
+      "rows": "6",
+      "size": "4"
+    },
+    "expected": "*\n**\n***\n****\n*****\n******\n1 2 3 4\n2 4 6 8\n3 6 9 12\n4 8 12 16\n"
+  },
+  {
+    "name": "empty triangle and table",
+    "set": {
+      "rows": "0",
+      "size": "0"
+    },
+    "expected": ""
   }
 ]

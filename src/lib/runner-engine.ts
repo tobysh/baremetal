@@ -6,7 +6,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import type { Writable } from "node:stream";
-import { mkdtemp, mkdir, rm, writeFile, readdir, readFile } from "node:fs/promises";
+import { chmod, mkdtemp, rm, writeFile, readdir, readFile } from "node:fs/promises";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { tmpdir, homedir, userInfo } from "node:os";
 import path from "node:path";
@@ -81,15 +81,10 @@ export { RunnerBusyError } from "./runner-protocol";
 import { RunnerBusyError } from "./runner-protocol";
 import type { RunResult, TestResult, TestCaseResult } from "./runner-types";
 export type { RunResult, TestResult, TestCaseResult } from "./runner-types";
-/** Waiters allowed per pool, and how long one may wait. The defaults suit one small host; raise both with the slot counts. */
-const boundedEnv = (name: string, fallback: number, min: number, max: number) => {
-  const n = Number(process.env[name]);
-  return Number.isInteger(n) && n >= min && n <= max ? n : fallback;
-};
-const MAX_QUEUED = boundedEnv("RUNNER_MAX_QUEUED", 24, 1, 1000);
-const QUEUE_TIMEOUT_MS = boundedEnv("RUNNER_QUEUE_TIMEOUT_MS", 30_000, 1000, 120_000);
+const MAX_QUEUED = 24;
+const QUEUE_TIMEOUT_MS = 30_000;
 type Owner = { key: string; kind: "user" | "ip" };
-const requestContext = new AsyncLocalStorage<{ signal: AbortSignal; owner?: Owner; /** Slots this request has already used. */ steps: number }>();
+const requestContext = new AsyncLocalStorage<{ signal: AbortSignal; owner?: Owner; steps: number }>();
 const inFlight = new Map<string, number>();
 
 /** Count queued and running requests per account and network, independently. */
@@ -118,7 +113,7 @@ export async function withRunnerRequest<T>(keys: string[], signal: AbortSignal, 
   }
 }
 
-type Waiter = { grant: () => void; owner?: Owner; /** The request already finished a step (for example its compile), so it is waiting for its next one. */ continuing?: boolean };
+type Waiter = { grant: () => void; owner?: Owner; continuing?: boolean };
 type Pool = (typeof POOLS)[keyof typeof POOLS];
 export const runnerStatus = () => ({
   active: POOLS.compile.active + POOLS.run.active,
@@ -136,7 +131,6 @@ const compileStarts = new Map<string, number[]>();
 let serveClock = 0;
 const lastServed = new Map<string, number>();
 const holds = new Map<string, number>();
-/** Lower is served first. A request partway through (compiled, now waiting to run) goes ahead of new ones: it has already paid for its compile, and re-queueing it behind them wastes that work. */
 const servedOf = (owner?: Owner, continuing?: boolean) => (continuing ? -1 : owner ? lastServed.get(owner.key) ?? 0 : 0);
 const poolKey = (pool: Pool, owner: Owner) => `${pool === POOLS.compile ? "c" : "r"}:${owner.key}`;
 const mayHold = (pool: Pool, owner?: Owner) => !owner || pool !== POOLS.compile || owner.kind !== "user" || !holds.get(poolKey(pool, owner));
@@ -182,9 +176,9 @@ async function withSlot<T>(pool: Pool, fn: () => Promise<T>): Promise<T> {
   const store = requestContext.getStore();
   const signal = store?.signal;
   const owner = store?.owner;
+  const continuing = (store?.steps ?? 0) > 0;
   signal?.throwIfAborted();
   if (pool === POOLS.compile) chargeCompile(owner);
-  const continuing = (store?.steps ?? 0) > 0;
   if (pool.active < pool.max && mayHold(pool, owner) && !queue.some((w) => mayHold(pool, w.owner) && servedOf(w.owner, w.continuing) < servedOf(owner, continuing))) take(pool, owner);
   else {
     if (queue.length >= MAX_QUEUED) throw new RunnerBusyError("The code runner is busy.");
@@ -230,7 +224,7 @@ const DENIED_SYSCALLS = [
   155, 161, // pivot_root, chroot
   167, 168, 169, // swapon, swapoff, reboot
   175, 176, 313, // init_module, delete_module, finit_module
-  179, 443, // quotactl, quotactl_fd
+  179, // quotactl
   212, // lookup_dcookie
   227, // clock_settime
   246, 320, // kexec_load, kexec_file_load
@@ -246,9 +240,26 @@ const DENIED_SYSCALLS = [
   312, 438, // kcmp, pidfd_getfd
   172, 173, 154, // iopl, ioperm, modify_ldt
   305, 447, // clock_adjtime, memfd_secret
+  // Reviewed against the x86-64 table up to REVIEWED_MAX_SYSCALL: no toolchain or exercise needs these.
+  472, // fchroot (chroot through a file descriptor)
+  467, 457, 458, 470, // open_tree_attr, statmount, listmount, listns (mount and namespace inspection)
+  443, 300, // quotactl_fd, fanotify_init
+  303, // name_to_handle_at (the other half of open_by_handle_at)
+  451, // cachestat (page-cache residency of read-only host files: a side channel)
+  134, 136, 139, 153, // uselib, ustat, sysfs, vhangup (obsolete)
 ];
 
-/** x86-64 only: restrict socket families, deny privileged syscalls, allow the remaining calls. */
+/**
+ * Highest syscall number reviewed for the list above (x86-64, Linux 7.3: fchroot). Anything numbered higher is
+ * refused with ENOSYS, the answer libc already expects from an older kernel, so a kernel upgrade cannot open new
+ * syscalls to learner code until someone reviews them and raises this number.
+ */
+const REVIEWED_MAX_SYSCALL = 472;
+
+/**
+ * A classic-BPF seccomp program: x86-64 only, x32 and the syscalls above return EPERM, numbers above
+ * REVIEWED_MAX_SYSCALL return ENOSYS, everything else is allowed.
+ */
 function seccompFilter(): Buffer {
   const n = DENIED_SYSCALLS.length;
   const ins: [number, number, number, number][] = [
@@ -264,9 +275,16 @@ function seccompFilter(): Buffer {
     [0x15, 1, 0, 10], // AF_INET6 -> allow
     [0x06, 0, 0, 0x00050061], // ret ERRNO(EAFNOSUPPORT=97)
     [0x06, 0, 0, 0x7fff0000], // ret ALLOW
-    [0x35, n + 1, 0, 0x40000000], // jge x32 range -> deny
-    ...DENIED_SYSCALLS.map((nr, i): [number, number, number, number] => [0x15, n - i, 0, nr]), // jeq nr -> deny
+    [0x20, 0, 0, 0], // reload syscall nr
+    // clone3 takes its flags from a struct, so seccomp can't inspect them. ENOSYS (not EPERM) makes
+    // glibc and the Go/Rust runtimes fall back to plain clone, whose flags are in a register.
+    [0x15, 0, 1, 435], // jeq clone3 -> ENOSYS, else skip it
+    [0x06, 0, 0, 0x00050026], // ret ERRNO(ENOSYS=38)
+    [0x35, n + 3, 0, 0x40000000], // jge x32 range -> EPERM
+    [0x25, n + 1, 0, REVIEWED_MAX_SYSCALL], // jgt reviewed table -> ENOSYS
+    ...DENIED_SYSCALLS.map((nr, i): [number, number, number, number] => [0x15, n + 1 - i, 0, nr]), // jeq nr -> EPERM
     [0x06, 0, 0, 0x7fff0000], // ret ALLOW
+    [0x06, 0, 0, 0x00050026], // ret ERRNO(ENOSYS)
     [0x06, 0, 0, 0x00050001], // ret ERRNO(EPERM)
   ];
   const buf = Buffer.alloc(ins.length * 8);
@@ -311,6 +329,11 @@ function sandboxArgs(work: string, extraEnv: Record<string, string> = {}, opts: 
   if (GO_TOOLCHAIN_DIR) args.push("--dir", "/go", "--ro-bind", GO_TOOLCHAIN_DIR, "/go");
   if (opts.goCache === "overlay" && GO_CACHE_SEED) args.push("--overlay-src", GO_CACHE_SEED, "--tmp-overlay", "/tmp/gocache");
   if (opts.goCache === "seed" && GO_CACHE_SEED) args.push("--bind", GO_CACHE_SEED, "/tmp/gocache");
+  // The host's /usr is mounted whole, and /usr/local is where operators put their own scripts, binaries
+  // and sometimes config. Learners have no use for it (toolchains are bound separately), so mask it
+  // with an empty read-only tmpfs. This comes after the toolchain binds, because a system Rust
+  // toolchain is bound at /usr and would otherwise uncover it again.
+  if (existsSync("/usr/local") && !RUST_TC?.startsWith("/usr/local")) args.push("--size", String(MB), "--tmpfs", "/usr/local", "--remount-ro", "/usr/local");
   for (const [k, v] of Object.entries(extraEnv)) args.push("--setenv", k, v);
   return args;
 }
@@ -529,52 +552,102 @@ function cTestSource(student: string, harness: string, undefs = "") {
   return `${student}\n${undefs}\n#undef main\n#line 1 "tests.c"\n${cTestPrelude()}\n${harness}\n`;
 }
 
-/**
- * Each hidden test starts and ends through a guard that writes a nonce-tagged record to fd 5
- * (the nonce arrives on fd 4 and is read before main, so no learner code can run first; the
- * module name is random per run). Anything the learner prints to stdout, including libtest-looking
- * lines, is therefore not a result. See docs/security.md L1.
- */
-function rustTestSource(student: string, harness: string) {
-  const rec = `__bm_rec_${randomBytes(8).toString("hex")}`;
-  // Every hidden test is `#[test]` (optionally with more attributes such as `#[should_panic]`) then `fn name() {`;
-  // the guard goes on that same line so line numbers stay put. A should_panic test passes when it panics.
-  const guarded = harness.replace(/(#\[test\][ \t]*\r?\n((?:[ \t]*#\[[^\]\n]*\][ \t]*\r?\n)*)[ \t]*fn (\w+)\(\)[ \t]*\{)/g,
-    (_m, head: string, attrs: string, name: string) => `${head} let __bm_guard = super::${rec}::start("${name}", ${/should_panic/.test(attrs)});`);
-  const helper = `
-#[cfg(test)]
-mod ${rec} {
-  use std::io::{Read, Write};
-  use std::os::fd::FromRawFd;
-  use std::sync::OnceLock;
-  static NONCE: OnceLock<String> = OnceLock::new();
-  // Runs from .preinit_array, before main, every constructor and every test (learner code cannot
-  // add load-time hooks: the tamper scan rejects them), and takes the nonce off fd 4.
-  extern "C" fn take(_: i32, _: *const *const u8, _: *const *const u8) {
-    let mut s = String::new();
-    let mut f = unsafe { std::fs::File::from_raw_fd(4) };
-    let _ = f.read_to_string(&mut s);
-    let _ = NONCE.set(s);
-  }
-  #[used]
-  #[link_section = ".preinit_array"]
-  static HOOK: extern "C" fn(i32, *const *const u8, *const *const u8) = take;
-  fn nonce() -> &'static str { NONCE.get().map(|s| s.as_str()).unwrap_or("") }
-  fn emit(line: String) {
-    let mut f = std::mem::ManuallyDrop::new(unsafe { std::fs::File::from_raw_fd(5) });
-    let _ = f.write_all(line.as_bytes());
-  }
-  pub struct Guard(&'static str, bool);
-  pub fn start(name: &'static str, should_panic: bool) -> Guard { emit(format!("\\n@@RUN {} {}\\n", nonce(), name)); Guard(name, should_panic) }
-  impl Drop for Guard {
-    fn drop(&mut self) {
-      let kind = if std::thread::panicking() != self.1 { "FAIL" } else { "PASS" };
-      emit(format!("\\n@@{} {} {}\\n", kind, nonce(), self.0));
+// ---------- Rust and Go result lines ----------
+//
+// libtest and `go test -v` print their own result lines ("test x ... ok", "--- PASS: TestX"), which carry no secret:
+// learner code that writes those lines for every test name (the names show up after one failing run) and exits 0
+// would pass. So the hidden tests are taken out of the framework's own discovery and called one by one from a
+// generated runner that writes the same @@RUN/@@PASS/@@FAIL protocol as C, with a fresh nonce per run.
+//
+// The nonce is compiled into the runner under an unguessable identifier, so learner code cannot name it, and the
+// binary is made execute-only on the read-only run directory, so it cannot be read back from ./prog. A learner
+// that starts its own binary as a child would get real result lines (and the nonce) from the child, so the runner
+// prints only in the sandbox's first process: PID 2 of its own PID namespace (bubblewrap's init is PID 1), which a
+// child can never be, since the namespace ends when PID 2 does. Scanning the process's own memory is still possible
+// (docs/security.md L1, as for C).
+const SANDBOX_MAIN_PID = 2;
+
+/** Rust: `#[test] fn name()` items become plain functions called by one generated #[test]. */
+export function rustTestSource(student: string, harness: string, nonce: string) {
+  const suffix = randomBytes(16).toString("hex");
+  const tests: { name: string; panics: boolean }[] = [];
+  const body = harness.replace(/#\[test\]\s*((?:#\[[^\]]*\]\s*)*)fn\s+(\w+)\s*\(\s*\)/g, (_m, attrs: string, name: string) => {
+    let panics = false;
+    const kept = attrs.replace(/#\[should_panic\s*\]\s*/g, () => {
+      panics = true;
+      return "";
+    });
+    tests.push({ name, panics });
+    return `${kept}fn ${name}()`;
+  });
+  const msg = `BM_MSG_${suffix}`;
+  const table = tests.map((t) => `(${JSON.stringify(t.name)}, ${t.name} as fn(), ${t.panics})`).join(", ");
+  const runner = `
+#[test]
+fn bm_run_${suffix}() {
+    use std::io::Write;
+    if std::process::id() != ${SANDBOX_MAIN_PID} { return; }
+    static ${msg}: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+    let say = |s: String| { let mut o = std::io::stdout().lock(); let _ = o.write_all(s.as_bytes()); let _ = o.flush(); };
+    std::panic::set_hook(Box::new(|info| {
+        let p = info.payload();
+        let s = if let Some(s) = p.downcast_ref::<&str>() { s.to_string() } else if let Some(s) = p.downcast_ref::<String>() { s.clone() } else { String::from("The test panicked.") };
+        *${msg}.lock().unwrap_or_else(|e| e.into_inner()) = s;
+    }));
+    let tests: &[(&str, fn(), bool)] = &[${table}];
+    for &(name, f, panics) in tests {
+        say(format!("\\n@@RUN {} {}\\n", ${JSON.stringify(nonce)}, name));
+        ${msg}.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        let ok = std::panic::catch_unwind(f).is_ok();
+        let m = ${msg}.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        if ok != panics { say(format!("\\n@@PASS {} {}\\n", ${JSON.stringify(nonce)}, name)); }
+        else {
+            let m = if panics { String::from("The test expected a panic, but none happened.") } else if m.is_empty() { String::from("Test failed.") } else { m };
+            say(format!("\\n@@FAIL {} {}\\t{}\\n", ${JSON.stringify(nonce)}, name, m.replace('\\n', "\\t")));
+        }
     }
-  }
 }
 `;
-  return `${student}\n${helper}\n#[cfg(test)]\nmod __bm_tests {\n#![allow(unused_imports)]\nuse super::*;\n${guarded}\n}\n`;
+  return `${student}\n\n#[cfg(test)]\nmod __bm_tests {\n#![allow(unused_imports)]\nuse super::*;\n${body}\n${runner}}\n`;
+}
+
+/** Go: `func TestX(t *testing.T)` become unexported functions run as subtests of one generated test. */
+export function goTestSources(harness: string, nonce: string): { harness: string; runner: string } {
+  const suffix = randomBytes(16).toString("hex");
+  const names: string[] = [];
+  const renamed = harness.replace(/\bfunc\s+(Test\w*)\s*\(\s*(\w+)\s+\*\s*testing\.T\s*\)/g, (_m, name: string, v: string) => {
+    names.push(name);
+    return `func bm${suffix}${name}(${v} *testing.T)`;
+  });
+  const pkg = /^\s*package\s+(\w+)/m.exec(harness)?.[1] ?? "main";
+  const cases = names.map((n) => `{${JSON.stringify(n)}, bm${suffix}${n}}`).join(", ");
+  const runner = `package ${pkg}
+
+import (
+\tbmos${suffix} "os"
+\tbmtesting${suffix} "testing"
+)
+
+func TestBM${suffix}(t *bmtesting${suffix}.T) {
+\tif bmos${suffix}.Getpid() != ${SANDBOX_MAIN_PID} {
+\t\treturn
+\t}
+\tconst n = ${JSON.stringify(nonce)}
+\tsay := func(s string) { bmos${suffix}.Stdout.WriteString(s) }
+\tfor _, c := range []struct {
+\t\tname string
+\t\tf    func(*bmtesting${suffix}.T)
+\t}{${cases}} {
+\t\tsay("\\n@@RUN " + n + " " + c.name + "\\n")
+\t\tif t.Run(c.name, c.f) {
+\t\t\tsay("\\n@@PASS " + n + " " + c.name + "\\n")
+\t\t} else {
+\t\t\tsay("\\n@@FAIL " + n + " " + c.name + "\\t\\n")
+\t\t}
+\t}
+}
+`;
+  return { harness: renamed, runner };
 }
 
 // ---------- Kernel (x86-64 long mode, booted in QEMU) ----------
@@ -645,6 +718,9 @@ async function bootKernel(dir: string): Promise<KernelRun> {
   const qemu = [
     "qemu-system-x86_64", "-machine", "pc,accel=tcg", "-cpu", "qemu64", "-m", "64",
     "-nodefaults", "-vga", "std", "-display", "none", "-no-reboot", "-monitor", "none", "-net", "none",
+    // QEMU's own seccomp filter, inside the sandbox's: a guest that escaped into the emulator still cannot
+    // exec, fork new programs, raise privileges or change resource limits.
+    "-sandbox", "on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny",
     "-kernel", "kernel.elf", "-serial", "file:/tmp/serial.log", "-debugcon", "stdio",
     "-device", "isa-debug-exit,iobase=0xf4,iosize=0x04",
   ];
@@ -735,74 +811,13 @@ const GO_ENV = {
   CGO_ENABLED: "0",
 };
 
-/**
- * Go packages initialise their imports before their own init() functions, so a helper package that
- * only the hidden test file imports reads the run's nonce from fd 4 before any learner init() or
- * main() can. Tests report through it on fd 5; stdout lines are never results. The package path and
- * the wrapper names are random per run. See docs/security.md L1.
- */
-async function writeGoHarness(dir: string, harness: string) {
-  const id = randomBytes(8).toString("hex");
-  const pkg = `h${id}`, start = `bmS_${id}`, end = `bmE_${id}`;
-  await mkdir(path.join(dir, pkg));
-  await writeFile(path.join(dir, pkg, "h.go"), `package ${pkg}
-
-import (
-	"fmt"
-	"io"
-	"os"
-)
-
-var nonce string
-var out *os.File
-
-func init() {
-	if f := os.NewFile(4, "n"); f != nil {
-		b, _ := io.ReadAll(f)
-		f.Close()
-		nonce = string(b)
-	}
-	out = os.NewFile(5, "r")
-}
-
-func Start(name string) { fmt.Fprintf(out, "\\n@@RUN %s %s\\n", nonce, name) }
-
-func End(name string, failed bool) {
-	kind := "PASS"
-	if failed {
-		kind = "FAIL"
-	}
-	fmt.Fprintf(out, "\\n@@%s %s %s\\n", kind, nonce, name)
-}
-`);
-  await writeFile(path.join(dir, "bm_report_test.go"), `package main
-
-import (
-	"testing"
-
-	h "bm/${pkg}"
-)
-
-func ${start}(t *testing.T) { h.Start(t.Name()) }
-
-func ${end}(t *testing.T) {
-	p := recover()
-	h.End(t.Name(), t.Failed() || p != nil)
-	if p != nil {
-		panic(p)
-	}
-}
-`);
-  // The wrapper goes on the test function's own line so reported line numbers stay put.
-  return harness.replace(/(func (Test\w*)\((\w+) \*testing\.T\) \{)/g, `$1 ${start}($3); defer ${end}($3);`);
-}
-
-async function compileGo(dir: string, source: string, harness: string | null) {
+async function compileGo(dir: string, source: string, harness: string | null, runner?: string) {
   await writeFile(path.join(dir, "go.mod"), "module bm\n\ngo 1.24\n");
   await writeFile(path.join(dir, "main.go"), source);
   const cmd = [GO_TOOLCHAIN_DIR ? "/go/bin/go" : "go"];
   if (harness !== null) {
-    await writeFile(path.join(dir, "bm_test.go"), await writeGoHarness(dir, harness));
+    await writeFile(path.join(dir, "bm_test.go"), harness);
+    if (runner) await writeFile(path.join(dir, "bm_run_test.go"), runner);
     cmd.push("test", "-c", "-vet=off", "-o", "prog");
   } else cmd.push("build", "-o", "prog", ".");
   return exec(dir, cmd, { timeoutMs: GO_COMPILE_TIMEOUT_MS, limits: goCompileLimits(), env: GO_ENV, tmpMb: 1024, artifact: "prog", goCache: "overlay" });
@@ -822,9 +837,9 @@ export async function warmGoCache(): Promise<Exec> {
   });
 }
 
-async function compile(dir: string, language: Language, source: string, opts: { test?: boolean; harness?: string } = {}) {
+async function compile(dir: string, language: Language, source: string, opts: { test?: boolean; harness?: string; goRunner?: string } = {}) {
   if (language === "kernel") return compileKernel(dir, source);
-  if (language === "go") return compileGo(dir, source, opts.test ? (opts.harness ?? "") : null);
+  if (language === "go") return compileGo(dir, source, opts.test ? (opts.harness ?? "") : null, opts.goRunner);
   if (language === "asm") return compileAsm(dir, source, opts.test ? (opts.harness ?? "") : null);
   if (language === "c") {
     await writeFile(path.join(dir, "main.c"), source);
@@ -845,7 +860,7 @@ async function compile(dir: string, language: Language, source: string, opts: { 
   return exec(dir, args, { timeoutMs: COMPILE_TIMEOUT_MS, limits: compileLimits(), artifact: "prog" });
 }
 
-const runEnv = { GOMAXPROCS: "4", UBSAN_OPTIONS: "print_stacktrace=0", RUST_BACKTRACE: "0" };
+const runEnv = { UBSAN_OPTIONS: "print_stacktrace=0", RUST_BACKTRACE: "0" };
 
 function undefinedBehaviour(stderr: string): string | null {
   const line = stderr.split("\n").find((l) => l.includes("runtime error:"));
@@ -947,7 +962,10 @@ async function guardSharedSource(language: "c" | "kernel", code: string, starter
   const reject = (error: string, compileOutput = "", compiled = true): SourceGuard => ({ ok: false, result: { compiled, compileOutput, results: [], allPassed: false, output: "", error } });
   const file = language === "kernel" ? "kernel.c" : "main.c";
   const rename = language === "kernel" ? "-Dkmain=__bm_student_kmain" : "-Dmain=__bm_student_main";
-  const flags = language === "kernel" ? `${KERNEL_CFLAGS} ${rename}` : `-std=c17 ${rename}`;
+  // Exactly the real build's flags: any flag that differs changes the predefined macros (on a gcc built
+  // without a default stack protector, only -fstack-protector-strong defines __SSP_STRONG__), and a macro
+  // defined under such a condition would be invisible here, escape the #undef list and rewrite the harness.
+  const flags = language === "kernel" ? `${KERNEL_CFLAGS} ${rename}` : `${C_FLAGS.join(" ")} ${rename}`;
   const baseHeaders = language === "kernel" ? ["stdint.h", "stddef.h"] : ["stdio.h", "string.h", "stdlib.h", "stdint.h", "stddef.h"];
   const headers = [...new Set([...baseHeaders, ...[...code.matchAll(ANGLE_INCLUDE)].map((m) => m[1])])];
   const base = [...(code.match(FEATURE_MACRO) ?? []), ...headers.map((h) => `#include <${h}>`)].join("\n") + "\n";
@@ -1048,11 +1066,13 @@ const HARNESS_REACH_MESSAGE ="Your code reads files or builds assembler directiv
 const TAMPER_PATTERNS: RegExp[] = [
   /@@\s*(?:RUN|PASS|FAIL|EXC|NONCE)/,
   /---\s+(?:PASS|FAIL):/,
-  /__bm_tests|__bm_rec|\bbm_test\b|bm_report_test|__bm_student/,
+  /__bm_tests|\bbm_test\b|__bm_student/,
   /\.incbin|\.init_array|\.preinit_array|\.fini_array|link_section|__attribute__\s*\(\(\s*(?:constructor|destructor)/,
   /\/proc\/(?:self|\d)/,
   // Ways to pull the hidden tests into the learner's own build (docs/security.md L2).
-  /\/\/go:embed|\binclude_(?:str|bytes)!|\binclude!\s*[(\[{]|^\s*\.(?:include|incbin)\b|#\s*include\s*"|#\s*include_next\b/m,
+  // `^[^\S\n]*` rather than `^\s*`: with /m, \s* would rescan every following blank line from each line start
+  // (quadratic: 64 KB of newlines took 3 s on the event loop). A match across lines also matches from the last one.
+  /\/\/go:embed|\binclude_(?:str|bytes)!|\binclude!\s*[(\[{]|^[^\S\n]*\.(?:include|incbin)\b|#\s*include\s*"|#\s*include_next\b/m,
 ];
 
 // Per-language additions. Spelling variants matter: `include_str !(...)`, macros that forward the
@@ -1165,10 +1185,10 @@ const TESTS_INCOMPLETE = "The tests did not run to completion: the results don't
 function runHarness(dir: string, exercise: Exercise, code: string): Promise<TestResult> {
   const nonce = randomBytes(12).toString("hex"); // unique to this run, so printed text can't pose as a result
   if (exercise.language === "kernel") return testKernelHarness(dir, exercise, code, nonce);
-  if (exercise.language === "go") return testGoHarness(dir, exercise, code, nonce);
+  if (exercise.language === "go") return testGoHarness(dir, exercise, code);
   if (exercise.language === "asm") return testAsmHarness(dir, exercise, code, nonce);
   if (exercise.language === "c") return testCHarness(dir, exercise, code, nonce);
-  return testRustHarness(dir, exercise, code, nonce);
+  return testRustHarness(dir, exercise, code);
 }
 
 const sameNames = (a: string[], b: string[]) => a.length === b.length && a.every((n, i) => n === b[i]);
@@ -1463,29 +1483,32 @@ async function testVerdict(dir: string, ex: Exercise, code: string, seed: Buffer
   return { compiled: true, compileOutput, results, allPassed, output, error: crash ?? (!intact ? TESTS_INCOMPLETE : null), ...(r.timedOut ? { timedOut: true } : {}) };
 }
 
-async function testGoHarness(dir: string, ex: Exercise, code: string, nonce: string): Promise<TestResult> {
-  const c = await compile(dir, "go", code, { test: true, harness: ex.harness ?? "" });
+async function testGoHarness(dir: string, ex: Exercise, code: string): Promise<TestResult> {
+  const nonce = randomBytes(16).toString("hex");
+  const sources = goTestSources(ex.harness ?? "", nonce);
+  const c = await compile(dir, "go", code, { test: true, harness: sources.harness, goRunner: sources.runner });
   const compileOutput = redactHarnessDiagnostics(cleanCompilerOutput(c.stderr + c.stdout), "go", 0);
   if (c.code !== 0) return { compiled: false, compileOutput, results: [], allPassed: false, output: "", error: c.timedOut ? "Compilation took too long." : "Your code didn't compile.", ...(c.timedOut ? { timedOut: true } : {}) };
   await keepOnlyProgram(dir);
-  const r = await exec(dir, ["./prog", "-test.v", "-test.timeout=5s", "-test.count=1"], { run: true, timeoutMs: RUN_TIMEOUT_MS * 2, limits: goRunLimits(), env: runEnv, seed: Buffer.from(nonce) });
-  const messages = new Map<string, string>();
-  const lines = r.stdout.split("\n");
-  // `go test -v` prints "=== RUN Name", the test's own output / t.Errorf lines (indented), then "--- PASS|FAIL: Name (0.00s)".
-  let buf: string[] = [];
-  for (const line of lines) {
-    const m = line.match(/^\s*--- (PASS|FAIL): (\w+)/);
-    if (m) {
-      const msg = buf
-        .map((l) => l.replace(/^\s+(\S+\.go:\d+: )?/, ""))
-        .filter(Boolean)
-        .join("\n");
-      if (m[1] === "FAIL") messages.set(m[2].replace(/^Test_?/, "").replaceAll("_", " "), msg || "Test failed.");
-      buf = [];
-    } else if (line.startsWith("=== ")) {
-      buf = [];
-    } else if (!/^(PASS|FAIL|ok\s|exit status)/.test(line)) buf.push(line);
+  await chmod(path.join(dir, "prog"), 0o111);
+  const r = await exec(dir, ["./prog", "-test.v", "-test.timeout=5s", "-test.count=1"], { run: true, timeoutMs: RUN_TIMEOUT_MS * 2, limits: goRunLimits(), env: runEnv });
+  // Pass and fail come only from the nonce lines. The t.Errorf text shown for a failed test is display text only:
+  // -test.v streams each log line under the latest "=== RUN|NAME|CONT TestBM…/TestX[/sub]" header (the
+  // "--- FAIL" summaries come together at the end), so lines are filed under that header's TestX.
+  const messages = new Map<string, string[]>();
+  let current: string | null = null;
+  for (const line of r.stdout.split("\n")) {
+    const h = line.match(/^=== (?:RUN|NAME|CONT|PAUSE)\s+\w+\/(\w+)/);
+    if (h) current = h[1];
+    else if (line.startsWith("=== ")) current = null;
+    else if (current && !/^\s*--- (?:PASS|FAIL|SKIP)/.test(line) && !line.startsWith("@@") && !/^(PASS|FAIL|ok\s|exit status)/.test(line)) {
+      const text = line.replace(/^\s+(\S+\.go:\d+: )?/, "");
+      if (text) messages.set(current, [...(messages.get(current) ?? []), text]);
+    }
   }
+  const parsed = parseHarnessOutput(r.stdout, nonce);
+  const pretty = (n: string) => n.replace(/^Test_?/, "").replaceAll("_", " ");
+  const results: TestCaseResult[] = parsed.results.map((t) => ({ name: pretty(t.name), passed: t.passed, ...(t.passed ? {} : { message: messages.get(t.name)?.join("\n") || "Test failed." }) }));
   const timedOutInGo = /panic: test timed out/.test(r.stdout + r.stderr);
   const panic = (r.stdout + r.stderr).match(/^panic: .*$/m)?.[0];
   const crash = r.timedOut || timedOutInGo
@@ -1493,45 +1516,27 @@ async function testGoHarness(dir: string, ex: Exercise, code: string, nonce: str
     : /fatal error: all goroutines are asleep - deadlock!/.test(r.stdout + r.stderr)
       ? "fatal error: all goroutines are asleep - deadlock!"
       : panic ?? (r.signal ? signalMessage(r.signal, r.code) : null);
-  // Verdicts come only from the nonce-tagged records on fd 5; stdout supplies failure messages.
-  const rec = parseHarnessOutput(r.records ?? "", nonce);
-  const results = rec.results.map((t) => {
-    const name = t.name.replace(/^Test_?/, "").replaceAll("_", " ");
-    return t.passed ? { name, passed: true } : { name, passed: false, message: messages.get(name) || "Test failed." };
-  });
-  if (rec.running) results.push({ name: rec.running.replace(/^Test_?/, "").replaceAll("_", " "), passed: false, message: crash ?? "The program stopped during this test." });
+  if (parsed.running !== null) results.push({ name: pretty(parsed.running), passed: false, message: crash ?? "The program stopped during this test." });
   const userOutput = r.stderr.trim();
-  const allPassed = !crash && r.code === 0 && rec.valid && rec.running === null && results.length > 0 && results.every((t) => t.passed);
-  return { compiled: true, compileOutput, results, allPassed, output: userOutput, error: crash ?? (!rec.valid || results.length === 0 ? TESTS_INCOMPLETE : null), ...(r.timedOut || timedOutInGo ? { timedOut: true } : {}) };
+  const allPassed = !crash && r.code === 0 && parsed.valid && parsed.running === null && results.length > 0 && results.every((t) => t.passed);
+  return { compiled: true, compileOutput, results, allPassed, output: userOutput, error: crash ?? (!parsed.valid || parsed.running !== null || results.length === 0 ? TESTS_INCOMPLETE : null), ...(r.timedOut || timedOutInGo ? { timedOut: true } : {}) };
 }
 
-async function testRustHarness(dir: string, ex: Exercise, code: string, nonce: string): Promise<TestResult> {
-  const c = await compile(dir, "rust", rustTestSource(code, ex.harness ?? ""), { test: true });
+async function testRustHarness(dir: string, ex: Exercise, code: string): Promise<TestResult> {
+  const nonce = randomBytes(16).toString("hex");
+  const c = await compile(dir, "rust", rustTestSource(code, ex.harness ?? "", nonce), { test: true });
   const compileOutput = redactHarnessDiagnostics(cleanCompilerOutput(c.stderr + c.stdout), "rust", code.split("\n").length);
   if (c.code !== 0) return { compiled: false, compileOutput, results: [], allPassed: false, output: "", error: "Your code didn't compile." };
   await keepOnlyProgram(dir);
-  const r = await exec(dir, ["./prog", "--test-threads=1", "--color", "never"], { run: true, timeoutMs: RUN_TIMEOUT_MS * 2, limits: runLimits(), env: runEnv, seed: Buffer.from(nonce) });
-  const failures = new Map<string, string>();
-  // Collect panic messages from the "---- name stdout ----" sections.
-  const sections = r.stdout.split(/^---- /m).slice(1);
-  for (const sec of sections) {
-    const m = sec.match(/^__bm_tests::(\w+) stdout ----\n([\s\S]*?)(?=\n\n|\nfailures:|$)/);
-    if (m) {
-      const body = m[2]
-        .split("\n")
-        .filter((l) => !l.startsWith("note: run with") && !l.startsWith("thread '"))
-        .join("\n")
-        .trim();
-      failures.set(m[1], body);
-    }
-  }
-  // Verdicts come only from the nonce-tagged records on fd 5; libtest's stdout supplies failure messages.
-  const rec = parseHarnessOutput(r.records ?? "", nonce);
+  await chmod(path.join(dir, "prog"), 0o111);
+  const r = await exec(dir, ["./prog", "--test-threads=1", "--color", "never"], { run: true, timeoutMs: RUN_TIMEOUT_MS * 2, limits: runLimits(), env: runEnv });
+  const parsed = parseHarnessOutput(r.stdout, nonce);
+  const pretty = (n: string) => n.replaceAll("_", " ");
+  const results: TestCaseResult[] = parsed.results.map((t) => ({ name: pretty(t.name), passed: t.passed, ...(t.passed ? {} : { message: (t.message ?? "").replaceAll("\t", "\n").trim() || "Test failed." }) }));
   const crash = r.timedOut ? "Timed out — is there a loop that never ends, or a connection that is never closed?" : r.signal ? signalMessage(r.signal, r.code) : null;
-  const results = rec.results.map((t) => ({ name: t.name.replaceAll("_", " "), passed: t.passed, ...(t.passed ? {} : { message: failures.get(t.name) || "Test failed." }) }));
-  if (rec.running) results.push({ name: rec.running.replaceAll("_", " "), passed: false, message: crash ?? "The program stopped during this test." });
-  const allPassed = !crash && r.code === 0 && rec.valid && rec.running === null && results.length > 0 && results.every((t) => t.passed);
-  return { compiled: true, compileOutput, results, allPassed, output: "", error: crash ?? (!rec.valid || results.length === 0 ? TESTS_INCOMPLETE : null), ...(r.timedOut ? { timedOut: true } : {}) };
+  if (parsed.running !== null) results.push({ name: pretty(parsed.running), passed: false, message: crash ?? "The program stopped during this test." });
+  const allPassed = !crash && r.code === 0 && parsed.valid && parsed.running === null && results.length > 0 && results.every((t) => t.passed);
+  return { compiled: true, compileOutput, results, allPassed, output: "", error: crash ?? (!parsed.valid || parsed.running !== null || results.length === 0 ? TESTS_INCOMPLETE : null), ...(r.timedOut ? { timedOut: true } : {}) };
 }
 
 export async function cleanupStaleWorkdirs() {

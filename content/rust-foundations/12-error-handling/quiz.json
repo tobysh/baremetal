@@ -1,0 +1,30 @@
+[
+  {
+    "kind": "choice",
+    "prompt": "What does `?` do after `s.parse::<i64>()` when the result is `Err(e)`?",
+    "choices": [
+      "Returns that error from the current function immediately",
+      "Ignores the error",
+      "Panics",
+      "Prints the error"
+    ],
+    "answer": 0,
+    "explain": "For `Ok(v)` you get `v`. For `Err(e)` the current function returns the error at once, so it must itself return a `Result`."
+  },
+  {
+    "kind": "bug",
+    "prompt": "This fails to compile because `main` returns `()`. Which line cannot use `?`?",
+    "code": "fn main() {\n    let n = \"42\".parse::<i64>()?;\n    println!(\"{}\", n);\n}",
+    "bugLine": 2,
+    "explain": "`?` returns the error from the function, which only works when the function returns a `Result` (or `Option`)."
+  },
+  {
+    "kind": "typed",
+    "prompt": "`\" 42\".parse::<i64>()` fails. Which method do you call on the text first? Type its name.",
+    "accepted": [
+      "trim"
+    ],
+    "caseSensitive": true,
+    "explain": "Whitespace is not ignored by `parse`, so call `.trim()` first."
+  }
+]

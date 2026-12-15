@@ -1,0 +1,12 @@
+{
+  "kind": "predict",
+  "prompt": "Encode the program EMIT `é`, WAIT 3, HALT. In UTF-8 the character `é` is the two bytes `c3 a9`. Opcodes: HALT 0, EMIT 1 (length byte, text), WAIT 3 (uint16 little-endian ticks). Which byte string is correct?",
+  "choices": [
+    "01 02 c3 a9 03 03 00 00",
+    "01 01 c3 a9 03 03 00 00",
+    "01 02 c3 a9 03 00 03 00",
+    "01 02 c3 a9 03 03 00"
+  ],
+  "answer": 0,
+  "explain": "The length byte counts bytes, not characters, so `é` has length 2, not 1. WAIT's operand is a uint16 in little-endian order, so 3 is `03 00` after the opcode `03`, giving `03 03 00`. The program ends with exactly one HALT (`00`). Dropping it, as in the last choice, violates the contract that every program ends with HALT."
+}

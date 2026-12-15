@@ -1,0 +1,34 @@
+{
+  "kind": "predict",
+  "prompt": "Two messages are encrypted with the **same** one-byte key by mistake: `m1 = 0x41`, `m2 = 0x42`, `k = 0x2b`, `c1 = m1 ^ k`, `c2 = m2 ^ k`.",
+  "trace": [
+    {
+      "label": "c1 is",
+      "choices": [
+        "0x2b",
+        "0x6a",
+        "0x6b"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "c2 is",
+      "choices": [
+        "0x69",
+        "0x6a",
+        "0x2b"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "c1 ^ c2 is",
+      "choices": [
+        "0x00",
+        "0x03",
+        "0x2b"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "`0x41 ^ 0x2b = 0x6a` and `0x42 ^ 0x2b = 0x69`. XOR-ing the two ciphertexts gives `0x03`, which is exactly `m1 ^ m2` (`0x41 ^ 0x42`): the key cancelled out of the equation. That is the two-time pad mistake. Anyone with the ciphertexts gets the XOR of the plaintexts without guessing the key, and then can use known text or patterns to recover both."
+}

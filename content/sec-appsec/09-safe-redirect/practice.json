@@ -1,0 +1,17 @@
+{
+  "kind": "choice",
+  "prompt": "After login the site follows a `next` parameter only if it is a safe local path: it starts with exactly one slash, the next character is not a slash or backslash (raw or `%`-encoded), and there are no control characters, spaces or malformed escapes. Which values does the validator **accept**? Select all that apply.",
+  "choices": [
+    "`/dashboard`",
+    "`//evil.test`",
+    "`/%2fevil.test`",
+    "`/\\evil.test`",
+    "`/account/settings`",
+    "`/a%zz`"
+  ],
+  "answer": [
+    0,
+    4
+  ],
+  "explain": "Only plain local paths pass. `//evil.test` is protocol-relative and means another host, `/%2fevil.test` decodes to the same trick, browsers treat a backslash as a slash, and `%zz` is a malformed escape. Accept what you know is good (a whitelist) rather than trying to list every bad spelling, and fall back to a default page when the check fails."
+}

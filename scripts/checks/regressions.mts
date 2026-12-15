@@ -34,7 +34,7 @@ const internalBase = `http://127.0.0.1:${appPort}`;
 const certificate = path.join(temp, "localhost.crt");
 const privateKey = path.join(temp, "localhost.key");
 const env = { ...process.env, NODE_ENV: "production" as const, AUTH_SECRET: randomBytes(48).toString("hex"), TRUSTED_PROXY_HOPS: "1", RUNNER_SOCKET: socket,
-  MONGODB_URI: process.env.MONGODB_URI ?? "mongodb://127.0.0.1:27017", MONGODB_DB: dbName,
+  MONGODB_URI: process.env.MONGODB_URI ?? "mongodb://127.0.0.1:27017", MONGODB_DB: dbName, MONGODB_ALLOW_UNAUTHENTICATED: "1",
   ANTHROPIC_API_KEY: "", SMTP_URL: "smtp://127.0.0.1:9", EMAIL_FROM: "no-reply@regression.test", LEGAL_ENTITY_NAME: "Regression Ltd", LEGAL_ADDRESS: "1 Test Street", LEGAL_CONTACT_EMAIL: "legal@regression.test",
   TUTOR_PROVIDER: "ollama", OLLAMA_HOST: "http://127.0.0.1:9", NEXT_PUBLIC_SITE_URL: base, TEST_BASE_URL: base,
   NODE_EXTRA_CA_CERTS: certificate, BM_REGRESSION_HTTPS: "1", BM_REGRESSION_TLS_SPKI: "" };

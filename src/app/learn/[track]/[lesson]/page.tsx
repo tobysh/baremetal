@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { JsonLd } from "@/components/json-ld";
 import { LessonSkeleton } from "@/components/skeletons";
 import { Markdown } from "@/components/markdown";
+import { HelpfulLessons } from "@/components/helpful-lessons";
 import { DifficultyBadge } from "@/components/gamification";
 import { Badge, ProgressBar, Skeleton } from "@/components/ui";
 import { LessonWorkspace } from "@/components/workspace/lesson-workspace";
@@ -14,6 +15,8 @@ import { isSecurityTrack, securityAckCurrent } from "@/lib/security-lab";
 import { CookieSettingsButton } from "@/components/consent";
 import { LessonJump } from "@/components/workspace/lesson-jump";
 import { LessonLayout } from "@/components/workspace/lesson-layout";
+import { LessonBar } from "@/components/workspace/lesson-bar";
+import { CodeFallback } from "@/components/workspace/code-fallback";
 import { getCurrentUser } from "@/lib/auth";
 import { getLesson, getTracks, lessonPath } from "@/lib/curriculum";
 import { revisionOf, toPublicExercise } from "@/lib/curriculum/types";
@@ -24,6 +27,7 @@ import { recommendLearning } from "@/lib/learning";
 import { getProgress, getProgressMap, getReviewFor, getTutorThread } from "@/lib/progress";
 import { SITE, absoluteUrl } from "@/lib/site";
 import { LANGUAGE_LABEL } from "@/lib/curriculum/types";
+import type { Helpful } from "@/lib/curriculum/learning-metadata";
 
 export function generateStaticParams() {
   return getTracks().flatMap((t) => t.lessons.map((l) => ({ track: t.slug, lesson: l.slug })));
@@ -94,20 +98,21 @@ async function Lesson({ params, searchParams }: { params: PageProps<"/learn/[tra
         ]}
       />
       <LessonLayout reading={
-        <article className="min-w-0">
-          <nav aria-label="Breadcrumb" className="text-sm text-muted">
-            <Link href="/learn" className="hover:text-text">
-              Courses
-            </Link>{" "}
-            /{" "}
-            <Link href={`/learn/${track.slug}`} className="hover:text-text">
-              {track.title}
-            </Link>
-          </nav>
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Badge>
-              Lesson {index + 1} of {track.lessons.length}
-            </Badge>
+        <article className="mx-auto min-w-0 max-w-[72ch]">
+          <LessonBar
+            titleId="lesson-title"
+            title={lesson.title}
+            position={`${index + 1} / ${track.lessons.length}`}
+            prev={prev ? { href: lessonPath(track.slug, prev.slug), title: prev.title } : null}
+            next={next ? { href: lessonPath(track.slug, next.slug), title: next.title } : null}
+            crumbs={
+              <nav aria-label="Breadcrumb">
+                <Link href="/learn" className="hover:text-text">Courses</Link>{" / "}
+                <Link href={`/learn/${track.slug}`} className="hover:text-text">{track.title}</Link>
+              </nav>
+            }
+          />
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <DifficultyBadge difficulty={lesson.difficulty} />
             <Badge>{lesson.minutes} min</Badge>
             {lesson.kind === "review" && <Badge tone="accent">Review</Badge>}
@@ -122,14 +127,19 @@ async function Lesson({ params, searchParams }: { params: PageProps<"/learn/[tra
           </div>
           <div className="mt-3 max-w-xs"><ProgressBar value={(index + 1) / track.lessons.length} label={`Lesson ${index + 1} of ${track.lessons.length} in ${track.title}`} /></div>
           {isSecurityTrack(track) && <LabNotice />}
-          <h1 className="display mt-3 text-3xl font-bold">{lesson.title}</h1>
+          <h1 id="lesson-title" className="display mt-3 text-3xl font-bold">{lesson.title}</h1>
           <p className="mt-2 text-muted">{lesson.summary}</p>
-          <Markdown className="mt-6 max-w-[68ch]">{lesson.body}</Markdown>
+          {lesson.learning?.helpful && (
+            <Suspense fallback={<HelpfulLessons items={lesson.learning.helpful} />}>
+              <PersonalHelpfulLessons items={lesson.learning.helpful} />
+            </Suspense>
+          )}
+          <Markdown className="mt-6" glossaryTrack={track.slug}>{lesson.body}</Markdown>
           <section aria-labelledby="task" className="mt-10 panel p-5">
             <h2 id="task" className="display-sm text-lg font-bold">
               Your task
             </h2>
-            <Markdown className="mt-3 max-w-[68ch]">{exercise.task}</Markdown>
+            <Markdown className="mt-3" glossaryTrack={track.slug}>{exercise.task}</Markdown>
             <LessonJump target="code" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink hover:brightness-110">
               Start coding →
             </LessonJump>
@@ -152,6 +162,15 @@ async function Lesson({ params, searchParams }: { params: PageProps<"/learn/[tra
               </Link>
             )}
           </nav>
+          <p className="mt-10 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-border pt-3 text-xs text-muted">
+            <span>© 2026 {SITE.legal.copyrightHolder}</span>
+            <span aria-hidden="true">-</span>
+            <Link href="/terms" className="hover:text-text">Terms of Service</Link>
+            <span aria-hidden="true">-</span>
+            <Link href="/privacy" className="hover:text-text">Privacy Notice</Link>
+            <span aria-hidden="true">-</span>
+            <CookieSettingsButton />
+          </p>
         </article>
       } workspace={
         <div className="min-w-0 lg:flex lg:h-full lg:min-h-0 lg:flex-col">
@@ -160,17 +179,15 @@ async function Lesson({ params, searchParams }: { params: PageProps<"/learn/[tra
           </Suspense>
         </div>
       } />
-      <p className="mt-3 flex shrink-0 flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-border pt-2 text-xs text-muted lg:mt-2">
-        <span>© 2026 {SITE.legal.copyrightHolder}</span>
-        <span aria-hidden="true">-</span>
-        <Link href="/terms" className="hover:text-text">Terms of Service</Link>
-        <span aria-hidden="true">-</span>
-        <Link href="/privacy" className="hover:text-text">Privacy Notice</Link>
-        <span aria-hidden="true">-</span>
-        <CookieSettingsButton />
-      </p>
     </div>
   );
+}
+
+async function PersonalHelpfulLessons({ items }: { items: Helpful[] }) {
+  const user = await getCurrentUser();
+  const progress = user ? await getProgressMap(user.id) : null;
+  const passed = new Set([...(progress?.values() ?? [])].filter((p) => p.status === "passed").map((p) => p.exerciseId));
+  return <HelpfulLessons items={items} passed={passed} />;
 }
 
 async function LessonSeals({ exerciseId, hasChallenge }: { exerciseId: string; hasChallenge: boolean }) {
@@ -214,7 +231,9 @@ async function WorkspaceLoader({ exerciseId, path, trackSlug, lessonSlug, search
       previousCode={previousCode}
       lessonPassed={progress?.status === "passed"}
       initialHints={progress?.hintsUsed ?? 0}
-      challenge={lesson.challenge ? { exercise: toPublicExercise(lesson.challenge.exercise), code: challengeProgress?.code ?? null, passed: challengeProgress?.status === "passed", xp: challengeXpFor(lesson.difficulty) } : null}
+      // The challenge's task and starter are sent only once the lesson is passed: a challenge that extends the finished
+      // lesson starts from the lesson's solution, so sending it earlier would publish the answer. /api/run applies the same rule.
+      challenge={lesson.challenge ? { exercise: progress?.status === "passed" ? toPublicExercise(lesson.challenge.exercise) : null, code: challengeProgress?.code ?? null, passed: challengeProgress?.status === "passed", xp: challengeXpFor(lesson.difficulty) } : null}
       review={review ? { due: review.dueAt <= new Date(), dueOn: review.dueAt.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) } : null}
       practice={lesson.practice ? toPublicPractice(lesson.practice, exerciseId, lesson.difficulty) : null}
       practicePassed={practiceProgress?.status === "passed"}
@@ -240,7 +259,7 @@ function WorkspaceSkeleton({ starter }: { starter: string }) {
           <Skeleton className="h-8 w-14" />
         </div>
       </div>
-      <pre className="h-[22rem] overflow-auto border-b border-border p-4 font-mono text-sm leading-6 text-muted lg:h-auto lg:flex-[1.3]">{starter}</pre>
+      <div className="h-[22rem] min-h-0 border-b border-border lg:h-auto lg:flex-[1.3]"><CodeFallback code={starter} /></div>
       <div className="space-y-2 p-4 lg:flex-1">
         <Skeleton className="h-4 w-1/3" />
         <Skeleton className="h-4 w-2/3" />

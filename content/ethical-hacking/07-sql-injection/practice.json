@@ -1,0 +1,7 @@
+{
+  "kind": "bug",
+  "prompt": "This lookup tries to be safe, but it is still injectable. Tap the faulty line.",
+  "code": "int find_user_ids(Db *db, const char *name, int *ids, int cap) {\n    if (looks_like_injection(name)) {\n        return 0;\n    }\n    char sql[256];\n    snprintf(sql, sizeof sql, \"SELECT id FROM users WHERE name='%s'\", name);\n    return db->exec_text(db, sql, ids, cap);\n}",
+  "bugLine": 6,
+  "explain": "Pasting the name into the query text lets a quote change what the query means (`x' OR '1'='1` makes the condition always true). The fix is to keep code and data apart: send `SELECT id FROM users WHERE name = ?` and the name as a separate parameter via `exec_param`. The `looks_like_injection` check is a tripwire for the log, not a defence: relying on it to block would be fragile, and it would wrongly reject a legitimate name such as `O'Brien`."
+}

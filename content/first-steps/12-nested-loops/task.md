@@ -1,4 +1,6 @@
-Print a triangle of stars four rows tall, then a 3 by 3 multiplication table, with the numbers separated by single spaces and **no space at the end of a line**:
+The starter declares `int rows = 4;` and `int size = 3;`. Print a triangle of stars `rows` rows tall, then a `size` by `size` multiplication table, with the numbers separated by single spaces and **no space at the end of a line**. Keep both variables and use them: your program is also run with other values (including 1 and 0), so printing fixed text will not pass.
+
+With the starter's values the output is:
 
 ```
 *

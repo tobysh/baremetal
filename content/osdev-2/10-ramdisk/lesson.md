@@ -1,51 +1,92 @@
 ---
 title: A RAM Disk with Fixed Blocks
 summary: Read and write bounded byte ranges on a memory-backed block device.
-minutes: 35
+minutes: 40
 difficulty: medium
 tags: kernel, systems
 id: osdev-2/ramdisk
 mode: harness
 ---
-A filesystem needs somewhere to keep its blocks. The kernel hides that "somewhere" behind a **block device** interface: read some bytes at an offset, write some bytes at an offset. A **RAM disk** implements the interface with an array in memory. The filesystem above it neither knows nor cares whether the bytes sit in RAM or on a spinning platter, which is exactly the separation that lets the same filesystem code run on a real disk driver later.
+Before a kernel can have files it needs somewhere to keep them. Real storage (an AHCI disk, an NVMe drive, a virtio device) needs a driver with queues, interrupts and DMA. A **RAM disk** skips all of that: it is an array of bytes in memory that *pretends* to be a storage device. Kernels use one as the initial root filesystem (Linux's `initramfs`), as scratch space, and, here, as a way to build a filesystem layer before writing any disk driver.
 
-The device knows only three things: an offset, a length and a buffer. It does not know about files, names or permissions. This one is 512 bytes, initially zero, and every operation reports success or failure:
+## Layers
 
-- `disk_read(offset, dst, len)` copies bytes from the disk into `dst`;
-- `disk_write(offset, src, len)` copies bytes from `src` onto the disk;
-- both return 0 on success and -1 if the range does not lie inside the disk.
+The point of a device interface is that the layers above it don't know what is underneath:
 
-## All or nothing
-
-A request that goes partly past the end must **fail as a whole**, not copy the part that fits. Take a write of 8 bytes:
-
+```text
+   file_read(fd, buf, n)            files: descriptors, offsets   (lesson 12)
+            |
+   fs_read(inode, off, buf, n)      filesystem: names, directories, block maps
+            |
+   disk_read(off, buf, len)         device: bytes at offsets      (this lesson)
+            |
+   RAM array  /  AHCI driver  /  virtio-blk
 ```
-disk_write(500, "abcdefgh", 8)  -> 0    bytes 500..507, inside
-disk_write(505, "abcdefgh", 8)  -> -1   would end at 513, past the end
+
+The device knows nothing about files, names or directories. It knows its size, and it copies bytes in and out at offsets. A filesystem written against `disk_read` and `disk_write` keeps working when the RAM array is swapped for a real driver. That is also why the device must be strict: it is the last line of defence before a filesystem bug becomes corrupted storage.
+
+(Real block devices transfer whole **sectors**, usually 512 bytes, and the filesystem rounds every request out to sector boundaries. This device accepts any byte range to keep the focus on the bounds checks, which are the same either way.)
+
+## Validate the whole request first
+
+A request is an offset and a length. It is valid when every byte it touches lies inside the disk, which is the half-open range `[0, 512)`:
+
+```text
+offset              offset + len
+  |<------ len ------->|
+  v                    v
+[ 0 ......................................... 512 )
 ```
 
-After the second call the disk must be exactly as before, with no `abcde` in 505..509. This is why you **validate the whole range before copying any byte**. A device that applies half a request leaves the caller unable to tell what state the storage is in.
+Two failure modes must be prevented.
 
-## The overflow trap
+**Partial writes.** Suppose a write starts in range but runs off the end. A loop that checks each byte as it goes would copy the first few bytes and then fail. The caller gets an error, but the disk has changed anyway. A filesystem that retries or reports the error now has a disk whose contents match neither the old state nor the new one. The rule for every device and every filesystem operation is: **check everything, then do everything**. A failed request leaves the disk exactly as it was, and a failed read leaves the caller's buffer untouched.
 
-The obvious check is `offset + len <= 512`. It is wrong. `offset` and `len` are `size_t`, and the sum can **wrap around**: with `offset = 10` and `len = (size_t)-1` the sum is 9, which passes the check, and the copy then runs far outside the array. Kernel bounds checks on lengths that come from user programs are a classic source of exploitable bugs.
-
-The safe form moves the arithmetic so nothing can overflow:
+**Overflowing the check.** The obvious test is
 
 ```c
-if (offset > 512 || len > 512 - offset) return -1;
+if (offset + len > 512) return -1;      /* WRONG with unsigned numbers */
 ```
 
-The first test guarantees `512 - offset` cannot go negative (an unsigned subtraction that wraps would be another bug), and the second compares `len` to the space that remains. Order matters: check `offset` **first**.
+`size_t` arithmetic wraps around modulo 2^64. A caller (or an attacker controlling a system call argument) can pick values whose sum wraps to something small:
 
-## The edges
+```text
+offset = 10, len = 0xFFFFFFFFFFFFFFFB  (that is (size_t)-5)
+offset + len = 0x10000000000000005 -> wraps to 5
+5 > 512 is false -> the request is "valid" -> copies ~2^64 bytes
+```
 
-`offset == 512` with `len == 0` is valid: an empty range at the very end of the disk is a legal "nothing to do" (the same way a loop can run zero times). `offset == 513` with `len == 0` is out of range and must fail. The buffers are guaranteed valid for `len` bytes and not to overlap the disk, so a plain loop copy is correct; the standard library is not available in the freestanding kernel anyway.
+The fix is the same "subtract instead of add" you used for frame reservations. First check the offset alone, then compare the length with the space that is left after it:
 
-## What the model leaves out
+```c
+if (offset > 512) return -1;            /* now 512 - offset cannot wrap */
+if (len > 512 - offset) return -1;      /* no addition anywhere */
+```
 
-Real block devices work in fixed-size sectors (512 bytes or 4 KiB) and read or write whole sectors, so the filesystem above handles partial-block updates. They also report errors partway, queue requests, and may complete them out of order. Keeping the interface to "offset, length, buffer" is what the next lessons build on.
+Notice the first comparison is `>`, not `>=`. An offset of exactly 512 is the end of the disk, and a zero-length request there is valid; it transfers nothing. That edge case shows up whenever a caller reads "everything that is left": at the end of the disk, everything that is left is nothing.
+
+## Worked examples
+
+```text
+request                  offset  len   result
+write 6 bytes at 123      123     6    ok: 123 + 6 = 129 <= 512
+write 1 byte at 511       511     1    ok: the last byte
+read 0 bytes at 512       512     0    ok: empty, at the end
+write 6 bytes at 510      510     6    -1: 6 > 512 - 510 = 2   (nothing is written)
+read 1 byte at 512        512     1    -1: 1 > 0
+write 0 bytes at 513      513     0    -1: offset is past the end
+read at (size_t)-2        huge    6    -1: offset > 512
+read 10, (size_t)-5        10   huge   -1: len > 502
+```
+
+## Initialisation
+
+`disk_init` zeroes all 512 bytes, so a fresh disk reads as zeros. Formatting a filesystem on top would write its metadata over those zeros; a filesystem that finds an all-zero superblock knows the disk is blank.
+
+## Copying
+
+Once a request is validated, the copy is a simple byte loop between the disk array and the caller's buffer. The buffers are `void *` so the caller can pass any type; convert to `uint8_t *` to index bytes. In this exercise the caller's buffer never overlaps the disk array, so the copy direction does not matter.
 
 ## Your turn
 
-Implement `disk_init`, `disk_read` and `disk_write` over the 512-byte array. Test the edges: the last byte, zero length at 512, one past the end, and a huge `len`.
+The 512-byte `disk` array is in the starter. Implement `disk_init`, `disk_read` and `disk_write` so that every invalid request fails without side effects. The tests try the boundaries above and check that failed writes change nothing.

@@ -1,0 +1,61 @@
+[
+  {
+    "kind": "predict",
+    "prompt": "Slices are half-open ranges.",
+    "code": "let v = vec![10, 20, 30, 40, 50];\nlet a = &v[1..4];\nlet b = &v[..2];\nlet c = &v[3..];",
+    "trace": [
+      {
+        "label": "`a.len()` is",
+        "choices": [
+          "2",
+          "3",
+          "4"
+        ],
+        "answer": 1
+      },
+      {
+        "label": "`b[1]` is",
+        "choices": [
+          "10",
+          "20",
+          "30"
+        ],
+        "answer": 1
+      },
+      {
+        "label": "`c[0]` is",
+        "choices": [
+          "30",
+          "40",
+          "50"
+        ],
+        "answer": 1
+      }
+    ],
+    "explain": "`a..b` includes `a` and excludes `b`. So `a` is [20, 30, 40], `b` is [10, 20] and `c` is [40, 50]."
+  },
+  {
+    "kind": "choice",
+    "prompt": "What does `v.get(1..4)` return that `&v[1..4]` does not?",
+    "choices": [
+      "An `Option`, so an out-of-range request gives `None` instead of a panic",
+      "A copy of the elements",
+      "A `String`",
+      "A mutable slice"
+    ],
+    "answer": 0,
+    "explain": "Indexing with a bad range panics. `get` lets you handle the missing case."
+  },
+  {
+    "kind": "choice",
+    "prompt": "Why should a parameter be `&[i32]` rather than `&Vec<i32>`?",
+    "choices": [
+      "It accepts arrays, vectors and parts of a vector",
+      "It is faster to compile",
+      "It allows changing the vector",
+      "It makes the function own its input"
+    ],
+    "answer": 0,
+    "explain": "A `&Vec<T>` converts to `&[T]`, so the slice type accepts more callers."
+  }
+]

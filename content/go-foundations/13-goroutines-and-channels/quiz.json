@@ -1,0 +1,39 @@
+[
+  {
+    "kind": "predict",
+    "prompt": "What does this print?",
+    "code": "ch := make(chan int, 2)\nch <- 7\nclose(ch)\nv1, ok1 := <-ch\nv2, ok2 := <-ch\nfmt.Println(v1, ok1, v2, ok2)",
+    "choices": [
+      "7 true 0 false",
+      "7 true 7 true",
+      "7 false 0 false",
+      "deadlock"
+    ],
+    "answer": 0,
+    "explain": "A closed channel still hands out the values left in it, then returns the zero value with `ok == false`."
+  },
+  {
+    "kind": "choice",
+    "prompt": "Who should close a channel?",
+    "choices": [
+      "The sender, once, when there is nothing more to send",
+      "Any receiver",
+      "Every goroutine that uses it",
+      "Nobody: `range` closes it"
+    ],
+    "answer": 0,
+    "explain": "Closing tells receivers that no more values will come. Sending on a closed channel, or closing it twice, panics, so only the one party that writes should close."
+  },
+  {
+    "kind": "choice",
+    "prompt": "What happens when you send on an unbuffered channel and nobody is receiving?",
+    "choices": [
+      "The send blocks until a receiver is ready",
+      "The value is dropped",
+      "The value is stored for later",
+      "The program panics at once"
+    ],
+    "answer": 0,
+    "explain": "Unbuffered sends and receives meet. If every goroutine ends up blocked, the runtime reports `all goroutines are asleep - deadlock!`."
+  }
+]

@@ -1,0 +1,16 @@
+{
+  "kind": "parsons",
+  "prompt": "Order the request gate: cheapest and most fundamental check first. One line is a mistake: a bad `next` must not fail the request.",
+  "lines": [
+    "if (!session_valid(req)) return DENY_SESSION;",
+    "if (!origin_ok(req)) return DENY_ORIGIN;",
+    "if (!token_ok(req)) return DENY_TOKEN;",
+    "touch_session(req);",
+    "return respond(safe_redirect(req->next));"
+  ],
+  "distractors": [
+    "if (!is_safe_path(req->next)) return DENY_REDIRECT;"
+  ],
+  "runTests": false,
+  "explain": "Does the session exist and is it still valid, is the request from our own origin, does it carry the right token, and only then build the response. A request that fails an earlier check never reaches a later one, and the last-seen time is refreshed only on success. A bad `next` does not fail the request: the response falls back to `/`, as login forms do in practice."
+}

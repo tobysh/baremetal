@@ -1,0 +1,39 @@
+[
+  {
+    "kind": "choice",
+    "prompt": "Which of these types are `Copy`? Select all that apply.",
+    "choices": [
+      "`i32`",
+      "`bool`",
+      "`String`",
+      "`Vec<i32>`"
+    ],
+    "answer": [
+      0,
+      1
+    ],
+    "explain": "Small plain values that own nothing on the heap are copied. `String` and `Vec` own heap memory, so two owners would mean a double free."
+  },
+  {
+    "kind": "predict",
+    "prompt": "`Noisy` prints \"dropping X\" when dropped. Locals `_a` then `_b` are created in `main`, which prints \"end\" last. What is the order of the output?",
+    "choices": [
+      "end, dropping b, dropping a",
+      "end, dropping a, dropping b",
+      "dropping a, dropping b, end",
+      "dropping b, dropping a, end"
+    ],
+    "answer": 0,
+    "explain": "Locals are dropped in reverse order of creation after the rest of the function body has run."
+  },
+  {
+    "kind": "typed",
+    "prompt": "Which method makes a second, independent copy of a `String`? Type its name with the parentheses.",
+    "accepted": [
+      "clone()",
+      ".clone()"
+    ],
+    "caseSensitive": true,
+    "explain": "`.clone()` allocates a new buffer. Do it only when you really need two owners, not to silence the borrow checker."
+  }
+]

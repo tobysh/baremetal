@@ -1,0 +1,36 @@
+[
+  {
+    "kind": "predict",
+    "prompt": "What does this print?",
+    "code": "int *c = calloc(4, sizeof *c);\nprintf(\"%d\", c[2]);",
+    "choices": [
+      "0",
+      "an unpredictable value",
+      "4",
+      "it crashes"
+    ],
+    "answer": 0,
+    "explain": "`calloc` sets every byte to zero. `malloc` would leave leftover garbage there. (Real code also checks for `NULL` first.)"
+  },
+  {
+    "kind": "typed",
+    "prompt": "`realloc(NULL, n)` behaves like which allocation function? Type its name.",
+    "accepted": [
+      "malloc"
+    ],
+    "caseSensitive": true,
+    "explain": "Resizing a block that does not exist is the same as allocating a new one, which makes the very first push into an empty growable array work with no special case."
+  },
+  {
+    "kind": "choice",
+    "prompt": "Why does a growable array double its capacity instead of growing by one slot?",
+    "choices": [
+      "Most pushes then cost nothing, and the occasional copy is paid for by many cheap ones",
+      "`realloc` only accepts powers of two",
+      "It makes the array's contents sorted",
+      "Growing by one is impossible"
+    ],
+    "answer": 0,
+    "explain": "Growing by one would copy the whole block on every push. Doubling means the copies become rarer as the array grows, which is how dynamic arrays in most languages work."
+  }
+]

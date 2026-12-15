@@ -12,6 +12,7 @@ import { DifficultyBadge } from "@/components/gamification";
 import { Badge, Container, Skeleton } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { getTrack, getTracks, lessonPath } from "@/lib/curriculum";
+import { longCourseOf, longCoursePath, optionalIn } from "@/lib/curriculum/long-courses";
 import { unfinishedLesson } from "@/lib/learning";
 import { getProgressMap } from "@/lib/progress";
 import { SITE, absoluteUrl } from "@/lib/site";
@@ -47,6 +48,8 @@ async function TrackContent({ params, searchParams }: { params: PageProps<"/lear
   const tracks = getTracks();
   const prereq = track.prerequisite ? tracks.find((t) => t.slug === track.prerequisite) : undefined;
   const totalMinutes = track.lessons.reduce((m, l) => m + l.minutes, 0);
+  const owner = longCourseOf(track.slug);
+  const alsoIn = optionalIn(track.slug);
 
   return (
     <Container className="py-8 sm:py-12">
@@ -72,7 +75,8 @@ async function TrackContent({ params, searchParams }: { params: PageProps<"/lear
             "@type": "BreadcrumbList",
             itemListElement: [
               { "@type": "ListItem", position: 1, name: "Courses", item: absoluteUrl("/learn") },
-              { "@type": "ListItem", position: 2, name: track.title, item: absoluteUrl(`/learn/${track.slug}`) },
+              ...(owner ? [{ "@type": "ListItem", position: 2, name: owner.course.title, item: absoluteUrl(longCoursePath(owner.course.id)) }] : []),
+              { "@type": "ListItem", position: owner ? 3 : 2, name: track.title, item: absoluteUrl(`/learn/${track.slug}`) },
             ],
           },
         ]}
@@ -81,17 +85,24 @@ async function TrackContent({ params, searchParams }: { params: PageProps<"/lear
         <Link href="/learn" className="hover:text-text">
           Courses
         </Link>{" "}
-        / <span aria-current="page">{track.title}</span>
+        / {owner && <><Link href={longCoursePath(owner.course.id)} className="hover:text-text">{owner.course.title}</Link> / </>}<span aria-current="page">{track.title}</span>
       </nav>
       <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-14">
         <div>
           <div className="flex flex-wrap gap-2">
+            {owner ? <Badge tone="accent">Part {owner.part} of {owner.of}</Badge> : <Badge>Specialist course</Badge>}
             <Badge>{track.level}</Badge>
             <Badge>{LANGUAGE_LABEL[track.language]}</Badge>
             <Badge>{track.lessons.length} lessons</Badge>
           </div>
           <h1 className="display mt-4 text-3xl font-bold sm:text-4xl">{track.title}</h1>
           <p className="mt-4 max-w-2xl text-lg text-muted">{track.description}</p>
+          {owner && (
+            <p className="mt-4 max-w-2xl text-sm text-text-2">
+              Part {owner.part} of <Link className="font-medium text-accent underline underline-offset-2" href={longCoursePath(owner.course.id)}>{owner.course.title}</Link>, one of our recommended long courses.
+              {alsoIn.length > 0 && <> It is also the optional first chapter of {alsoIn.map((c, i) => <span key={c.id}>{i > 0 && (i === alsoIn.length - 1 ? " and " : ", ")}<Link className="text-accent underline underline-offset-2" href={longCoursePath(c.id)}>{c.title}</Link></span>)}, for anyone who has never programmed.</>}
+            </p>
+          )}
           <section className="mt-6" aria-label="What you will learn"><h2 className="display-sm text-lg font-semibold">What you will be able to do</h2><ul className="mt-2 list-disc space-y-2 pl-5 text-text-2">{track.outcomes.map((outcome) => <li key={outcome}>{outcome}</li>)}</ul></section>
           {prereq && (
             <p className="mt-4 text-sm text-muted">
@@ -102,7 +113,7 @@ async function TrackContent({ params, searchParams }: { params: PageProps<"/lear
               . You can start here if you already know those ideas.
             </p>
           )}
-          <div className="mt-6 panel p-5 lg:hidden">
+          <div className="mt-8 border-y border-line py-6 lg:hidden">
             <Suspense fallback={<Skeleton className="h-24" />}>
               <CourseAction trackSlug={track.slug} />
             </Suspense>
@@ -117,7 +128,7 @@ async function TrackContent({ params, searchParams }: { params: PageProps<"/lear
           </Suspense>
         </div>
         <aside className="hidden lg:block">
-          <div className="sticky top-24 panel p-6">
+          <div className="sticky top-24 border-t border-line pt-6">
             <h2 className="display-sm text-lg font-bold">Build your understanding.</h2>
             <p className="mb-6 mt-2 text-sm text-muted">About {Math.round(totalMinutes / 30) / 2} hours of hands-on practice, at your own pace.</p>
             <Suspense fallback={<Skeleton className="h-24" />}>
@@ -165,13 +176,13 @@ function LessonList({ trackSlug, progress }: { trackSlug: string; progress?: Map
   // Only for learners with some progress: a brand-new learner just sees the list from lesson 1.
   const upNext = progress && track.lessons.some((l) => progress.has(l.exercise.id)) ? unfinishedLesson(track, progress)?.slug : undefined;
   return (
-    <ol className="mt-4 divide-y divide-border overflow-hidden panel">
+    <ol className="mt-4 divide-y divide-line border-y border-line">
       {track.lessons.map((l, i) => {
         const done = progress?.get(l.exercise.id)?.status === "passed";
         const seals = progress ? sealsFor(progress, l.exercise.id) : null;
         return (
           <li key={l.slug} data-lesson={l.slug}>
-            <Link href={lessonPath(track.slug, l.slug)} aria-current={l.slug === upNext ? "step" : undefined} className={`flex items-start gap-4 p-5 hover:bg-surface-2${l.slug === upNext ? " bg-accent-soft" : ""}`}>
+            <Link href={lessonPath(track.slug, l.slug)} aria-current={l.slug === upNext ? "step" : undefined} className={`-mx-3 flex items-start gap-4 rounded-lg px-3 py-5 hover:bg-surface-2${l.slug === upNext ? " bg-accent-soft" : ""}`}>
               <span
                 className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border font-mono text-xs ${done ? "border-transparent bg-ok-soft text-ok" : "border-border text-muted"}`}
                 aria-hidden="true"

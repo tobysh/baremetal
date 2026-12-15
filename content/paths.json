@@ -1,0 +1,104 @@
+{
+  "courses": [
+    {
+      "id": "c",
+      "path": "c",
+      "title": "C: from Zero to Systems",
+      "summary": "The main route through Baremetal. Start from your first program and finish writing data structures and multithreaded C, one chapter at a time.",
+      "description": "Six chapters that take you from never having written code to the C that operating systems, databases and language runtimes are built from. You start with output, variables and loops, move on to arrays, strings and structs, then learn how memory really works with pointers and the heap. From there you build real tools (a tokeniser, a hash table), the classic data structures and algorithms, and finally programs that run on several threads at once. Already programmed in another language? Skip the first chapter.",
+      "outcomes": [
+        "Write, test and debug C programs that read input, make decisions and loop.",
+        "Use pointers, the stack and the heap to build linked data without leaks.",
+        "Implement growable arrays, hash tables, trees, heaps and graphs by hand.",
+        "Coordinate threads safely with mutexes, condition variables and atomics."
+      ],
+      "chapters": [
+        { "track": "first-steps" },
+        { "track": "c-data" },
+        { "track": "c-memory" },
+        { "track": "c-systems" },
+        { "track": "c-data-structures" },
+        { "track": "c-concurrency" }
+      ]
+    },
+    {
+      "id": "rust",
+      "path": "rust",
+      "title": "Rust: Ownership to Fearless Concurrency",
+      "summary": "Learn Rust properly: ownership and borrowing, traits and lifetimes, real programs, then threads the compiler proves free of data races.",
+      "description": "Four chapters that teach Rust the way it is used for systems work. You learn how ownership and borrowing replace manual memory management, design interfaces with traits, generics and lifetimes, build iterators, a tokeniser and a cache, and finish with threads, channels, locks and atomics. The course assumes you can already write a small program with variables, functions and loops in some language; if you have never programmed, take the optional first chapter, Programming from Zero, which teaches those basics in C.",
+      "outcomes": [
+        "Write memory-safe Rust using ownership, borrowing and Result-based errors.",
+        "Design reusable interfaces with traits, generics, lifetimes and smart pointers.",
+        "Build iterators, collections and small tools in idiomatic Rust.",
+        "Write concurrent Rust with threads, channels, locks and atomics."
+      ],
+      "chapters": [
+        { "track": "first-steps", "optional": true },
+        { "track": "rust-foundations" },
+        { "track": "rust-traits" },
+        { "track": "rust-practice" },
+        { "track": "rust-concurrency" }
+      ]
+    },
+    {
+      "id": "go",
+      "path": "go",
+      "title": "Go: Foundations to Production Services",
+      "summary": "Learn Go from the ground up and finish building tested, cancellable concurrent programs and HTTP services.",
+      "description": "Four chapters that cover the Go you need to write real services. You start with types, slices, maps, interfaces and errors, move on to generics, pipelines, worker pools and JSON, then learn concurrency in depth (select, contexts, errgroups, rate limits, clean shutdown) and finish by building and testing HTTP servers and clients. The course assumes you can already write a small program in some language; if you have never programmed, take the optional first chapter, Programming from Zero, which teaches those basics in C.",
+      "outcomes": [
+        "Write Go programs with slices, maps, interfaces, errors and generics.",
+        "Build pipelines and worker pools that process streams and JSON.",
+        "Write cancellable concurrent Go with bounded work and clean shutdown.",
+        "Build and test HTTP handlers and clients with table-driven tests and fakes."
+      ],
+      "chapters": [
+        { "track": "first-steps", "optional": true },
+        { "track": "go-foundations" },
+        { "track": "go-practice" },
+        { "track": "go-concurrency" },
+        { "track": "go-services" }
+      ]
+    },
+    {
+      "id": "low",
+      "path": "low",
+      "title": "Under the Hood: Assembly to Kernel",
+      "summary": "Go below the language: write x86-64 assembly that C calls, then build the core of an operating system that boots in a real virtual machine.",
+      "description": "Three chapters that show what your C turns into and what runs underneath it. You write x86-64 functions that follow the System V calling convention, learn the everyday instruction toolbox, then write the core of a kernel in freestanding C: drivers, descriptor tables, interrupts, paging, a heap, a scheduler and system calls, booted in QEMU for every test. Take it after the pointers and memory chapter of C: from Zero to Systems; the kernel chapter also assumes the systems programming chapter.",
+      "outcomes": [
+        "Write x86-64 assembly functions that exchange arguments and results with C.",
+        "Use integer, string and control-flow instructions and read compiler output.",
+        "Implement kernel drivers, interrupts, virtual memory, scheduling and system calls."
+      ],
+      "prerequisite": "c-memory",
+      "chapters": [
+        { "track": "asm-first-steps" },
+        { "track": "asm-intermediate" },
+        { "track": "osdev" }
+      ]
+    },
+    {
+      "id": "security",
+      "path": "security",
+      "title": "Security: Break, Fix and Investigate",
+      "summary": "Find and repair memory bugs, break toy cryptography, decode packets, read forensic evidence and write detections, all in offline labs.",
+      "description": "Five chapters of defensive security, written in C against synthetic data in an offline sandbox. You repair the classic memory-safety bugs, break and build toy ciphers to see why real systems are designed as they are, decode packet captures, inspect disk structures and timelines, and finish by writing detection rules that turn logs and traffic into alerts people can trust. Take it after the pointers and memory chapter of C: from Zero to Systems; from the second chapter on it also assumes the systems programming chapter.",
+      "outcomes": [
+        "Find and repair bounds, allocation and ownership bugs in C.",
+        "Explain why toy ciphers, hashes and random generators fail, by breaking them.",
+        "Decode packet captures and reconstruct a stream from raw bytes.",
+        "Build evidence timelines and turn logs and traffic into tested detections."
+      ],
+      "prerequisite": "c-memory",
+      "chapters": [
+        { "track": "sec-c-bugs" },
+        { "track": "sec-crypto" },
+        { "track": "sec-packets" },
+        { "track": "sec-forensics" },
+        { "track": "sec-detection" }
+      ]
+    }
+  ]
+}

@@ -5,6 +5,7 @@ export function safeNext(next: unknown, fallback = "/dashboard"): string {
     const url = new URL(next, "http://x");
     // Check the NORMALISED result too: "/.//evil.example" passes the checks above and resolves to "//evil.example".
     const out = url.pathname + url.search;
+    // URL normalisation can turn "/.//host" or "/..//host" into "//host", which a browser reads as another site.
     if (url.origin !== "http://x" || !out.startsWith("/") || out.startsWith("//") || out.includes("\\")) return fallback;
     return out;
   } catch {

@@ -1,0 +1,12 @@
+{
+  "kind": "predict",
+  "prompt": "The permitted list is `[\"wrong\", \"decoy\", \"lab-key\"]`. `decoy` returns a 200 login with token `reader`; `lab-key` returns a 200 login with token `s-3`. Only `s-3` can read `/admin/proof`. What does a correct solution do?",
+  "choices": [
+    "Stops after `decoy`, because it got a 200 and a token",
+    "Tries `decoy`, gets 403 from `/admin/proof`, then tries `lab-key` and reports its marker",
+    "Tries all three, then reports the first token it saw",
+    "Skips `decoy` because its name looks like a trap"
+  ],
+  "answer": 1,
+  "explain": "A login only produces a candidate session. The protected read decides whether it is a finding, so a low-role token is discarded and the search continues."
+}

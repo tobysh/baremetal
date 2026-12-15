@@ -1,0 +1,31 @@
+{
+  "kind": "predict",
+  "prompt": "User `guest` is in group `ops`. Root cron runs all three scripts. Unix class selection applies: the owner's bits if the user owns the file, else the group's if in the group, else the other bits. Which are reported?",
+  "trace": [
+    {
+      "label": "`/opt/a.sh`, owner root, group ops, mode 0770",
+      "choices": [
+        "reported",
+        "not reported"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "`/opt/b.sh`, owner guest, group ops, mode 0477",
+      "choices": [
+        "reported",
+        "not reported"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "`/opt/c.sh`, owner root, group root, mode 0664",
+      "choices": [
+        "reported",
+        "not reported"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "For a.sh guest is not the owner but is in `ops`, so the group bits `rwx` apply and the root cron job runs a script the user can replace. For b.sh guest owns the file, so only the owner bits `r--` apply even though group and other could write; the classes are never ORed together. For c.sh guest is neither owner nor in group `root`, so the other bits `r--` apply and it cannot be modified."
+}

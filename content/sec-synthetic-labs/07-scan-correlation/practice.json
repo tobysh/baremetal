@@ -1,0 +1,41 @@
+{
+  "kind": "predict",
+  "prompt": "The scan lists `22/tcp open labssh 1.0`, `80/tcp closed labhttp 3.2`, `123/udp open labntp 1.0`, `443/tcp open labhttp 3.2 extra`, `8080/tcp open labhttp 3.20`, `9000/tcp open labssh 1.0`. The table has labssh 1.0 as LAB-001 and LAB-007, and labhttp 3.2 as LAB-002.",
+  "trace": [
+    {
+      "label": "Port 80 (closed) is",
+      "choices": [
+        "reported",
+        "not reported"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "Port 443 (five columns) is",
+      "choices": [
+        "reported",
+        "not reported"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "Port 8080 (version 3.20, table says 3.2) is",
+      "choices": [
+        "reported",
+        "not reported"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "The number of unique (port, ID) exposures is",
+      "choices": [
+        "2",
+        "3",
+        "4",
+        "6"
+      ],
+      "answer": 2
+    }
+  ],
+  "explain": "Only valid open TCP records with exactly four columns and an exact service and version match count. Port 80 is closed, 443 has an extra column so it is malformed, and `3.20` is not `3.2`. Ports 22 and 9000 are open labssh 1.0, and each matches two advisories, giving four (port, ID) pairs. These are candidates for manual validation, not confirmed vulnerabilities: a banner can be stale or spoofed."
+}

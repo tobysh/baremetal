@@ -1,0 +1,34 @@
+[
+  {
+    "kind": "choice",
+    "prompt": "A function must give the caller a second result through an out-parameter `int *out`. Which statement does that?",
+    "choices": [
+      "`*out = value;`",
+      "`out = value;`",
+      "`out = &value;`",
+      "`&out = value;`"
+    ],
+    "answer": 0,
+    "explain": "Writing through the pointer changes the caller's variable. Assigning to `out` itself only changes the function's own copy of the pointer."
+  },
+  {
+    "kind": "typed",
+    "prompt": "How many bytes does `malloc` need to hold a copy of the text `\"hello\"`? Type the number.",
+    "accepted": [
+      "6"
+    ],
+    "explain": "`strlen(s) + 1`: five letters plus the terminator."
+  },
+  {
+    "kind": "choice",
+    "prompt": "A function returns a pointer it got from `malloc`. Who is responsible for calling `free` on it?",
+    "choices": [
+      "The caller that receives the pointer",
+      "The function that allocated it, immediately before returning",
+      "Nobody, the program frees it when the function returns",
+      "The standard library"
+    ],
+    "answer": 0,
+    "explain": "Whoever receives a heap pointer from a function owns it. Freeing it inside the function before returning would hand the caller a dangling pointer."
+  }
+]

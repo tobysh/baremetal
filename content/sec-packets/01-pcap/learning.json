@@ -1,0 +1,16 @@
+{
+  "helpful": [
+    {
+      "lesson": "concepts/network-packets",
+      "why": "packets, ports, TCP, UDP and DNS"
+    },
+    {
+      "lesson": "sec-crypto/hex",
+      "why": "reading bytes as hex"
+    },
+    {
+      "lesson": "c-networking/byte-order",
+      "why": "big and little endian"
+    }
+  ]
+}

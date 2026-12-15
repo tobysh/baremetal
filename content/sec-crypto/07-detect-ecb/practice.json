@@ -1,0 +1,39 @@
+{
+  "kind": "predict",
+  "prompt": "With `block_size = 4`, the detector splits the input into full blocks, compares every pair (not just neighbours) and ignores a trailing partial block. Each character below is one byte. Does it report a repeated block?",
+  "trace": [
+    {
+      "label": "`AAAABBBBCCCCAAAA`",
+      "choices": [
+        "yes",
+        "no"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "`ABCDEFGHIJ`",
+      "choices": [
+        "yes",
+        "no"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "`ABCDABC`",
+      "choices": [
+        "yes",
+        "no"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "A repeat is found. Does that prove the data was encrypted in ECB mode?",
+      "choices": [
+        "yes, proof",
+        "no, only evidence"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "In ECB equal plaintext blocks give equal ciphertext blocks, so structure shows through, and no key is needed to see it. The first input repeats `AAAA` with other blocks between, which is why you must compare all pairs. `ABCDEFGHIJ` has two full blocks plus a partial one, all different. In `ABCDABC` the second `ABC` is an incomplete block, so it is ignored. A repeat is only evidence: duplicated records or chance can also cause it, and a short ECB message may have no repeats."
+}

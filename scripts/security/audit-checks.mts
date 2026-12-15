@@ -56,7 +56,7 @@ for (const p of probes) {
 }
 
 // ---- Items 2 and 3 need a running server: pass its URL (production mode, runner on RUNNER_SOCKET) and
-// MONGODB_DB=<scratch db>. Usage: BM_INSECURE_COOKIES=1 MONGODB_DB=bm_audit_agent npx tsx scripts/security/audit-checks.mts http://localhost:3600
+// MONGODB_DB=<scratch db>. Usage: MONGODB_DB=bm_audit_agent npx tsx scripts/security/audit-checks.mts http://localhost:3600
 const base = process.argv[2];
 if (base) {
   const { createHash, randomBytes } = await import("node:crypto");

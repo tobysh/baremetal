@@ -32,3 +32,16 @@ test("protocol lines, quoted includes and /proc/self are flagged for every langu
   assert.ok(fn!('open("/proc/self/exe")', "c"));
   assert.ok(fn!('//go:embed bm_test.go', "go"));
 });
+
+test("the scan stays linear on the largest accepted submission (64 KB of blank lines)", opts, () => {
+  // /m with ^\s* used to rescan every following blank line from each line start: about 3 s per call.
+  for (const filler of ["\n", "\t\n", " \n", "\n\n\t", "\r\n"]) {
+    const code = filler.repeat(Math.ceil(65536 / filler.length)).slice(0, 65536);
+    for (const lang of ["c", "asm", "rust", "go", "kernel"]) {
+      const t = performance.now();
+      fn!(code, lang);
+      assert.ok(performance.now() - t < 100, `${lang} ${JSON.stringify(filler)} took ${(performance.now() - t).toFixed(0)} ms`);
+    }
+  }
+  assert.ok(fn!("\n\n\t  .incbin \"main.c\"", "go"), "an indented directive after blank lines is still flagged");
+});

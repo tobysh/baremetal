@@ -1,0 +1,17 @@
+{
+  "kind": "choice",
+  "prompt": "The user `guest` belongs to group `staff` and nothing else. Root runs each of these scripts from a nightly job (`F mode owner group path`). Which are privilege-escalation paths, because `guest` can write the file? Select all that apply.",
+  "choices": [
+    "`F 0755 root root /opt/jobs/a.sh`",
+    "`F 0664 root staff /opt/jobs/b.sh`",
+    "`F 0644 guest root /opt/jobs/c.sh`",
+    "`F 0775 root wheel /opt/jobs/d.sh`",
+    "`F 0666 root root /opt/jobs/e.sh`"
+  ],
+  "answer": [
+    1,
+    2,
+    4
+  ],
+  "explain": "Guest can write when it owns the file and the owner-write bit (0200) is set, when the file's group is one of guest's and the group-write bit (0020) is set, or when the other-write bit (0002) is set. `b.sh` has group write for staff, `c.sh` is owned by guest with owner write, and `e.sh` is writable by everyone. `a.sh` allows only root to write, and `d.sh` has group write but for `wheel`, which guest is not in, while others only get r-x. Whoever can edit a script that root runs can make root run anything."
+}

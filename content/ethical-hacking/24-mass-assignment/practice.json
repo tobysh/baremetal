@@ -1,0 +1,32 @@
+{
+  "kind": "predict",
+  "prompt": "The fixture's baseline is `role = 1`, `credit = 50`. After each update the harness does a fresh read and compares protected fields. Did the update show mass assignment?",
+  "trace": [
+    {
+      "label": "Update `role=admin` returns 403, but the fresh read shows role 2",
+      "choices": [
+        "confirmed",
+        "no evidence"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "Update `credit=999` returns 200, but the fresh read shows credit 50",
+      "choices": [
+        "confirmed",
+        "no evidence"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "Which fix is right?",
+      "choices": [
+        "An explicit server-side allow-list of editable fields plus authorization for privileged changes",
+        "Reject any request containing the word `role`",
+        "Remove the `role` field from the HTML form"
+      ],
+      "answer": 0
+    }
+  ],
+  "explain": "Evidence is persisted state, not the response code. The 403 still hid a bug because the service changed the role before rejecting the request, and the 200 that left credit at 50 shows nothing. Blocklisting one word or hiding a form field does not stop a crafted request, so the server must decide which fields are editable and check authorization for privileged transitions."
+}

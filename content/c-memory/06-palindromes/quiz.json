@@ -1,0 +1,61 @@
+[
+  {
+    "kind": "predict",
+    "prompt": "Decide whether each string is a palindrome with an exact (case-sensitive) comparison.",
+    "trace": [
+      {
+        "label": "`\"noon\"`",
+        "choices": [
+          "palindrome",
+          "not a palindrome"
+        ],
+        "answer": 0
+      },
+      {
+        "label": "`\"Level\"`",
+        "choices": [
+          "palindrome",
+          "not a palindrome"
+        ],
+        "answer": 1
+      },
+      {
+        "label": "`\"\"` (the empty string)",
+        "choices": [
+          "palindrome",
+          "not a palindrome"
+        ],
+        "answer": 0
+      },
+      {
+        "label": "`\"ab a\"`",
+        "choices": [
+          "palindrome",
+          "not a palindrome"
+        ],
+        "answer": 1
+      }
+    ],
+    "explain": "\"Level\" fails because `'L'` and `'l'` have different codes. The empty string has nothing to disagree with itself. Spaces count as characters, so \"a b a\" matches but \"ab a\" does not: its first and last characters are 'a' and 'a', but then 'b' meets ' '."
+  },
+  {
+    "kind": "typed",
+    "prompt": "How many pairs of characters must be compared to confirm that `\"racecar\"` is a palindrome? Type the number.",
+    "accepted": [
+      "3"
+    ],
+    "explain": "Only half the string is needed: r/r, a/a and c/c. The middle `e` pairs with itself."
+  },
+  {
+    "kind": "choice",
+    "prompt": "To ignore case, what do you do to each pair of characters before comparing them?",
+    "choices": [
+      "Convert both to lowercase with `tolower`",
+      "Skip the pair if the letters differ",
+      "Compare only their first bits",
+      "Reverse the string first"
+    ],
+    "answer": 0,
+    "explain": "`tolower((unsigned char)s[left])` and the same for `right` makes `'L'` and `'l'` equal. The `unsigned char` cast keeps `tolower` safe for bytes above 127."
+  }
+]

@@ -9,6 +9,8 @@ import { MiniMarkdown } from "./mini-markdown";
 import { explainFailure, type Explanation } from "@/lib/diagnostics";
 import { errorLines } from "@/lib/error-lines";
 import { OutputDiff } from "./output-diff";
+import { expectedOutputOf } from "./task-strip";
+import { CodeFallback } from "./code-fallback";
 import { HelpSheet } from "./help-sheet";
 import { ReportProblem } from "./report-problem";
 import { SolutionReveal } from "./solution-reveal";
@@ -16,8 +18,8 @@ import { TutorChat, type ChatMessage, type TutorControl } from "./tutor-chat";
 import { AchievementToasts, Celebration, type Reward, type TrackComplete, type Unlocked } from "../celebrations";
 
 // The editor is the heaviest dependency on the site: load it only in the
-// browser, only on lesson pages, and show the code as plain text until then
-// (so the server-rendered HTML contains the starter code too).
+// browser, only on lesson pages, and show the code in a static look-alike
+// until then (so the server-rendered HTML contains the starter code too).
 const NO_LINES: number[] = [];
 const CodeEditor = lazy(() => import("./code-editor"));
 const noop = () => () => {};
@@ -31,9 +33,9 @@ const subscribeStorage = (listener: () => void) => {
 };
 function readSplit() {
   try {
-    const value = Number(localStorage.getItem(splitKey) ?? 55);
-    return Number.isFinite(value) ? clampSplit(value) : 55;
-  } catch { return 55; }
+    const value = Number(localStorage.getItem(splitKey) ?? 65);
+    return Number.isFinite(value) ? clampSplit(value) : 65;
+  } catch { return 65; }
 }
 
 // Per-viewer preferences (editor font size, tab width, tour dismissal). Every storage access is guarded; an
@@ -80,11 +82,6 @@ function readDraft(key: string): string | null {
   } catch {
     return null;
   }
-}
-
-// Matches the editor's colours so there's no flash while it loads.
-function CodeFallback({ code, fontSize = FONT_DEFAULT, tabWidth = TAB_DEFAULT, wrap = false }: { code: string; fontSize?: number; tabWidth?: number; wrap?: boolean }) {
-  return <pre style={{ fontSize, tabSize: tabWidth }} className={`h-full overflow-auto bg-[var(--code-bg)] p-4 pl-12 font-mono leading-[1.65] text-[var(--code-text)]${wrap ? " whitespace-pre-wrap break-words" : ""}`}>{code}</pre>;
 }
 
 const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -183,13 +180,19 @@ export function Workspace({
   const isClient = useIsClient();
   const mod = useModKey();
   const rootRef = useRef<HTMLDivElement>(null);
-  const savedSplit = useSyncExternalStore(subscribeStorage, readSplit, () => 55);
+  const savedSplit = useSyncExternalStore(subscribeStorage, readSplit, () => 65);
   const [dragged, setSplit] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const split = expanded ? 30 : (dragged ?? savedSplit);
+  // Set when a result needs more room than the panel has (see the effect after `execute`); never saved, cleared by a drag.
+  const [autoSplit, setAutoSplit] = useState<number | null>(null);
+  const split = expanded ? 30 : (autoSplit ?? dragged ?? savedSplit);
+  const panelGrown = expanded || autoSplit !== null;
+  const editorRef = useRef<HTMLDivElement>(null);
+  const outputRef = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
   function resizeSplit(value: number) {
     setExpanded(false);
+    setAutoSplit(null);
     const next = clampSplit(value);
     setSplit(next);
     try { localStorage.setItem(splitKey, String(next)); } catch { /* ignore */ }
@@ -216,6 +219,8 @@ export function Workspace({
   const ring = (id: string) => (activeTour === id ? " ring-2 ring-accent ring-offset-2 ring-offset-surface" : "");
   const [stdin, setStdin] = useState("");
   // Only lessons whose starter reads input show the box straight away; the rest get an "Add input" button.
+  // The output a stdout task spells out, shown beside the learner's own output.
+  const expected = useMemo(() => (exercise.mode === "stdout" ? expectedOutputOf(exercise.task) : null), [exercise.mode, exercise.task]);
   const readsInput = /scanf|fgets|getchar|getline|fread|\bstdin\b|read_line|Scanner|bufio|fmt\.Scan|io::stdin|\bread\b\s*\(/.test(exercise.starter);
   const [showStdin, setShowStdin] = useState(false);
   const [busy, setBusy] = useState<null | "run" | "test">(null);
@@ -439,6 +444,26 @@ export function Workspace({
   }, [execute, router]);
   const retest = useCallback(() => execute("test"), [execute]);
 
+  // Two-column layout: when a result (say an expected-vs-actual diff) overflows the output panel, take the room from the
+  // editor, down to 30% of the workspace and never below about seven lines. "Restore editor" or a drag undoes it.
+  const grownFor = useRef<object | null>(null);
+  useLayoutEffect(() => {
+    const outcome = requestError ?? result;
+    // Once per outcome, so "Restore editor" sticks until the next Run or Test.
+    if (busy || !outcome || grownFor.current === outcome || expanded || tab !== "output") return;
+    grownFor.current = outcome;
+    if (!window.matchMedia("(min-width: 1024px)").matches) return;
+    const root = rootRef.current, editor = editorRef.current, panel = outputRef.current;
+    if (!root || !editor || !panel) return;
+    const missing = panel.scrollHeight - panel.clientHeight;
+    if (missing <= 8) return;
+    const height = root.getBoundingClientRect().height;
+    const editorHeight = editor.getBoundingClientRect().height;
+    const target = Math.max(editorHeight - missing - 8, height * 0.3, 176);
+    if (target >= editorHeight - 16) return;
+    setAutoSplit(clampSplit((target / height) * 100));
+  }, [result, requestError, busy, expanded, tab]);
+
   // Bring the first failing test into view once results arrive.
   useEffect(() => {
     if (!result || busy || result.kind !== "test" || result.allPassed) return;
@@ -476,7 +501,7 @@ export function Workspace({
 
   return (
     <div ref={rootRef} onKeyDown={onKeyDown} className="flex flex-col overflow-clip panel lg:min-h-0 lg:flex-1">
-      <div className="sticky top-16 z-10 flex shrink-0 flex-wrap items-center gap-2 border-b border-border bg-surface px-3 py-3 lg:static">
+      <div className="sticky top-16 z-10 flex shrink-0 flex-wrap items-center gap-2 border-b border-border bg-surface px-3 py-3 lg:relative lg:top-0">
         <span className="font-mono text-xs text-muted">{LANGUAGE_FILE[exercise.language]}</span>
         <span className="text-xs text-muted" aria-live="polite">
           {variant === "review" ? "Review draft: saved solution unchanged" : recovered ? "Recovered browser draft. Save it to your account." : saveState === "error" ? (sessionExpired ? "You're signed out, so this draft isn't saved to your account. It is still in the editor." : "Couldn't save. Your draft is still in the editor.") : signedIn ? (saveState === "saved" && savedAt !== null ? <SavedAgo key={savedAt} at={savedAt} /> : saveState === "saving" ? "Saving…" : edited !== null ? "Unsaved changes" : "") : saveState === "saved" && savedAt !== null ? <SavedAgo key={savedAt} at={savedAt} where=" in this browser" /> : "Saved in this browser only"}
@@ -506,6 +531,7 @@ export function Workspace({
               className={`inline-flex h-11 items-center gap-2 rounded-lg border border-field px-3 text-sm font-medium hover:bg-surface-2 disabled:opacity-60 sm:h-9${ring("run")}`}
             >
               {busy === "run" ? "Running…" : "Run"}
+              <span aria-hidden="true" className="hidden text-[11px] font-normal text-muted xl:inline">{mod}+⇧+↵</span>
             </button>
             {ready ? (
               <button
@@ -530,6 +556,7 @@ export function Workspace({
                 className={`inline-flex h-11 items-center gap-2 rounded-lg bg-accent px-3 text-sm font-medium text-accent-ink hover:brightness-110 disabled:opacity-60 sm:h-9${ring("test")}`}
               >
                 {busy === "test" ? "Testing…" : "Test"}
+                <span aria-hidden="true" className="hidden text-[11px] font-normal opacity-75 xl:inline">{mod}+↵</span>
               </button>
             )}
           </div>
@@ -548,7 +575,7 @@ export function Workspace({
         {showTour && <Tour step={tourStep} onStep={setTourStep} onClose={() => writePref(tourKey, "1")} />}
       </div>
 
-      <div className="h-[22rem] min-h-0 lg:h-auto lg:min-h-[8rem] lg:shrink lg:grow-0 lg:basis-(--split)" style={{ "--split": `${split}%` } as CSSProperties}>
+      <div ref={editorRef} className="h-[22rem] min-h-0 lg:h-auto lg:min-h-[8rem] lg:shrink lg:grow-0 lg:basis-(--split)" style={{ "--split": `${split}%` } as CSSProperties}>
         {isClient ? (
           <Suspense fallback={<CodeFallback code={code} fontSize={fontSize} tabWidth={tabWidth} wrap={lineWrap} />}>
             <CodeEditor value={code} onChange={onChange} language={exercise.language} onRun={run} onTest={test} label={`${LANGUAGE_LABEL[exercise.language]} code editor`} errorLines={errorLinesOf} fontSize={fontSize} tabWidth={tabWidth} lineWrap={lineWrap} />
@@ -589,18 +616,20 @@ export function Workspace({
             {t.label}
           </button>
         ))}
-        <button type="button" aria-pressed={expanded} onClick={() => setExpanded(!expanded)} className="my-auto ml-auto hidden min-h-9 rounded-md px-3 text-xs text-muted hover:bg-surface-2 hover:text-text lg:block">
-          {expanded ? "Restore editor" : "Expand panel"}
+        {tab === "output" && exercise.mode === "stdout" && !readsInput && (
+          <button type="button" aria-expanded={showStdin} aria-controls="stdin-box" onClick={() => setShowStdin(!showStdin)} className="my-auto ml-auto min-h-9 rounded-md px-3 text-xs text-muted hover:bg-surface-2 hover:text-text">
+            {showStdin ? "Remove input" : "Add input"}
+          </button>
+        )}
+        <button type="button" aria-pressed={panelGrown} onClick={() => { if (panelGrown) { setExpanded(false); setAutoSplit(null); } else setExpanded(true); }} className={`my-auto hidden min-h-9 rounded-md px-3 text-xs text-muted hover:bg-surface-2 hover:text-text lg:block${tab === "output" && exercise.mode === "stdout" && !readsInput ? "" : " ml-auto"}`}>
+          {panelGrown ? "Restore editor" : "Expand panel"}
         </button>
       </div>
 
       <div className="h-[20rem] min-h-0 lg:h-auto lg:flex-1">
-        <div role="tabpanel" id="panel-output" aria-labelledby="tab-output" tabIndex={0} hidden={tab !== "output"} className="h-full overflow-y-auto p-4">
-          {exercise.mode === "stdout" && !readsInput && !showStdin && (
-            <button type="button" onClick={() => setShowStdin(true)} className="mb-3 min-h-9 rounded-md border border-border px-2.5 text-xs text-muted hover:bg-surface-2 hover:text-text">Add input</button>
-          )}
+        <div ref={outputRef} role="tabpanel" id="panel-output" aria-labelledby="tab-output" tabIndex={0} hidden={tab !== "output"} className="h-full overflow-y-auto p-4">
           {exercise.mode === "stdout" && (readsInput || showStdin) && (
-            <div className="mb-4">
+            <div id="stdin-box" className="mb-4">
               <label htmlFor="stdin" className="text-xs text-muted">
                 Program input (stdin), used by Run
               </label>
@@ -626,6 +655,7 @@ export function Workspace({
             signedIn={signedIn}
             onAsk={askTutor}
             variant={variant}
+            expected={expected}
             explain={(r) =>
               explainFailure({
                 language: exercise.language,
@@ -756,6 +786,7 @@ function OutputPanel({
   onAsk,
   explain,
   variant,
+  expected,
 }: {
   result: RunResponse | null;
   busy: null | "run" | "test";
@@ -769,6 +800,7 @@ function OutputPanel({
   onAsk: (text: string) => void;
   explain: (r: RunResponse) => Explanation[];
   variant: Variant;
+  expected: string | null;
 }) {
   if (busy) {
     return <RunProgress mode={busy} />;
@@ -787,9 +819,9 @@ function OutputPanel({
     return (
       <div className="text-sm text-muted">
         <p>
-          Press <strong className="text-text">Test</strong> to check your solution, or <strong className="text-text">Run</strong> to run your own <code className="font-mono">main</code>.
+          <strong className="text-text">Run</strong> shows what your code prints · <strong className="text-text">Test</strong> checks it against the lesson.
         </p>
-        <p className="mt-2">Run shows what your code prints. Test checks it against the lesson.</p>
+        {expected !== null && <div className="mt-3"><ExpectedOutput text={expected} /></div>}
         {passed && <SuccessBanner nextHref={nextHref} nextLabel={nextLabel} signedIn={signedIn} again variant={variant} />}
       </div>
     );
@@ -861,15 +893,18 @@ function OutputPanel({
       )}
 
       {result.kind === "run" && result.phase === "run" && (
-        <section>
-          <h3 className="text-xs font-medium text-muted">
-            Program output {result.exitCode !== null && <span>(exit code {result.exitCode})</span>}
-          </h3>
-          <pre className="mt-1 max-h-72 overflow-auto rounded-lg border border-border bg-bg p-3 font-mono text-sm whitespace-pre-wrap">
-            {result.stdout || <span className="text-muted">(no output)</span>}
-            {result.stderr && <span className="text-err">{`\n${result.stderr}`}</span>}
-          </pre>
-        </section>
+        <div className={expected !== null ? "grid gap-3 sm:grid-cols-2" : ""}>
+          <section className="min-w-0">
+            <h3 className="text-xs font-medium text-muted">
+              Your output {result.exitCode !== null && <span>(exit code {result.exitCode})</span>}
+            </h3>
+            <pre className="mt-1 max-h-72 overflow-auto rounded-lg border border-border bg-bg p-3 font-mono text-sm whitespace-pre-wrap">
+              {result.stdout || <span className="text-muted">(no output)</span>}
+              {result.stderr && <span className="text-err">{`\n${result.stderr}`}</span>}
+            </pre>
+          </section>
+          {expected !== null && <ExpectedOutput text={expected} />}
+        </div>
       )}
 
       {result.kind === "test" && result.output && (
@@ -880,6 +915,16 @@ function OutputPanel({
       )}
 
     </div>
+  );
+}
+
+/** The output the task asks for, as the task states it (for the starter's values). */
+function ExpectedOutput({ text }: { text: string }) {
+  return (
+    <section className="min-w-0">
+      <h3 className="text-xs font-medium text-muted">Expected output</h3>
+      <pre className="mt-1 max-h-72 overflow-auto rounded-lg border border-border bg-bg p-3 font-mono text-sm whitespace-pre-wrap text-text">{text}</pre>
+    </section>
   );
 }
 

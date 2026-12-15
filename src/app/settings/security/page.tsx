@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SettingsNav, SettingsSkeleton } from "@/components/settings/settings-nav";
 import { TwoFactorManage, TwoFactorSetup } from "@/components/settings/settings-forms";
-import { Badge, Card, Container } from "@/components/ui";
+import {Badge, Container} from "@/components/ui";
 import { getUserDoc, requireUser } from "@/lib/auth";
 
 export const metadata: Metadata = {
@@ -29,13 +29,13 @@ async function SecurityBody({ searchParams }: { searchParams: PageProps<"/settin
   const doc = await getUserDoc();
   const { required } = await searchParams;
   return (
-    <div className="mt-8 space-y-8">
+    <div className="mt-8 divide-y divide-line border-t border-line">
       {required === "admin" && !user.twoFactorEnabled && (
         <p role="alert" className="rounded-lg bg-err-soft px-4 py-3 text-sm text-err">
           Admin accounts must use two-factor authentication. Set it up below to access the admin area.
         </p>
       )}
-      <Card as="section" className="p-6">
+      <section className="py-8">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="display-sm text-lg font-bold">Two-factor authentication</h2>
           {user.twoFactorEnabled ? <Badge tone="ok">On</Badge> : <Badge>Off</Badge>}
@@ -50,7 +50,7 @@ async function SecurityBody({ searchParams }: { searchParams: PageProps<"/settin
             <TwoFactorSetup />
           )}
         </div>
-      </Card>
+      </section>
     </div>
   );
 }

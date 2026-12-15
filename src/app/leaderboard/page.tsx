@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { Card, Container, Skeleton } from "@/components/ui";
+import { Container, Skeleton } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { getLeaderboard, searchUsers } from "@/lib/community";
 import { levelFor } from "@/lib/gamification";
@@ -93,7 +93,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/leaderboard
         Top learners
       </h2>
       {rows.length === 0 ? (
-        <Card className="mt-3 p-6 text-sm text-muted">No one is on the board yet, so the first place is open. <Link href="/dashboard" className="text-accent underline underline-offset-2">Pass a lesson</Link> and set a public username in settings to claim it.</Card>
+        <p className="mt-3 text-sm text-muted">No one is on the board yet, so the first place is open. <Link href="/dashboard" className="text-accent underline underline-offset-2">Pass a lesson</Link> and set a public username in settings to claim it.</p>
       ) : (
         <ol className="mt-3 divide-y divide-border overflow-hidden panel">
           {rows.map((r) => (

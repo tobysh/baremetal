@@ -1,5 +1,15 @@
-Keep each descriptor's state (`open` and `offset`) in its own struct, apart from the 32 bytes of file data. `files_init` fills the file with `0..31` and closes all four slots.
+Two pieces of state, kept apart: the file's bytes (shared by everyone) and each descriptor's offset (private to that descriptor). A read looks at the shared bytes starting at *its own* offset and then moves only its own offset.
 ===
-`file_open`: find the lowest slot that is not open, set it to open with offset 0, and return its index (or -1 if none). `file_close`: check `0 <= fd < 4` and that the slot is open before touching it; mark it closed and return 0, else return -1.
+Every function that takes an `fd` starts with the same check: `fd` is between 0 and 3 **and** that slot is open. A small helper keeps the four uses consistent. `file_open` scans from slot 0 upwards and must reset the offset when it hands a slot out again.
 ===
-`file_read`: validate the descriptor the same way, then compute `left = 32 - offset`, shorten `n` to `left` if it is larger, copy `n` bytes starting at `file_data[offset]`, add the number actually copied to the offset, and return it. A read at EOF returns 0, not -1. Test a closed descriptor, a reopened slot (offset must restart at 0) and reading to the end with one big request.
+In `file_read`, the bytes left are `32 - offset`, which cannot underflow because the offset never passes 32. If `n` is larger, shrink it. Copy `n` bytes from `file_data + offset`, add `n` to the offset, and return `n`. At end of file this naturally gives 0.
+===
+The same clamp-copy-advance shape on a different cursor, a reader walking through a fixed message:
+
+```c
+size_t left = MSG_LEN - cur->pos;
+if (want > left) want = left;
+memcpy(out, msg + cur->pos, want);
+cur->pos += want;
+return want;
+```

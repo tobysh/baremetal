@@ -75,8 +75,9 @@ test("the next unfinished lesson is marked Up next with text and aria-current", 
   await db.collection("progress").deleteMany({ userId });
   await db.collection("progress").insertOne({ userId, exerciseId: first.lessons[0].exercise.id, trackSlug: first.slug, status: "passed", code: "", attempts: 1, startedAt: new Date(), passedAt: new Date(), updatedAt: new Date() });
   await page.goto(`/learn/${first.slug}`);
-  const next = page.locator(`ol a[href="/learn/${first.slug}/${first.lessons[1].slug}"]`);
-  await expect(next).toHaveAttribute("aria-current", "step");
+  // The signed-out list streams first, so select by the attribute: both lists can be in the DOM during the swap.
+  const next = page.locator(`ol a[href="/learn/${first.slug}/${first.lessons[1].slug}"][aria-current="step"]`);
+  await expect(next).toBeVisible();
   await expect(next).toContainText("Up next");
   await expect(page.getByRole("link", { name: new RegExp(first.lessons[0].title) }).first()).toContainText("Completed");
   await expect(page.locator('a[aria-current="step"]')).toHaveCount(1);

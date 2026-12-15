@@ -1,0 +1,27 @@
+{
+  "kind": "match",
+  "prompt": "Logins: `kim` and `lee` both logged in successfully from 192.0.2.5 just before; `ana` logged in from 192.0.2.9 and got session `s1`; `bo` only has a failed login from 192.0.2.7. Match each request with the link basis.",
+  "pairs": [
+    {
+      "left": "Session `s1`, sent from 192.0.2.77",
+      "right": "session"
+    },
+    {
+      "left": "Session `s9` (never issued), sent from 192.0.2.5",
+      "right": "unknown-session"
+    },
+    {
+      "left": "No session, from 192.0.2.5",
+      "right": "ambiguous"
+    },
+    {
+      "left": "No session, from 192.0.2.9 shortly after ana's login",
+      "right": "ip-time"
+    },
+    {
+      "left": "No session, from 192.0.2.7",
+      "right": "none"
+    }
+  ],
+  "explain": "A session id the login service issued is strong evidence for that account even if the address changed. A session nobody issued is unknown: falling back to the address would blame kim or lee for what may be the intruder. An address alone is weaker: with two successful logins from it the honest answer is ambiguous, with exactly one it is a probable match, and a failed login never counts, so 192.0.2.7 links to nobody."
+}

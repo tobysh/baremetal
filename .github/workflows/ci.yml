@@ -46,6 +46,8 @@ jobs:
         run: RUNNER_COMPILE_SLOTS=1 RUNNER_RUN_SLOTS=1 node --conditions=react-server --import tsx scripts/security/runner-fairness.mts
       - name: Legal pages match stored data and browser storage keys
         run: npm run check:legal
+      - name: Every glossary term has a full explanation
+        run: npm run check:glossary
       - run: npm run check:learning
       - run: npm run check:curriculum
       - run: npm run check:set-values

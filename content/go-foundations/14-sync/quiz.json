@@ -1,0 +1,38 @@
+[
+  {
+    "kind": "choice",
+    "prompt": "Where should `wg.Add(1)` go?",
+    "choices": [
+      "Before starting the goroutine, in the starting code",
+      "Inside the goroutine as its first line",
+      "After `wg.Wait()`",
+      "Only once, before the loop"
+    ],
+    "answer": 0,
+    "explain": "If `Add` ran inside the goroutine, `Wait` could run first, see a counter of zero and return too early."
+  },
+  {
+    "kind": "choice",
+    "prompt": "Why is `go func() { counter++ }()` run 1000 times a bug?",
+    "choices": [
+      "`counter++` is a read, an add and a write, so concurrent updates can be lost",
+      "A goroutine cannot read a variable",
+      "`counter` is a constant",
+      "`++` is not allowed in closures"
+    ],
+    "answer": 0,
+    "explain": "Two goroutines can read the same old value and each write back the same result. That is a data race, and guarding the variable with a `sync.Mutex` fixes it."
+  },
+  {
+    "kind": "choice",
+    "prompt": "Several goroutines read and update a shared cache. Which tool fits best?",
+    "choices": [
+      "A `sync.Mutex` protecting the cache",
+      "A `WaitGroup`",
+      "A `const`",
+      "`defer`"
+    ],
+    "answer": 0,
+    "explain": "A mutex protects state that many goroutines read and write. Channels transfer ownership or coordinate stages, and a WaitGroup only waits."
+  }
+]

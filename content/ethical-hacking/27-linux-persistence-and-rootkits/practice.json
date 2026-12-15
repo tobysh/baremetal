@@ -1,0 +1,40 @@
+{
+  "kind": "predict",
+  "prompt": "You recorded a baseline of startup entries while a server was known to be good, and now compare. Decide what each finding means.",
+  "trace": [
+    {
+      "label": "`/etc/ld.so.preload` was absent in the baseline and now names one library. This entry",
+      "choices": [
+        "needs an explanation, because it loads a library into almost every program",
+        "is normal, because every Linux machine has this file"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "`~/.ssh/authorized_keys` held one key in the baseline and holds the same single key now. This entry",
+      "choices": [
+        "needs an explanation",
+        "is unchanged and needs no explanation"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "A kernel rootkit is suspected. `ps` and `ls` on the machine show nothing odd. That output",
+      "choices": [
+        "proves the machine is clean",
+        "proves nothing, because every tool asking the kernel may get a false answer",
+        "can be trusted for user programs but not for files"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "The best response is to",
+      "choices": [
+        "delete the suspicious entries and keep the machine running",
+        "examine the disk from a clean system, then rebuild the machine"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "A baseline turns \"does this look wrong?\" into \"what changed?\": anything added or altered needs an explanation, and a new `ld.so.preload` is a classic place to hide. A rootkit changes what the system reports, so a compromised machine cannot vouch for itself. Look at its disk from a clean system, and rebuild it rather than trying to clean it, since you cannot be sure what else was changed."
+}

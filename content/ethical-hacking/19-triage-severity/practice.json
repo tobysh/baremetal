@@ -1,0 +1,34 @@
+{
+  "kind": "predict",
+  "prompt": "Score = `(impact*4 + exploitability*3 + exposure*2) * asset_value`, then `+10` if exploited, then halved (integer division) if mitigated, and 0 if `impact == 0`. Bands: critical 40+, high 25+, medium 12+, low 1+.\n\nFinding A: impact 3, exploitability 2, exposure 2, asset 2, exploited, not mitigated.\nFinding B: impact 2, exploitability 1, exposure 0, asset 3, not exploited, mitigated.\nFinding C: impact 0, exploitability 2, exposure 2, asset 3, exploited.",
+  "trace": [
+    {
+      "label": "Score of A",
+      "choices": [
+        "44",
+        "54",
+        "27"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "Score of B",
+      "choices": [
+        "33",
+        "16",
+        "17"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "Score of C",
+      "choices": [
+        "0",
+        "30",
+        "40"
+      ],
+      "answer": 0
+    }
+  ],
+  "explain": "A: base 12+6+4 = 22, times asset 2 is 44, plus 10 for known attacks is 54, which is critical. B: base 8+3+0 = 11, times 3 is 33, halved with integer division is 16, medium. C: an attacker who gains nothing (impact 0) makes the score 0 whatever else is set. Showing the arithmetic is the point: a reader can argue with the inputs instead of a magic number."
+}

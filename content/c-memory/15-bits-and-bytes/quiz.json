@@ -1,0 +1,34 @@
+[
+  {
+    "kind": "typed",
+    "prompt": "What does `x & (x - 1)` give for `x = 12` (binary 1100)? Type the decimal number.",
+    "accepted": [
+      "8"
+    ],
+    "explain": "12 - 1 is 11 (1011), and 1100 & 1011 is 1000, which is 8. The expression clears the lowest set bit."
+  },
+  {
+    "kind": "predict",
+    "prompt": "What is `(0x12345678 >> 8) & 0xFF`?",
+    "choices": [
+      "0x12",
+      "0x34",
+      "0x56",
+      "0x78"
+    ],
+    "answer": 2,
+    "explain": "Shifting right by 8 drops the lowest byte, leaving 0x123456. Masking with 0xFF keeps only its lowest byte, 0x56."
+  },
+  {
+    "kind": "choice",
+    "prompt": "A little-endian machine stores the 32-bit number `0x12345678` as which bytes, from the lowest address up?",
+    "choices": [
+      "78 56 34 12",
+      "12 34 56 78",
+      "87 65 43 21",
+      "78 12 56 34"
+    ],
+    "answer": 0,
+    "explain": "Little-endian puts the least significant byte first. Big-endian machines and most network protocols use the opposite order, which is why data crossing between them needs a byte swap."
+  }
+]

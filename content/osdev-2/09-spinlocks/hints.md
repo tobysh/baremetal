@@ -1,5 +1,13 @@
-Two protections, in this order: first `irq_save()` (it saves RFLAGS and runs `cli`), then take the lock. Keep the saved flags to return to the caller.
+Two separate problems are being solved. The atomic exchange keeps *other CPUs* out of the critical section. Disabling interrupts keeps *this CPU's own interrupt handlers* out, because a handler that spins on a lock held by the code it interrupted can never make progress. You need both, in a particular order.
 ===
-Take the lock by looping while `__atomic_exchange_n(&l->held, 1, __ATOMIC_ACQUIRE)` returns nonzero (the old value was "taken"). `lock_irqsave` returns the flags that `irq_save` gave you.
+`lock_irqsave` starts with `irq_save()` and keeps its return value; that value is what you return at the end. Only after interrupts are off do you try to take the lock. `unlock_irqrestore` is the mirror image: release first, then `irq_restore(flags)`. Never write `sti` directly: the caller may have had interrupts off before it locked.
 ===
-`unlock_irqrestore` does the reverse: first release with `__atomic_store_n(&l->held, 0, __ATOMIC_RELEASE)`, then `irq_restore(flags)`. Restoring first would let an interrupt hit while the lock is still held. The restore only re-enables interrupts if IF was set in the saved flags.
+The exchange loop: `__atomic_exchange_n(&l->held, 1, __ATOMIC_ACQUIRE)` returns the *old* value. Keep trying while it returns non-zero. For the unlock, a plain `l->held = 0` is not enough ordering; use `__atomic_store_n` with `__ATOMIC_RELEASE`.
+===
+The same save/restore shape around a different resource, a counter shared with an interrupt handler:
+
+```c
+unsigned long f = irq_save();
+pending_events++;          /* the handler cannot run in between */
+irq_restore(f);            /* back to whatever the caller had */
+```

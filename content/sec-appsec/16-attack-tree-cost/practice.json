@@ -1,0 +1,43 @@
+{
+  "kind": "predict",
+  "prompt": "Goal = OR of three paths. A = AND(phish 5, vpn 3). B = leaf exploit 10. C = AND(insider 4, badge 5). An AND costs the sum of its children, an OR the minimum, and a mitigated leaf has infinite cost. Ties go to the child listed first.",
+  "trace": [
+    {
+      "label": "The cost of path A",
+      "choices": [
+        "5",
+        "8",
+        "15"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "The cost of the goal with no mitigations",
+      "choices": [
+        "8",
+        "9",
+        "10"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "The `vpn` step is mitigated (infinite). The cost of the goal is now",
+      "choices": [
+        "8",
+        "9",
+        "impossible"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "The cheapest remaining path is",
+      "choices": [
+        "phish and vpn",
+        "exploit",
+        "insider and badge"
+      ],
+      "answer": 2
+    }
+  ],
+  "explain": "A needs both leaves (5 + 3 = 8). The OR picks the cheapest child, 8 via A. Mitigating `vpn` makes A impossible (an AND with an impossible child is impossible), but the OR is still satisfiable through C at 9, which beats B at 10. One fix rarely closes a goal: it moves the cheapest path, and what matters is the new path and how much dearer it is."
+}

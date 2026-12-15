@@ -1,5 +1,7 @@
-Walk the heap with `first_block()` and `next_block()`, exactly as `heap_stats` does. Do not call `heap_alloc`, `heap_free` or `find_block`: the map must leave every counter untouched.
+Separate *counting* from *writing*. Keep `n` as the number of characters the full map needs and increment it for every character, no matter how much room is left. Only the store `out[n] = c;` is guarded.
 ===
-Keep one counter `n` of characters the full map needs. For each block, emit one `H`, then `b->size / 16` characters (`.` if `b->is_free`, otherwise `U`). Add to `n` for every character, written or not, and return `n`.
+Guard each store with `if (cap && n < cap - 1)`. That one condition covers `cap == 0` (so `out` may be `NULL`), a short buffer, and keeps the last slot free for the NUL. Write it once as a tiny helper or repeat it for the `H` and the unit characters.
 ===
-Write a character only when `cap != 0 && n < cap - 1` (leave room for the NUL). After the loop, if `cap` is not zero, store the NUL at `out[n < cap ? n : cap - 1]`. Check your function with `cap = 0`, `cap = 1` and a cap that is shorter than the map.
+Per block: emit `'H'`, then loop `i` from 0 to `b->size / 16` emitting `b->is_free ? '.' : 'U'`. Use `first_block()` and `next_block(b)`; both already return `NULL` at the end (and `first_block()` returns `NULL` for an empty heap).
+===
+Terminate after the loop: `if (cap) out[n < cap ? n : cap - 1] = 0;`. When the map did not fit, `n` is larger than `cap - 1`, so the NUL goes into the last slot. Finally `return n;`.

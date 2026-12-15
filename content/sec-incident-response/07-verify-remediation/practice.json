@@ -1,0 +1,51 @@
+{
+  "kind": "predict",
+  "prompt": "The fix was at t=100 and the snapshot (t=120) covers accounts, files and credentials, not keys. Findings: file `/a`, which the snapshot no longer lists; credential `c1` (found at version 2), now version 3 but the old secret is still accepted; credential `c2`, absent from the snapshot's versions; key `k1`. A known bad IP was active at t=150.",
+  "trace": [
+    {
+      "label": "File `/a` is",
+      "choices": [
+        "closed",
+        "open",
+        "unverifiable"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "Credential `c1` is",
+      "choices": [
+        "closed",
+        "open",
+        "unverifiable"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "Credential `c2` is",
+      "choices": [
+        "closed",
+        "open",
+        "unverifiable"
+      ],
+      "answer": 2
+    },
+    {
+      "label": "Key `k1` is",
+      "choices": [
+        "closed",
+        "open",
+        "unverifiable"
+      ],
+      "answer": 2
+    },
+    {
+      "label": "Is activity from a known indicator after the fix flagged?",
+      "choices": [
+        "yes",
+        "no"
+      ],
+      "answer": 0
+    }
+  ],
+  "explain": "The file is absent from a snapshot taken after the fix, so it is closed. A new credential version is not enough if the old secret still works, so `c1` stays open. With no entry for `c2` the snapshot cannot say anything, and it never inspected keys, so both are unverifiable rather than closed: a lack of data is not a clean result. Indicator activity after the fix suggests a path was missed even if findings are closed."
+}

@@ -1,0 +1,17 @@
+[
+  {
+    "name": "one after the other",
+    "stdin": "AABB\nBBAA\n",
+    "expected": "2\n2\n"
+  },
+  {
+    "name": "interleaved",
+    "stdin": "ABAB\nBAAB\n",
+    "expected": "1\n1\n"
+  },
+  {
+    "name": "mixed",
+    "stdin": "ABBA\nAABB\nBABA\n",
+    "expected": "1\n2\n1\n"
+  }
+]

@@ -1,0 +1,39 @@
+{
+  "kind": "predict",
+  "prompt": "A trace emits `ping`, waits 30 ticks, emits `ping`, waits 30 ticks and emits `ping` again. The beacon rule flags three same-text emits with two equal non-zero gaps unless that text is in the policy's heartbeat list. Decide each case.",
+  "trace": [
+    {
+      "label": "Empty heartbeat list",
+      "choices": [
+        "flagged",
+        "not flagged"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "Heartbeats = {`ping`}",
+      "choices": [
+        "flagged",
+        "not flagged"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "The same pattern but the text is `ping2`, Heartbeats = {`ping`}",
+      "choices": [
+        "flagged",
+        "not flagged"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "A `read` of key `secret/db` while Heartbeats = {`secret/db`}",
+      "choices": [
+        "still flagged (secret-read)",
+        "not flagged"
+      ],
+      "answer": 0
+    }
+  ],
+  "explain": "Three emits with gaps 30 and 30 match the beacon rule, so it fires unless a human has recorded the text as an expected heartbeat. The suppression is as narrow as the evidence: an exact text match only, so `ping2` is still flagged, and it never hides a `secret-read`. The rule is a guess about intent: a health check looks like a beacon, and a beacon with random jitter would escape the equal-gap rule."
+}

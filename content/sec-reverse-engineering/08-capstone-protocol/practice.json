@@ -1,0 +1,37 @@
+{
+  "kind": "predict",
+  "prompt": "From the capture, errors are frames with operation `ff` and a one-byte payload (1, 2 or 3), and the capture's eighth and ninth requests show which check wins when two things are wrong. What does the responder send for each frame?",
+  "trace": [
+    {
+      "label": "Unknown operation `09`, correct length, wrong check byte",
+      "choices": [
+        "error payload 1",
+        "error payload 2",
+        "error payload 3",
+        "drop"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "Length byte does not match the frame size and the check byte is also wrong",
+      "choices": [
+        "error payload 1",
+        "error payload 2",
+        "error payload 3",
+        "drop"
+      ],
+      "answer": 2
+    },
+    {
+      "label": "First byte is `b8` instead of `b7`, otherwise fine",
+      "choices": [
+        "error payload 1",
+        "error payload 2",
+        "error payload 3",
+        "drop"
+      ],
+      "answer": 3
+    }
+  ],
+  "explain": "The eighth request (`b7 09 08 ... ff`) has an unknown operation and a bad check byte and gets error 2, so the check byte is validated before the operation is looked at. The ninth (`b7 01 09 05 68 69 f1`) claims 5 payload bytes but carries 2 and also has a bad check; it gets error 3, so the length is checked first. The order is length, then check byte, then operation. A frame that does not start with `b7` is not part of the protocol and gets no reply at all."
+}

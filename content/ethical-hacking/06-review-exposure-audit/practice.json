@@ -1,0 +1,37 @@
+{
+  "kind": "predict",
+  "prompt": "Allow-list: ports 22 and 80. One advisory: `toyhttpd` is fixed in `1.0.5`. Open ports found: **80** with banner `toyhttpd/1.0.3`, **8080** with banner `toyhttpd`, **9000** with no banner (`NULL`). For each port, findings are produced in this order: `F_UNEXPECTED`, then the banner finding. Which findings does each port get?",
+  "trace": [
+    {
+      "label": "Port 80 gets",
+      "choices": [
+        "nothing",
+        "F_OUTDATED",
+        "F_UNEXPECTED",
+        "F_UNEXPECTED, F_OUTDATED"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "Port 8080 gets",
+      "choices": [
+        "F_UNEXPECTED",
+        "F_UNEXPECTED, F_OUTDATED",
+        "F_UNEXPECTED, F_UNVERIFIED",
+        "F_UNVERIFIED"
+      ],
+      "answer": 2
+    },
+    {
+      "label": "Port 9000 gets",
+      "choices": [
+        "nothing",
+        "F_UNEXPECTED",
+        "F_UNVERIFIED",
+        "F_UNEXPECTED, F_UNVERIFIED"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "Port 80 is on the allow-list, but 1.0.3 is older than the fixed 1.0.5, so it is outdated. Port 8080 is off the allow-list, and its banner has only a product name: an advisory exists for toyhttpd, a hidden version cannot be cleared, so it is unverified. Port 9000 is unexpected, and with no banner there is no banner finding."
+}

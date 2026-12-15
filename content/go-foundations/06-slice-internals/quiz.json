@@ -1,0 +1,53 @@
+[
+  {
+    "kind": "predict",
+    "prompt": "Look at the slice header (pointer, length, capacity).",
+    "code": "a := []int{1, 2, 3, 4, 5}\nb := a[1:3]",
+    "trace": [
+      {
+        "label": "`len(b)` is",
+        "choices": [
+          "2",
+          "3",
+          "4"
+        ],
+        "answer": 0
+      },
+      {
+        "label": "`cap(b)` is",
+        "choices": [
+          "2",
+          "4",
+          "5"
+        ],
+        "answer": 1
+      }
+    ],
+    "explain": "`b` starts at element 1 and shows two of them. Its capacity runs from the start of the window to the end of the array: 5 - 1 = 4."
+  },
+  {
+    "kind": "predict",
+    "prompt": "What is `a` after this runs?",
+    "code": "a := []int{1, 2, 3, 4, 5}\nw := a[1:3:3]\nw = append(w, 0)",
+    "choices": [
+      "[1 2 3 4 5]",
+      "[1 2 3 0 5]",
+      "[1 2 0 4 5]",
+      "[1 2 3 4 0]"
+    ],
+    "answer": 0,
+    "explain": "`a[1:3:3]` caps `w` at capacity 2, so the append has no room, reallocates and writes into a new array. `a` is untouched. Without the third index it would overwrite `a[3]`."
+  },
+  {
+    "kind": "choice",
+    "prompt": "Why should you always write `s = append(s, v)` instead of calling `append(s, v)` and ignoring the result?",
+    "choices": [
+      "`append` returns the slice with the new length, and it may be on a new array",
+      "`append` has no effect on its own",
+      "It makes the compiler faster",
+      "Slices are immutable"
+    ],
+    "answer": 0,
+    "explain": "Your old slice header still has the old length and may point at an array that was replaced. The returned slice is the one that sees the new element."
+  }
+]

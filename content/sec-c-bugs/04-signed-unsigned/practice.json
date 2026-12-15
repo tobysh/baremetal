@@ -1,0 +1,26 @@
+{
+  "kind": "predict",
+  "prompt": "A parser returned `-1` as an error. What do these lines do on a typical 64-bit platform?",
+  "code": "int len = -1;\nsize_t cap = 16;\nif (len <= cap) puts(\"fits\");\nelse            puts(\"rejected\");\nprintf(\"%zu\\n\", (size_t)len);\n",
+  "trace": [
+    {
+      "label": "The `if` prints",
+      "choices": [
+        "fits",
+        "rejected"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "The `printf` prints",
+      "choices": [
+        "-1",
+        "0",
+        "1",
+        "18446744073709551615"
+      ],
+      "answer": 3
+    }
+  ],
+  "explain": "In `len <= cap` the signed `int` is converted to `size_t` before comparing, so -1 becomes a huge number and the comparison is false: the error is rejected, but by accident and for the wrong reason. The cast in `memcpy(dst, src, (size_t)len)` turns the same error into 18446744073709551615 bytes. Keep the value signed, reject `len < 0` first, and only then convert and compare with the capacity. Do not take the absolute value: `INT_MIN` cannot be negated."
+}

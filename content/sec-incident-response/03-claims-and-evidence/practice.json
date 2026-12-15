@@ -1,0 +1,13 @@
+{
+  "kind": "choice",
+  "prompt": "The claim is `web1.listener = 4444` and it cites only ticket `T1`, a user's email (not observed) saying 4444. Another observed record `E2`, which the claim does not cite, says `web1.listener = 8080`. What is the claim's status?",
+  "choices": [
+    "contradicted",
+    "reported",
+    "supported",
+    "inferred",
+    "unsupported"
+  ],
+  "answer": 0,
+  "explain": "Rule 2 looks at all observed evidence, cited or not: a system record with a different value for the same subject and attribute contradicts the claim, however well the claim is cited. Only if nothing contradicted it would the exact-match ticket make it `reported`. Citing the evidence that agrees while ignoring the evidence that disagrees is how a plausible story hardens into a wrong finding."
+}

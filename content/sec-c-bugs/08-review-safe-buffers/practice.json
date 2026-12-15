@@ -1,0 +1,7 @@
+{
+  "kind": "bug",
+  "prompt": "`record_copy` must copy `len` bytes and then store one zero terminator in `dst`, which holds `cap` bytes. Tap the line whose check lets the terminator be written one byte past the buffer.",
+  "code": "int record_copy(uint8_t *dst, size_t cap, const uint8_t *src, int len) {\n    if (len < 0 || !dst || (!src && len > 0)) return 0;\n    size_t n = (size_t)len;\n    if (n > cap) return 0;\n    memcpy(dst, src, n);\n    dst[n] = 0;\n    return 1;\n}\n",
+  "bugLine": 4,
+  "explain": "When `n == cap` the check passes, the copy fills the buffer and `dst[n] = 0` writes at index `cap`, one byte too far. The terminator needs room too: require `n < cap`, which also proves that `n + 1` is representable without computing it. The sign was checked before the conversion, and everything is validated before any write."
+}

@@ -1,0 +1,12 @@
+{
+  "kind": "predict",
+  "prompt": "The program `bitflip` mirrors the bits of the low byte of its input and discards everything above it. The probes `256 -> 0` and `257 -> 128` showed this. What does it print for the input `258`?",
+  "choices": [
+    "64",
+    "0",
+    "192",
+    "1082130432"
+  ],
+  "answer": 0,
+  "explain": "258 is `1_0000_0010` in binary. Dropping everything above the low eight bits leaves `00000010`, and mirroring that gives `01000000`, which is 64. Mirroring the whole 32-bit number would give the huge 1082130432, which is exactly the hypothesis the second batch of probes (256 -> 0) refuted."
+}

@@ -1,0 +1,12 @@
+{
+  "kind": "choice",
+  "prompt": "Why is the recipe `tag = sha256(key || message)` a broken MAC?",
+  "choices": [
+    "SHA-256 is too slow to use as a MAC",
+    "The digest is SHA-256's final internal state, so someone who sees it can keep hashing and forge a valid tag for `message || padding || more` without the key",
+    "The key is exposed in the digest",
+    "SHA-256 output is too short to be a tag"
+  ],
+  "answer": 1,
+  "explain": "SHA-256 processes the input in blocks and carries a state from one block to the next; the digest is that state. Without knowing the key an attacker can load it and continue, which is a length-extension attack (MD5, SHA-1 and SHA-2 are all affected). HMAC hashes twice, `H((K' xor opad) || H((K' xor ipad) || m))`, so the outer hash covers a fixed-length input and there is nothing to extend. The tag check must also compare all 32 bytes without stopping early."
+}

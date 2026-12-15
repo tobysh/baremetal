@@ -1,0 +1,32 @@
+{
+  "kind": "predict",
+  "prompt": "A sliding-window limiter allows at most `limit = 3` requests per key in a `window = 10` second span: a request at `now` is allowed if fewer than 3 recorded timestamps are newer than `now - 10`. Blocked requests are not recorded. One key sends requests at t = 0, 1, 2, 3, 10.",
+  "trace": [
+    {
+      "label": "Is the request at t=3 allowed?",
+      "choices": [
+        "yes",
+        "no"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "`rl_retry_after` at t=3 (seconds until the oldest in-window request expires) is",
+      "choices": [
+        "3",
+        "7",
+        "10"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "Is the request at t=10 allowed?",
+      "choices": [
+        "yes",
+        "no"
+      ],
+      "answer": 0
+    }
+  ],
+  "explain": "At t=3 the timestamps 0, 1, 2 are all newer than -7, so the limit is hit. The oldest (t=0) expires at t=10, so the client should come back in 7 seconds (the `Retry-After` of a 429). At t=10 the request at t=0 is no longer newer than `now - window`, leaving 1 and 2. This works only because the blocked request at t=3 was not recorded: if it were, the client who keeps hammering would find 1, 2 and 3 still in the window and never recover."
+}

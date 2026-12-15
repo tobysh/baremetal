@@ -1,0 +1,43 @@
+{
+  "kind": "predict",
+  "prompt": "`svc` is compromised from t=10 and `db1` stores `key9`. Events, in this input order: `t=20 key9 login db2`, `t=5 svc login db0`, `t=20 svc login db1`, `t=30 key9 read-secret vault`. Events in the same second are simultaneous.",
+  "trace": [
+    {
+      "label": "Is `db0` (login at t=5) in scope?",
+      "choices": [
+        "no",
+        "yes, since 5",
+        "yes, since 10"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "`key9` is compromised since",
+      "choices": [
+        "10",
+        "20",
+        "30"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "Is `db2` in scope?",
+      "choices": [
+        "no, key9's login is listed before db1's",
+        "yes, since 20",
+        "yes, since 30"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "`vault` appears in the result as",
+      "choices": [
+        "a credential since 30",
+        "a host since 30",
+        "a credential since 20"
+      ],
+      "answer": 0
+    }
+  ],
+  "explain": "The login at t=5 predates the compromise, so it proves nothing. The login to `db1` at t=20 compromises the host and `key9` stored on it at t=20. `key9`'s own login at t=20 happens in the same second, and the input order inside a second is arbitrary, so the scan repeats until nothing new appears and `db2` joins at 20. Reading `vault` at t=30 exposes it as a credential. The result is an upper bound under the model's rules, not a measurement of what the intruder touched."
+}

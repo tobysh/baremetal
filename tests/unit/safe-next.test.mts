@@ -9,7 +9,7 @@ test("keeps same-site relative paths with query", () => {
 
 test("rejects open-redirect shapes", () => {
   for (const bad of [
-    "//evil.example", "///evil.example", "/\\evil.example", "\\\\evil.example", "https://evil.example", "http://evil.example/x",
+    "//evil.example", "///evil.example", "/.//evil.example", "/..//evil.example", "/./..//evil.example", "/a/..//evil.example", "/\\evil.example", "\\\\evil.example", "https://evil.example", "http://evil.example/x",
     "javascript:alert(1)", "evil.example", "", "/ /evil", "/\t/evil.example", "/%5cevil.example", "/%0d%0aSet-Cookie:x=1", "/a\nb", "/\u0000",
     "/.//evil.example", "/a/..//evil.example", "/%2e//evil.example", "/./%2e/..//evil.example", "/..//evil.example",
   ]) assert.equal(safeNext(bad), "/dashboard", JSON.stringify(bad));

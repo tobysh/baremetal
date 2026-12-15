@@ -1,0 +1,17 @@
+{
+  "kind": "choice",
+  "prompt": "A cookie is `base64url(body).hex(HMAC-SHA256(body))`, but its key comes from a short public dictionary. Select every measure the lesson recommends.",
+  "choices": [
+    "Generate a high-entropy random key",
+    "Keep the list of candidate keys private so nobody can try them",
+    "Store the key outside source control and rotate it if it is exposed",
+    "Replace the HMAC with base64url, which hides the body",
+    "Still check authorization and expiry on the server for a validly signed cookie"
+  ],
+  "answer": [
+    0,
+    2,
+    4
+  ],
+  "explain": "HMAC-SHA256 is a sound primitive; the failure is a guessable key. With one known cookie an attacker can test every candidate key offline and then sign any body, so the key must be random and secret, kept out of source control and rotated after exposure. Hiding the dictionary does not help because the attacker brings their own, and base64url is an encoding, not protection. A valid signature only shows who made the cookie, so the server still applies authorization and expiry."
+}

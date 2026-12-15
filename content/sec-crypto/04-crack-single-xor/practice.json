@@ -1,0 +1,12 @@
+{
+  "kind": "choice",
+  "prompt": "A message was XORed with one secret byte. An attacker tries all 256 keys and keeps the result that scores most English-like. Why does that identify the right key?",
+  "choices": [
+    "XOR leaves the key visible in the first ciphertext byte",
+    "A repeated key byte maps each plaintext letter to one fixed ciphertext byte, so letter statistics survive and only the right key gives plain English",
+    "The wrong keys make the decryption fail with an error",
+    "256 keys is too many to try, so the attacker has to guess"
+  ],
+  "answer": 1,
+  "explain": "The cipher preserves the shape of the plaintext: the same letter always becomes the same byte, so the most common ciphertext byte lines up with space or `e` for the right key, while wrong keys yield unprintable bytes and unlikely letters. Nothing fails with an error; decryption always produces something. The attack needs only 256 tries because the key space is 2^8; real keys are 128 or 256 bits, but a cipher that leaks statistics can be broken without trying every key."
+}

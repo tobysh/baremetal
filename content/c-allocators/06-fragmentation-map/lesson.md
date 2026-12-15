@@ -5,62 +5,61 @@ minutes: 40
 difficulty: hard
 id: c-allocators/fragmentation-map
 ---
-"We have 200 bytes free and the request for 120 failed." Both statements can be true, and the reason is the most common surprise in allocator work: a request needs **one contiguous hole**, not a total. Free space split into many small holes is called **fragmentation**, and the best way to see it is to draw it.
+"The heap has 400 bytes free" does not tell you whether a 200-byte request will succeed. It needs **one contiguous hole**, and free space can be scattered. A **fragmentation map** makes that visible: draw the heap one character per 16-byte unit.
 
-## Drawing the heap
+- `H` for each block header (16 bytes, the allocator's overhead),
+- `U` for each 16 bytes of *used* payload,
+- `.` for each 16 bytes of *free* payload.
 
-The teaching heap is a chain of blocks. Each block is a 16-byte header followed by a payload that is a multiple of 16 bytes. Draw it in 16-byte units, one character each:
+Every block is `H` followed by `size / 16` copies of `U` or `.`. Payload sizes in this heap are always multiples of 16, so the division is exact.
 
-- `H` for each header,
-- `U` for each unit of **used** payload,
-- `.` for each unit of **free** payload.
+## A worked example
 
-A fresh 128-byte heap is one free block with a 112-byte payload, so seven payload units:
+A fresh 256-byte heap is one free block with a 240-byte payload: 15 units.
 
-```
-H.......
-```
-
-Allocate 16 bytes. The block splits into a used block with one unit and a free remainder of 80 bytes (five units), and each block has its own header:
-
-```
-HUH.....
+```text
+H...............
 ```
 
-Now allocate 40 bytes. That rounds up to 48 (three units) and splits the remainder again:
+Allocate `a = heap_alloc(32)` and `b = heap_alloc(16)`. The first block is split into 32 bytes, the second into 16, and the remainder stays free (240 - 32 - 16 - 16 - 16 = 160 bytes, 10 units). Both allocations are in use:
 
-```
-HUHUUUH.
-```
-
-Free the **first** block. Its neighbour is in use, so nothing merges, and you can see a hole at the front that a 32-byte request could never use even though 16 + 16 bytes are free in total:
-
-```
-H.HUUUH.
+```text
+HUUHUH..........
 ```
 
-Finally free the middle block. It merges with the free block after it and then with the free block before it (the coalescing from the earlier lessons), and the whole heap is one hole again:
+Free `a`. It cannot merge with `b` (still used), so a hole appears in front of it:
 
+```text
+H..HUH..........
 ```
-H.......
+
+Total free payload is 2 + 10 = 12 units, but the largest hole is 10. Now free `b`: it merges with the free block before and after it and the map collapses to one block again:
+
+```text
+H...............
 ```
 
-Header overhead (every `H`) and free gaps (runs of `.`) are now visible separately, which a single "bytes free" number hides.
+## Reading a map
 
-## Rules for the function
+- Many `H` characters mean overhead: every block costs one header.
+- A long run of `.` between two `H` characters is a hole. The longest such run is the biggest request that can succeed, and it can be much smaller than the total number of `.`.
+- Alternating `HU` and `H.` is external fragmentation. A heap that keeps allocating and freeing small blocks drifts towards this shape.
 
-`heap_map(out, cap)` follows the same convention as `snprintf`:
+Compare the two measures in `heap_stats`: `free_bytes` counts all `.` units times 16, `largest_free` counts only the longest run. The gap between them is the fragmentation.
 
-- It **returns the length the full map needs**, not the number of characters it managed to write.
-- With `cap > 0` it writes at most `cap - 1` characters and always ends with a NUL. With `cap == 0` it writes nothing at all, and `out` may then be `NULL`.
-- It is a **read-only** view: it must not allocate, free or change a counter. Walk the blocks with `first_block()` and `next_block()`. Do **not** call `find_block`, because every search it does adds to `search_steps`, and a test will notice.
+## The contract: measuring and writing
 
-Truncation example: the map `HUHUUUH.` needs 8 characters. With `cap = 4` you write `HUH` and a NUL, and still return 8. That return value is how a caller learns that its buffer was too small.
+`heap_map` is a *snprintf-style* function. It returns the number of characters the full map needs (excluding the NUL), and writes as much of it as fits:
 
-## What the map is not
+```c
+char small[8];
+size_t need = heap_map(small, sizeof small);   // need == 16, small holds "H......" + NUL
+```
 
-It draws this teaching heap only. It is not a view of a real process's memory, and real allocators keep their free lists and size classes in other structures (the next lesson builds one). A picture also hides what matters for performance, such as which holes your program is likely to ask for next.
+So a caller can pass `cap == 0` and `NULL` to measure first, then allocate `need + 1` bytes and call again. Keep counting after the buffer is full; only stop *writing*.
+
+The function only reads the heap. It must not change blocks, counters or bytes beyond `cap`. This is a map of the teaching heap, not a profiler for a real process.
 
 ## Your turn
 
-The starter has the heap from the previous lessons and a stub `heap_map`. Write it as one pass over the blocks that counts every character it would emit and stores only the ones that fit.
+Walk the blocks with `first_block()` / `next_block()` (supplied) and emit the characters. Handle the three buffer cases: `cap == 0`, a buffer too small, and a buffer that is big enough.

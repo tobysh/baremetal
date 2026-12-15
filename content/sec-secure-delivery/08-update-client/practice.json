@@ -1,0 +1,19 @@
+{
+  "kind": "parsons",
+  "prompt": "Order the core of `Install` (simplified). Nothing is written before verification, only the spare slot is written, the commit is one atomic step, and the high-water mark is raised only after the commit. Two lines are traps.",
+  "lines": [
+    "m, err := Verify(cfg, st, pkg, now)",
+    "if err != nil { return err }",
+    "if err := d.Write(spare, pkg.Body); err != nil { return err }",
+    "if back, _ := d.Read(spare); !bytes.Equal(back, pkg.Body) { return ErrWriteVerify }",
+    "if err := atomicWrite(d, ActiveFile, encodeActive(next)); err != nil { return err }",
+    "if err := raiseHW(d, m.Counter, m.Issued); err != nil { return err }",
+    "if cfg.Health != nil && !cfg.Health(pkg.Body) { return Rollback(d) }"
+  ],
+  "distractors": [
+    "if err := d.Write(running, pkg.Body); err != nil { return err }",
+    "if err := d.Write(ActiveFile, encodeActive(next)); err != nil { return err }"
+  ],
+  "runTests": false,
+  "explain": "Verify has no side effects, so a rejected package causes no writes. The new body goes to the spare slot, never the running one, so a crash leaves the old version bootable, and it is read back to catch a lying disk. Replacing `active` with `atomicWrite` is the commit point, since a plain write can tear. The high-water mark rises after the commit (raising it first would make a retry of a failed install look like a downgrade), and the health check runs last so a bad update can be rolled back."
+}

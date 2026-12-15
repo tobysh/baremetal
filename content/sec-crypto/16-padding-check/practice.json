@@ -1,0 +1,47 @@
+{
+  "kind": "predict",
+  "prompt": "With a block size of 8, a PKCS#7 block ends with `p` bytes that each equal `p`, where `p` is 1 to 8. Is the padding of each decrypted final block valid?",
+  "trace": [
+    {
+      "label": "`41 42 43 44 45 03 03 03`",
+      "choices": [
+        "valid",
+        "invalid"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "`41 42 43 44 45 02 03 03`",
+      "choices": [
+        "valid",
+        "invalid"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "`41 42 43 44 45 46 47 00`",
+      "choices": [
+        "valid",
+        "invalid"
+      ],
+      "answer": 1
+    },
+    {
+      "label": "`08 08 08 08 08 08 08 08`",
+      "choices": [
+        "valid",
+        "invalid"
+      ],
+      "answer": 0
+    },
+    {
+      "label": "What should the receiver reveal about a failure?",
+      "choices": [
+        "which check failed",
+        "only pass or fail"
+      ],
+      "answer": 1
+    }
+  ],
+  "explain": "The last byte says how many bytes to check: 3, so the last three bytes must all be `03`. In the second block they are `02 03 03`, which fails. A final byte of 0 is invalid because `p` runs from 1 to the block size, while a full block of `08` is legitimate padding. Telling the caller which check failed (or answering at different speeds) creates a padding oracle, so inspect the whole block with the same work, accumulate one bad flag and report only pass or fail. Authenticating the ciphertext first removes the oracle."
+}

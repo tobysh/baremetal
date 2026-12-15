@@ -2,5 +2,33 @@
   {
     "name": "FizzBuzz from 1 to 20",
     "expected": "1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz\n11\nFizz\n13\n14\nFizzBuzz\n16\n17\nFizz\n19\nBuzz\n"
+  },
+  {
+    "name": "stops at 15 (ends on FizzBuzz)",
+    "set": {
+      "n": "15"
+    },
+    "expected": "1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz\n11\nFizz\n13\n14\nFizzBuzz\n"
+  },
+  {
+    "name": "just 1",
+    "set": {
+      "n": "1"
+    },
+    "expected": "1\n"
+  },
+  {
+    "name": "nothing to print for 0",
+    "set": {
+      "n": "0"
+    },
+    "expected": ""
+  },
+  {
+    "name": "goes past 30",
+    "set": {
+      "n": "31"
+    },
+    "expected": "1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz\n11\nFizz\n13\n14\nFizzBuzz\n16\n17\nFizz\n19\nBuzz\nFizz\n22\n23\nFizz\nBuzz\n26\nFizz\n28\n29\nFizzBuzz\n31\n"
   }
 ]
