@@ -297,14 +297,31 @@ input:hover:not(:disabled), textarea:hover:not(:disabled), select:hover:not(:dis
 .prose ol { list-style: decimal; }
 .prose li + li { margin-top: 0.35em; }
 .prose strong { font-weight: 600; }
+/* Inline code is a tint only: a border and tall padding would push the line spacing apart. */
 .prose :not(pre) > code {
   font-family: var(--font-mono);
   font-size: 0.88em;
   background: var(--surface-2);
-  border: 1px solid var(--border);
-  padding: 0.1em 0.35em;
-  border-radius: 5px;
+  padding: 0.05em 0.3em;
+  border-radius: 4px;
+  box-decoration-break: clone;
 }
+.prose .code-block { position: relative; }
+.prose .code-block-bar {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 6px;
+  background: var(--surface-2);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+/* Shown on hover or focus so it never sits over code while reading; always shown on touch screens. */
+.prose .code-block:hover .code-block-bar, .prose .code-block:focus-within .code-block-bar { opacity: 1; }
+@media (hover: none) { .prose .code-block-bar { opacity: 1; } }
 .prose pre {
   font-family: var(--font-mono);
   font-size: 0.875rem;

@@ -1,6 +1,29 @@
+import type { ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { remarkGlossary } from "@/lib/glossary-links";
+import { CopyCode } from "./copy-code";
+
+type HastNode = { type: string; value?: string; tagName?: string; properties?: { className?: unknown }; children?: HastNode[] };
+const textOf = (node: HastNode): string => node.type === "text" ? (node.value ?? "") : (node.children ?? []).map(textOf).join("");
+const LANGUAGE_NAMES: Record<string, string> = { c: "C", rust: "Rust", rs: "Rust", go: "Go", asm: "Assembly", s: "Assembly", nasm: "Assembly", sh: "Shell", bash: "Shell", console: "Terminal", text: "", txt: "" };
+
+/** A fenced block with its language (when the fence names one) and a copy button in the corner. */
+function CodeBlock({ node, children }: { node?: HastNode; children: ReactNode }) {
+  const code = node?.children?.find((c) => c.tagName === "code");
+  const classes = code?.properties?.className;
+  const fence = (Array.isArray(classes) ? classes : []).map(String).find((c) => c.startsWith("language-"))?.slice(9) ?? "";
+  const language = fence in LANGUAGE_NAMES ? LANGUAGE_NAMES[fence] : fence;
+  return (
+    <div className="code-block">
+      <div className="code-block-bar">
+        {language && <span className="px-1 font-mono text-[11px] text-muted">{language}</span>}
+        <CopyCode text={(code ? textOf(code) : "").replace(/\n$/, "")} />
+      </div>
+      <pre tabIndex={0}>{children}</pre>
+    </div>
+  );
+}
 
 // Server component: markdown is rendered to HTML on the server, so neither the
 // parser nor the content ships to the browser as JavaScript.
@@ -29,7 +52,7 @@ export function Markdown({ children, className = "", glossaryTrack }: { children
               </a>
             );
           },
-          pre: ({ children }) => <pre tabIndex={0}>{children}</pre>,
+          pre: ({ node, children }) => <CodeBlock node={node as HastNode}>{children}</CodeBlock>,
         }}
       >
         {children}
