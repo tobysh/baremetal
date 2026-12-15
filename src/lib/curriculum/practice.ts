@@ -338,9 +338,21 @@ export function checkPractice(p: Practice, submission: unknown): PracticeCheck {
       // Integers compare exactly unless a tolerance is given; fractions allow for floating-point rounding of the typed text.
       const slack = p.tolerance ?? (Number.isInteger(p.answer) ? 0 : 1e-9 * Math.max(1, Math.abs(p.answer)));
       const exact = Math.abs(value - p.answer) <= slack;
+      // "What is 0xB4 in decimal?" must not be passed by typing 0xB4 back: a right value written in the same base as a
+      // literal in the question is a copy, not a conversion.
+      if (exact && copiesLiteral(submission, value, `${p.prompt}\n${p.code ?? ""}`)) return invalid("That is the number from the question, written the same way. Work it out and write it in another base.");
       return { valid: true, exact, testable: false, feedback: exact ? undefined : "Not that number. Work it through again." };
     }
   }
+}
+
+const radixOf = (literal: string) => { const m = /^[+-]?0([xXbBoO])/.exec(literal.trim()); return m ? m[1].toLowerCase() : null; };
+
+/** True when `typed` is a 0x, 0b or 0o literal with the same base and value as one in `text`. */
+function copiesLiteral(typed: string, value: number, text: string): boolean {
+  const radix = radixOf(typed);
+  if (!radix) return false;
+  return (text.match(/[+-]?0[xXbBoO][0-9a-fA-F_]+/g) ?? []).some((lit) => radixOf(lit) === radix && parseNumber(lit) === value);
 }
 
 /**

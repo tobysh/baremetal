@@ -5,7 +5,7 @@ import { toPublicTheory } from "../../src/lib/curriculum/theory";
 
 const categorise = parsePractice({ kind: "categorise", prompt: "Sort", buckets: ["Stack", "Heap"], items: [{ text: "local int", bucket: 0 }, { text: "malloc block", bucket: 1 }, { text: "argument", bucket: 0 }], explain: "why" }, "t");
 const order = parsePractice({ kind: "order", prompt: "Order", items: ["SYN", "SYN-ACK", "ACK"], explain: "why" }, "t");
-const numeric = parsePractice({ kind: "numeric", prompt: "0x2A?", answer: 42, unit: "bytes", explain: "why" }, "t");
+const numeric = parsePractice({ kind: "numeric", prompt: "How many bytes?", answer: 42, unit: "bytes", explain: "why" }, "t");
 
 test("parseNumber accepts decimal, hex, binary, octal, separators and rejects junk", () => {
   assert.equal(parseNumber("42"), 42);
@@ -41,6 +41,17 @@ test("numeric checks with tolerance and never leaks the answer", () => {
   const pub = JSON.stringify(toPublicPractice(numeric, "x/y", "easy"));
   assert.ok(!pub.includes("42") && !pub.includes("answer"), pub);
   assert.equal(revealAnswer(numeric), "42 bytes");
+});
+
+test("numeric refuses a right value copied from the question in the same base", () => {
+  const conv = parsePractice({ kind: "numeric", prompt: "What is `0xB4` in decimal?", answer: 180, explain: "why" }, "t");
+  for (const copy of ["0xB4", "0xb4", "0x00B4", "0XB4"]) assert.equal(checkPractice(conv, copy).valid, false, copy);
+  for (const worked of ["180", "0b10110100", "0o264"]) assert.ok((checkPractice(conv, worked) as { exact: boolean }).exact, worked);
+  const code = parsePractice({ kind: "numeric", prompt: "Value of x in decimal?", code: "int x = 0b101101;", answer: 45 }, "t");
+  assert.equal(checkPractice(code, "0b101101").valid, false);
+  // A wrong copy is still just wrong, and counts as an attempt.
+  const twos = parsePractice({ kind: "numeric", prompt: "Signed value of `0b11111010`?", answer: -6 }, "t");
+  assert.ok(checkPractice(twos, "0b11111010").valid);
 });
 
 test("categorise checks per item, reports partial credit and hides buckets per item", () => {

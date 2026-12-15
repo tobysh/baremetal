@@ -289,7 +289,7 @@ Common fields: `kind` (`parsons`, `blanks`, `predict`, `bug`, `choice`, `typed`,
 { "kind": "numeric", "prompt": "...", "code": "(optional)", "answer": 4096, "tolerance": 0, "unit": "bytes" }
 ```
 
-Write `order` items so exactly one order is right: if two steps could swap (two independent `add`s), the question is ambiguous. A `numeric` answer that the prompt already states in another base is a conversion question, which is the point; one that can be typed without working (asking for 100 in binary, where `100` is also accepted) is not.
+Write `order` items so exactly one order is right: if two steps could swap (two independent `add`s), the question is ambiguous. A `numeric` answer that the prompt already states in another base is a conversion question, which is the point: the checker refuses a right value typed as a 0x, 0b or 0o literal in the same base as one in the prompt or code (copying `0xB4` back for "What is `0xB4` in decimal?"), and asks for another base. One that can be typed without working (asking for 100 in binary, where `100` is also accepted) is not.
 
 A trace label may start with the register or stack slot it fills in square brackets, for example ``"[rax] after `add rax, rsi`"``. The learner sees a register panel (a name starting with `stack` or `mem` goes in the stack column, anything else is a register), fills each cell by tapping a value or dragging it onto the highlighted cell, and the latest answer for a name is what the cell shows. A backticked snippet in the label highlights the first `code` line containing it. Labels without a prefix get a "step N" cell. Keep `code` to the few instructions being traced.
 
