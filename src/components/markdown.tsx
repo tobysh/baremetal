@@ -41,7 +41,8 @@ export async function Markdown(props: MarkdownProps) {
   return <MarkdownView {...props} />;
 }
 
-function MarkdownView({ children, className = "", glossaryTrack }: MarkdownProps) {
+/** The uncached renderer, exported for the executable-markup fixtures (scripts/security/markdown.mts). */
+export function MarkdownView({ children, className = "", glossaryTrack }: MarkdownProps) {
   return (
     <div className={`prose ${className}`}>
       <ReactMarkdown
