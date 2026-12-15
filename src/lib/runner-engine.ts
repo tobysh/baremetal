@@ -602,6 +602,9 @@ async function bootKernel(dir: string): Promise<KernelRun> {
   const qemu = [
     "qemu-system-x86_64", "-machine", "pc,accel=tcg", "-cpu", "qemu64", "-m", "64",
     "-nodefaults", "-vga", "std", "-display", "none", "-no-reboot", "-monitor", "none", "-net", "none",
+    // QEMU's own seccomp filter, inside the sandbox's: a guest that escaped into the emulator still cannot
+    // exec, fork new programs, raise privileges or change resource limits.
+    "-sandbox", "on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny",
     "-kernel", "kernel.elf", "-serial", "file:/tmp/serial.log", "-debugcon", "stdio",
     "-device", "isa-debug-exit,iobase=0xf4,iosize=0x04",
   ];
