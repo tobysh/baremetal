@@ -15,4 +15,7 @@ export const practiceKinds: { [K in PracticeKind]: PracticeKindComponent<K> } = 
   choice: lazy(() => import("./choice")),
   typed: lazy(() => import("./typed")),
   match: lazy(() => import("./match")),
+  categorise: lazy(() => import("./categorise")),
+  order: lazy(() => import("./order")),
+  numeric: lazy(() => import("./numeric")),
 };

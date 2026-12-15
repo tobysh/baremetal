@@ -1,8 +1,8 @@
-// Practice questions (parsons, blanks, predict, bug, choice, typed, match). No fs or server imports: the types and the
+// Practice questions (parsons, blanks, predict, bug, choice, typed, match, categorise, order, numeric). No fs or server imports: the types and the
 // browser-safe PublicPractice can be imported anywhere, while Practice (with answers) stays on the server.
 import { practiceIdOf, practiceXpFor, xpFor, type Difficulty } from "../gamification";
 
-export const PRACTICE_KINDS = ["parsons", "blanks", "predict", "bug", "choice", "typed", "match"] as const;
+export const PRACTICE_KINDS = ["parsons", "blanks", "predict", "bug", "choice", "typed", "match", "categorise", "order", "numeric"] as const;
 export type PracticeKind = (typeof PRACTICE_KINDS)[number];
 
 type Common = {
@@ -30,8 +30,14 @@ export type ChoicePractice = Common & { kind: "choice"; code?: string; choices: 
 export type TypedPractice = Common & { kind: "typed"; code?: string; accepted: string[]; caseSensitive?: boolean };
 /** Match each term on the left with its partner on the right. */
 export type MatchPractice = Common & { kind: "match"; pairs: { left: string; right: string }[] };
+/** Sort items into 2-4 buckets. `bucket` is a 0-based index into `buckets`. Items are shown in authored order, so mix them. */
+export type CategorisePractice = Common & { kind: "categorise"; buckets: string[]; items: { text: string; bucket: number }[] };
+/** Put plain-text steps in order. `items` is the correct order; the browser gets them shuffled. */
+export type OrderPractice = Common & { kind: "order"; items: string[] };
+/** A number typed by the learner (decimal, 0x, 0b or 0o, underscores allowed), right when within `tolerance` of `answer`. */
+export type NumericPractice = Common & { kind: "numeric"; code?: string; answer: number; tolerance?: number; unit?: string };
 /** Server-side practice, including its answers. Never send this to the browser. */
-export type Practice = ParsonsPractice | BlanksPractice | PredictPractice | BugPractice | ChoicePractice | TypedPractice | MatchPractice;
+export type Practice = ParsonsPractice | BlanksPractice | PredictPractice | BugPractice | ChoicePractice | TypedPractice | MatchPractice | CategorisePractice | OrderPractice | NumericPractice;
 
 /** What the browser may see: no answers, no canonical order, no blank values. `id` is the practice id (`<lesson id>#practice`). */
 export type PublicPractice = { id: string; kind: PracticeKind; prompt: string; xp: number; fullXp: number } & (
@@ -42,13 +48,17 @@ export type PublicPractice = { id: string; kind: PracticeKind; prompt: string; x
   | { kind: "choice"; code?: string; choices: string[]; multi: boolean }
   | { kind: "typed"; code?: string }
   | { kind: "match"; lefts: string[]; rights: string[] }
+  | { kind: "categorise"; buckets: string[]; items: string[] }
+  | { kind: "order"; items: string[] }
+  | { kind: "numeric"; code?: string; unit?: string }
 );
 
 /**
  * What the browser submits as `submission` to POST /api/practice:
  * parsons: string[] (chosen lines in order); blanks: string[] (token per slot, in slot order);
  * predict: number (choice index) or, for a trace, number[] (one index per step); bug: number (1-based line);
- * choice: number[] (chosen indices); typed: string; match: string[] (the right-hand text chosen for each left, in order).
+ * choice: number[] (chosen indices); typed: string; match: string[] (the right-hand text chosen for each left, in order);
+ * categorise: number[] (bucket index per item, in item order); order: string[] (the items in chosen order); numeric: string (as typed).
  */
 export type PracticeSubmission = string[] | string | number | number[];
 
@@ -139,6 +149,32 @@ export function parsePractice(raw: unknown, where: string): Practice {
       if (new Set(pairs.map((x) => x.right)).size !== pairs.length || new Set(pairs.map((x) => x.left)).size !== pairs.length) return bad("lefts and rights must each be distinct");
       return { kind: "match", ...common, pairs };
     }
+    case "categorise": {
+      if (!strList(r.buckets) || r.buckets.length < 2 || r.buckets.length > 4 || r.buckets.some((b) => !b.trim() || b.length > 80)) return bad("buckets must be 2-4 non-blank strings of at most 80 characters");
+      if (new Set(r.buckets).size !== r.buckets.length) return bad("buckets must be distinct");
+      const buckets = r.buckets as string[];
+      if (!Array.isArray(r.items) || r.items.length < 3 || r.items.length > 10) return bad("items must be 3-10 entries");
+      const items = r.items.map((x: unknown, i: number) => {
+        const q = x as { text?: unknown; bucket?: unknown } | null;
+        if (!q || !isStr(q.text) || !q.text.trim() || q.text.length > 200 || !isIndex(q.bucket, buckets.length)) return bad(`item ${i} needs non-blank text (at most 200 characters) and a 0-based bucket index`);
+        return { text: q.text as string, bucket: q.bucket as number };
+      });
+      if (new Set(items.map((x) => x.text)).size !== items.length) return bad("item texts must be distinct");
+      if (new Set(items.map((x) => x.bucket)).size < 2) return bad("items must use at least two buckets");
+      return { kind: "categorise", ...common, buckets, items };
+    }
+    case "order": {
+      if (!strList(r.items) || r.items.length < 3 || r.items.length > 8 || r.items.some((x) => !x.trim() || x.length > 200)) return bad("items must be 3-8 non-blank strings of at most 200 characters, in the correct order");
+      if (new Set(r.items).size !== r.items.length) return bad("items must be distinct");
+      return { kind: "order", ...common, items: r.items };
+    }
+    case "numeric": {
+      if (r.code !== undefined && (!isStr(r.code) || r.code.length > MAX_TEXT)) return bad("code must be a string");
+      if (typeof r.answer !== "number" || !Number.isFinite(r.answer)) return bad("answer must be a finite number");
+      if (r.tolerance !== undefined && (typeof r.tolerance !== "number" || !Number.isFinite(r.tolerance) || r.tolerance < 0)) return bad("tolerance must be a number of at least 0");
+      if (r.unit !== undefined && (!isStr(r.unit) || !r.unit.trim() || r.unit.length > 40)) return bad("unit must be a short non-blank string");
+      return { kind: "numeric", ...common, code: r.code as string | undefined, answer: r.answer, tolerance: r.tolerance as number | undefined, unit: r.unit as string | undefined };
+    }
     default: {
       if (!isStr(r.code) || !r.code.trim() || r.code.length > MAX_TEXT) return bad("code must be a non-empty string");
       const n = r.code.split("\n").length;
@@ -190,6 +226,12 @@ export function toPublicPractice(p: Practice, lessonExerciseId: string, difficul
       return { ...head, kind: "typed", ...(p.code !== undefined ? { code: p.code } : {}) };
     case "match":
       return { ...head, kind: "match", lefts: p.pairs.map((x) => x.left), rights: shuffled(p.pairs.map((x) => x.right), id) };
+    case "categorise":
+      return { ...head, kind: "categorise", buckets: p.buckets, items: p.items.map((x) => x.text) };
+    case "order":
+      return { ...head, kind: "order", items: shuffled(p.items, id) };
+    case "numeric":
+      return { ...head, kind: "numeric", ...(p.code !== undefined ? { code: p.code } : {}), ...(p.unit ? { unit: p.unit } : {}) };
   }
 }
 
@@ -276,7 +318,47 @@ export function checkPractice(p: Practice, submission: unknown): PracticeCheck {
       const right = submission.filter((v, i) => v === p.pairs[i].right).length;
       return { valid: true, exact: right === n, testable: false, partial: { right, total: n }, feedback: right === n ? undefined : `${right} of ${n} matches are right.` };
     }
+    case "categorise": {
+      const n = p.items.length;
+      if (!Array.isArray(submission) || submission.length !== n || !submission.every((v) => isIndex(v, p.buckets.length))) return invalid(`Sort all ${n} items.`);
+      const right = (submission as number[]).filter((v, i) => v === p.items[i].bucket).length;
+      return { valid: true, exact: right === n, testable: false, partial: { right, total: n }, feedback: right === n ? undefined : `${right} of ${n} items are in the right group.` };
+    }
+    case "order": {
+      const n = p.items.length;
+      if (!strList(submission) || submission.length !== n || !subMultiset(submission, p.items)) return invalid(`Put all ${n} steps in order.`);
+      const right = submission.filter((v, i) => v === p.items[i]).length;
+      return { valid: true, exact: right === n, testable: false, partial: { right, total: n }, feedback: right === n ? undefined : `${right} of ${n} steps are in the right place.` };
+    }
+    case "numeric": {
+      if (!isStr(submission) || !submission.trim() || submission.length > 80) return invalid("Type a number.");
+      const value = parseNumber(submission);
+      if (value === null) return invalid("That is not a number. Use digits, or a 0x, 0b or 0o prefix.");
+      const exact = Math.abs(value - p.answer) <= (p.tolerance ?? 0) + 1e-9 * Math.max(1, Math.abs(p.answer));
+      return { valid: true, exact, testable: false, feedback: exact ? undefined : "Not that number. Work it through again." };
+    }
   }
+}
+
+/**
+ * Parses a learner's number: optional sign, then decimal (with an optional fraction or exponent), or an integer with a
+ * 0x, 0b or 0o prefix. Underscores and single spaces between digit groups are ignored, as are thousands commas in a
+ * plain decimal ("4,096"). Returns null for anything else. Pure and safe on hostile input.
+ */
+export function parseNumber(raw: string): number | null {
+  let t = raw.trim().replace(/[_\s]/g, "");
+  if (/^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, "");
+  const m = /^([+-]?)(0[xX]([0-9a-fA-F]+)|0[bB]([01]+)|0[oO]([0-7]+))$/.exec(t);
+  if (m) {
+    const digits = m[3] ?? m[4] ?? m[5];
+    const radix = m[3] ? 16 : m[4] ? 2 : 8;
+    if (digits.length > 64) return null;
+    const v = Number(BigInt(`0${radix === 16 ? "x" : radix === 2 ? "b" : "o"}${digits}`));
+    return m[1] === "-" ? -v : v;
+  }
+  if (!/^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(t)) return null;
+  const v = Number(t);
+  return Number.isFinite(v) ? v : null;
 }
 
 /** The submission that is exactly right. For tests and the content verifier. */
@@ -289,6 +371,9 @@ export function canonicalSubmission(p: Practice): PracticeSubmission {
     case "choice": return p.answers;
     case "typed": return p.accepted[0];
     case "match": return p.pairs.map((x) => x.right);
+    case "categorise": return p.items.map((x) => x.bucket);
+    case "order": return p.items;
+    case "numeric": return String(p.answer);
   }
 }
 
@@ -302,5 +387,8 @@ export function revealAnswer(p: Practice): string {
     case "choice": return p.answers.map((i) => p.choices[i]).join("\n");
     case "typed": return p.accepted[0];
     case "match": return p.pairs.map((x) => `${x.left} → ${x.right}`).join("\n");
+    case "categorise": return p.items.map((x) => `${x.text} → ${p.buckets[x.bucket]}`).join("\n");
+    case "order": return p.items.map((x, i) => `${i + 1}. ${x}`).join("\n");
+    case "numeric": return `${p.answer}${p.unit ? ` ${p.unit}` : ""}`;
   }
 }

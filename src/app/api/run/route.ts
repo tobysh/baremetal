@@ -30,7 +30,7 @@ export async function POST(req: Request) {
   if (!body || typeof body.code !== "string" || typeof body.exerciseId !== "string") return jsonError(400, "Invalid request.");
   if (body.code.length > MAX_CODE) return jsonError(413, "Your code is over 64 KB — that's much more than any exercise needs.");
   const found = findExercise(body.exerciseId);
-  if (!found) return jsonError(404, "Unknown exercise.");
+  if (!found || found.exercise.mode === "theory") return jsonError(404, "Unknown exercise.");
 
   // Security courses run attack-technique code, so they need an account that has accepted the lab rules (src/lib/security-lab.ts).
   if (isSecurityTrack(found.track) && !securityAckCurrent(user)) {

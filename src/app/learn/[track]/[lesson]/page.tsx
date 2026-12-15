@@ -9,6 +9,7 @@ import { HelpfulLessons } from "@/components/helpful-lessons";
 import { DifficultyBadge } from "@/components/gamification";
 import { Badge, ProgressBar, Skeleton } from "@/components/ui";
 import { LessonWorkspace } from "@/components/workspace/lesson-workspace";
+import { TheoryArticle } from "./theory-article";
 import { SealRow } from "@/components/seals";
 import { LabNotice, SecurityAckGate } from "@/components/security-lab";
 import { isSecurityTrack, securityAckCurrent } from "@/lib/security-lab";
@@ -67,7 +68,7 @@ async function Lesson({ params, searchParams }: { params: PageProps<"/learn/[tra
   const exercise = toPublicExercise(lesson.exercise);
 
   return (
-    <div className="mx-auto w-full max-w-[120rem] px-4 py-6 sm:px-6 lg:flex lg:h-[calc(100dvh-4rem-1px)] lg:flex-col lg:px-8 lg:py-3">
+    <div className={lesson.theory ? "mx-auto w-full max-w-[120rem] px-4 py-6 sm:px-6 lg:px-8" : "mx-auto w-full max-w-[120rem] px-4 py-6 sm:px-6 lg:flex lg:h-[calc(100dvh-4rem-1px)] lg:flex-col lg:px-8 lg:py-3"}>
       <JsonLd
         data={[
           {
@@ -76,7 +77,7 @@ async function Lesson({ params, searchParams }: { params: PageProps<"/learn/[tra
             name: lesson.title,
             description: lesson.summary,
             url: absoluteUrl(path),
-            learningResourceType: "Lesson with coding exercise",
+            learningResourceType: lesson.theory ? "Lesson with review questions" : "Lesson with coding exercise",
             educationalLevel: track.level,
             inLanguage: "en",
             timeRequired: `PT${lesson.minutes}M`,
@@ -97,7 +98,7 @@ async function Lesson({ params, searchParams }: { params: PageProps<"/learn/[tra
           },
         ]}
       />
-      <LessonLayout reading={
+      {(() => { const article = (
         <article className="mx-auto min-w-0 max-w-[72ch]">
           <LessonBar
             titleId="lesson-title"
@@ -116,6 +117,7 @@ async function Lesson({ params, searchParams }: { params: PageProps<"/learn/[tra
             <DifficultyBadge difficulty={lesson.difficulty} />
             <Badge>{lesson.minutes} min</Badge>
             {lesson.kind === "review" && <Badge tone="accent">Review</Badge>}
+            {lesson.kind === "theory" && <Badge tone="accent">Theory</Badge>}
             {lesson.tags.length > 0 && (
               <ul aria-label="Topics" className="flex flex-wrap gap-x-2 font-mono text-xs text-muted">
                 {lesson.tags.map((t) => <li key={t}>#{t}</li>)}
@@ -134,6 +136,7 @@ async function Lesson({ params, searchParams }: { params: PageProps<"/learn/[tra
               <PersonalHelpfulLessons items={lesson.learning.helpful} />
             </Suspense>
           )}
+          {lesson.theory ? <TheoryArticle track={track} lesson={lesson} /> : <>
           <Markdown className="mt-6" glossaryTrack={track.slug}>{lesson.body}</Markdown>
           <section aria-labelledby="task" className="mt-10 panel p-5">
             <h2 id="task" className="display-sm text-lg font-bold">
@@ -144,6 +147,7 @@ async function Lesson({ params, searchParams }: { params: PageProps<"/learn/[tra
               Start coding →
             </LessonJump>
           </section>
+          </>}
           <nav aria-label="Lesson navigation" className="mt-10 flex justify-between gap-4 text-sm">
             {prev ? (
               <Link href={lessonPath(track.slug, prev.slug)} className="text-muted hover:text-text">
@@ -172,13 +176,14 @@ async function Lesson({ params, searchParams }: { params: PageProps<"/learn/[tra
             <CookieSettingsButton />
           </p>
         </article>
-      } workspace={
+      );
+      return lesson.theory ? article : <LessonLayout reading={article} workspace={
         <div className="min-w-0 lg:flex lg:h-full lg:min-h-0 lg:flex-col">
           <Suspense fallback={<WorkspaceSkeleton starter={exercise.starter} />}>
             <WorkspaceLoader exerciseId={exercise.id} path={path} trackSlug={track.slug} lessonSlug={lesson.slug} searchParams={searchParams} />
           </Suspense>
         </div>
-      } />
+      } />; })()}
     </div>
   );
 }

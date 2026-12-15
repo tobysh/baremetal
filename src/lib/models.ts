@@ -79,6 +79,10 @@ export type ProgressDoc = {
   previousCode?: string;
   status: "started" | "passed";
   attempts: number;
+  /** Theory lessons: indices (into the flattened checks) answered correctly at least once. Written only by recordTheoryCheck, never by autosave. */
+  theorySolved?: number[];
+  /** Theory lessons: how many checks were answered wrongly while the learner said they were sure. Any makes the first review come sooner. */
+  theorySureWrong?: number;
   /** XP granted when the lesson was first passed. */
   xpAwarded?: number;
   /** A first pass whose XP decision was interrupted and needs reconciliation. */

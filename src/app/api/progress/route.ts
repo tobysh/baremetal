@@ -16,7 +16,7 @@ export async function PUT(req: Request) {
   if (!body || typeof body.code !== "string" || typeof body.exerciseId !== "string" || body.code.length > 64 * 1024)
     return jsonError(400, "Invalid request.");
   const found = findExercise(body.exerciseId);
-  if (!found) return jsonError(404, "Unknown exercise.");
+  if (!found || found.exercise.mode === "theory") return jsonError(404, "Unknown exercise.");
   if (!(await rateLimit(`autosave:${user.id}`, 120, 60))) return jsonError(429, "Saving too often.");
   await saveCode(user.id, found.exercise.id, found.track.slug, body.code, revisionOf(found.exercise));
   return NextResponse.json({ ok: true });

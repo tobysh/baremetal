@@ -1,0 +1,105 @@
+{
+  "pretest": {
+    "kind": "choice",
+    "prompt": "A variable is stored in exactly 3 bits. How many different values can it hold?",
+    "choices": ["3", "6", "8", "9"],
+    "answer": 2,
+    "explain": "Each bit doubles the number of patterns, so 3 bits give 2 x 2 x 2 = 8 patterns."
+  },
+  "checks": [
+    [
+      {
+        "kind": "numeric",
+        "prompt": "How many different patterns can 12 bits hold?",
+        "answer": 4096,
+        "unit": "patterns",
+        "explain": "Each extra bit doubles the count, so 12 bits give 2^12 = 4096 patterns."
+      },
+      {
+        "kind": "choice",
+        "prompt": "A 1-byte variable already holds its largest pattern. A learner says 'it will just use a second byte when it needs to'. What is wrong with that?",
+        "choices": [
+          "Nothing, variables grow automatically",
+          "The size is fixed when the variable is created, so it cannot grow",
+          "Only unsigned variables are fixed in size",
+          "A byte can only ever hold the value 8"
+        ],
+        "answer": 1,
+        "explain": "Every variable gets a fixed number of bits from its type. That fixed size is exactly what creates a limit."
+      }
+    ],
+    [
+      {
+        "kind": "numeric",
+        "prompt": "What is `0b101101` in decimal?",
+        "answer": 45,
+        "explain": "The place values with a 1 are 32, 8, 4 and 1, and 32 + 8 + 4 + 1 = 45."
+      },
+      {
+        "kind": "numeric",
+        "prompt": "Write the decimal number 100 in binary (you may type it with a `0b` prefix).",
+        "answer": 100,
+        "explain": "100 = 64 + 32 + 4, so the bits are 1100100. Typing 0b1100100 is the same value as 100."
+      }
+    ],
+    [
+      {
+        "kind": "numeric",
+        "prompt": "What is `0xCA` in decimal?",
+        "answer": 202,
+        "explain": "C is twelve and A is ten, so 12 x 16 + 10 = 202."
+      },
+      {
+        "kind": "match",
+        "prompt": "Match each hex value to the same number in decimal.",
+        "pairs": [
+          { "left": "0x10", "right": "16" },
+          { "left": "0x0F", "right": "15" },
+          { "left": "0xFF", "right": "255" },
+          { "left": "0x64", "right": "100" }
+        ],
+        "explain": "0x10 is one sixteen. 0x0F is fifteen. 0xFF is 15 x 16 + 15 = 255. 0x64 is 6 x 16 + 4 = 100."
+      },
+      {
+        "kind": "choice",
+        "prompt": "Which statement about `0x2A` and `42` is true?",
+        "choices": [
+          "They are the same number written in two bases",
+          "0x2A is stored in more memory than 42",
+          "0x2A is a text string, 42 is a number",
+          "0x2A is larger than 42"
+        ],
+        "answer": 0,
+        "explain": "2 x 16 + 10 = 42. The base is only how you write the number in source code, not how it is stored."
+      }
+    ],
+    [
+      {
+        "kind": "numeric",
+        "prompt": "An 8-bit unsigned variable holds 200 and you add 100. What does it hold afterwards?",
+        "answer": 44,
+        "explain": "The true sum 300 needs more than 8 bits. Unsigned arithmetic wraps modulo 256, and 300 - 256 = 44."
+      },
+      {
+        "kind": "numeric",
+        "prompt": "In 8-bit two's complement, what value is the pattern `0b11111010`?",
+        "answer": -6,
+        "explain": "The top bit is worth -128, and the rest add 64 + 32 + 16 + 8 + 2 = 122. So the value is -128 + 122 = -6."
+      },
+      {
+        "kind": "categorise",
+        "prompt": "Sort each fact by whether it is true of unsigned integers or of a signed 32-bit `int`.",
+        "buckets": ["Unsigned 32-bit", "Signed 32-bit int"],
+        "items": [
+          { "text": "Smallest value is 0", "bucket": 0 },
+          { "text": "Largest value is 2147483647", "bucket": 1 },
+          { "text": "Smallest value is -2147483648", "bucket": 1 },
+          { "text": "Going past the maximum is guaranteed to wrap to 0", "bucket": 0 },
+          { "text": "Largest value is 4294967295", "bucket": 0 },
+          { "text": "Going past the maximum is undefined behaviour in C", "bucket": 1 }
+        ],
+        "explain": "Both have 2^32 patterns. Unsigned spends them all on 0 to 4294967295 with defined wrapping. Signed splits them between negative and non-negative, and C leaves signed overflow undefined."
+      }
+    ]
+  ]
+}

@@ -90,7 +90,7 @@ summary: One sentence, at most 160 characters; also the meta description.
 minutes: 20
 difficulty: medium              # easy | medium | hard | impossible
 tags: pointers                  # optional; comma-separated lowercase kebab-case
-kind: review                    # optional; omit for a normal lesson
+kind: review                    # optional: review, or theory (see "Theory lessons"); omit for a normal lesson
 id: c-memory/pointers-swap
 mode: harness                   # harness (default) | stdout
 ---
@@ -260,7 +260,7 @@ An optional harder variant, unlocked once the lesson is passed and worth half XP
 
 A lesson may add `practice.json` beside `solution.*`: a short exercise for phones that needs no typing. It pays a quarter of the lesson's XP (minimum 1) once, and never replaces the coding task. Its progress id is `<lesson id>#practice`. The loader validates the file and fails the build on a malformed one.
 
-Common fields: `kind` (`parsons`, `blanks`, `predict` or `bug`), `prompt` (short markdown, at most 600 characters) and optional `explain` (shown only after a correct answer). The browser never receives answers, the canonical order or blank values.
+Common fields: `kind` (`parsons`, `blanks`, `predict`, `bug`, `choice`, `typed`, `match`, `categorise`, `order` or `numeric`), `prompt` (short markdown, at most 600 characters) and optional `explain` (shown only after a correct answer). The browser never receives answers, the canonical order or blank values.
 
 ```jsonc
 // parsons: put the lines in order. Lines keep their own indentation.
@@ -281,7 +281,15 @@ Common fields: `kind` (`parsons`, `blanks`, `predict` or `bug`), `prompt` (short
 { "kind": "choice", "prompt": "...", "code": "(optional)", "choices": ["...", "..."], "answer": 1 }            // answer: [0, 2] makes it select-all
 { "kind": "typed", "prompt": "...", "code": "(optional)", "accepted": ["14"], "caseSensitive": false }       // short typed answer; spaces are collapsed
 { "kind": "match", "prompt": "...", "pairs": [{ "left": "%d", "right": "an int" }, { "left": "%c", "right": "a character" }] }
+// categorise: sort 3-10 items into 2-4 buckets (bucket = 0-based index). Items are shown in authored order, so mix them; verify:content fails a list grouped bucket by bucket
+{ "kind": "categorise", "prompt": "...", "buckets": ["Stack", "Heap"], "items": [{ "text": "a local int", "bucket": 0 }, { "text": "a malloc'd block", "bucket": 1 }, { "text": "a parameter", "bucket": 0 }] }
+// order: 3-8 plain-text steps, listed in the correct order; the learner gets them shuffled and moves them up and down
+{ "kind": "order", "prompt": "...", "items": ["SYN", "SYN-ACK", "ACK"] }
+// numeric: a typed number. Decimal, 0x, 0b and 0o are accepted, with _ or thousands commas; tolerance is an absolute +/-, default 0; unit is shown after the box
+{ "kind": "numeric", "prompt": "...", "code": "(optional)", "answer": 4096, "tolerance": 0, "unit": "bytes" }
 ```
+
+Write `order` items so exactly one order is right: if two steps could swap (two independent `add`s), the question is ambiguous. A `numeric` answer that the prompt already states in another base is a conversion question, which is the point; one that can be typed without working (asking for 100 in binary, where `100` is also accepted) is not.
 
 A trace label may start with the register or stack slot it fills in square brackets, for example ``"[rax] after `add rax, rsi`"``. The learner sees a register panel (a name starting with `stack` or `mem` goes in the stack column, anything else is a register), fills each cell by tapping a value or dragging it onto the highlighted cell, and the latest answer for a name is what the cell shows. A backticked snippet in the label highlights the first `code` line containing it. Labels without a prefix get a "step N" cell. Keep `code` to the few instructions being traced.
 
@@ -293,7 +301,55 @@ In the lesson workspace a lesson with `practice.json` gets a "Practice" tab besi
 
 Review cards (`/review`) test recall with a real question, not a self-grade. A lesson's deck is its `practice.json` plus an optional `quiz.json`: an array of 1-12 questions in the same shapes as `practice.json`, any kind. `quiz.json` questions pay no XP and appear only on review cards; one is picked each time the lesson comes due. Write questions that need recall of the idea (a value, a keyword, the faulty line, a prediction), not ones that restate the lesson heading, and give each an `explain`. `verify:content` checks that the canonical answer is accepted and that the public view hides answers. Lessons without a deck fall back to a card that opens the coding review.
 
-Lesson types for the `?type=` filter are derived, not authored: `lesson` (or `review` for `kind: review`), plus `challenge` when `challenge.md` exists, plus the practice `kind` (`lessonTypes()` in `src/lib/curriculum/lesson-types.ts`).
+Lesson types for the `?type=` filter are derived, not authored: `lesson` (or `review` for `kind: review`, `theory` for `kind: theory`), plus `challenge` when `challenge.md` exists, plus the practice `kind` (`lessonTypes()` in `src/lib/curriculum/lesson-types.ts`).
+
+## Theory lessons (`kind: theory`)
+
+A theory lesson teaches ideas with no code: short reading sections, each followed by questions. It has only `lesson.md` and `checks.json` (no `task.md`, starter, solution, hints, `practice.json`, `quiz.json` or challenge; the loader rejects them). Use it before code lessons that need a mental model first, or for ideas that are not practised by writing a program. A whole track may consist of theory lessons; it still sets a `language`, which picks the syntax colouring of code in questions.
+
+```markdown
+---
+title: How computers store numbers
+summary: One sentence, also the meta description.
+minutes: 12
+difficulty: easy          # easy or medium; verify:content fails hard and impossible
+tags: number-bases, basics
+id: first-steps/how-numbers-are-stored
+kind: theory
+---
+Opening: why this matters and what the learner already knows that it builds on.
+
+## First idea
+One idea per section, with a worked example.
+
+<!-- check -->
+
+## Second idea
+...
+
+<!-- check -->
+
+## Summary
+```
+
+```jsonc
+// checks.json: one group of 1-3 questions per <!-- check --> marker (20 at most in all), plus an optional pretest
+{ "pretest": { "kind": "choice", ... },
+  "checks": [ [ { "kind": "numeric", ... }, { "kind": "match", ... } ], [ { "kind": "order", ... } ] ] }
+```
+
+Questions use the `practice.json` shapes, limited to the kinds that need no code run: `choice`, `typed`, `match`, `predict`, `categorise`, `order` and `numeric`. Every question needs `explain`. The page shows the pretest first, then each section followed by its checks, then a progress panel. The learner answers, says how sure they are (Guessing, Fairly sure or Certain), and checks; a wrong answer can be retried after rereading. The lesson passes, with the lesson's normal XP, once every check has been answered correctly. Answers are checked by `/api/theory`, which records right answers in the progress document's `theorySolved` (only that route writes it) and passes the lesson through `recordAttempt`. Signed-out visitors can answer but nothing is saved. The checks become the lesson's review deck, so they come back on review cards. Check indices count across groups in reading order; append new checks rather than reordering, or saved answers point at different questions.
+
+Why this shape. Each feature follows a well-replicated finding, and authors should keep to it:
+
+- **Retrieval practice** (Roediger and Karpicke, 2006): answering a question strengthens memory more than rereading. Every section ends in questions, not a summary to reread.
+- **Segmenting** (Mayer's multimedia learning principles): short sections, each with one idea, are learned better than one long text. `verify:content` flags sections over about 450 words.
+- **Pretesting** (Richland, Kornell and Kao, 2009): guessing before learning improves later recall, even when the guess is wrong. The pretest is about the lesson's central idea, never counts and never reveals the answer when wrong.
+- **Elaborative feedback** (Shute, 2008): feedback that says why helps more than right or wrong alone, so every question has `explain`.
+- **Hypercorrection** (Butterfield and Metcalfe, 2001): errors made with high confidence are corrected better once feedback is given. A confident wrong answer gets a prompt to look closer, and it brings the lesson's first review forward to one day.
+- **Spacing** (Cepeda et al., 2006): the checks return as review cards on the usual review schedule.
+
+Write questions that need recall or application of the idea to a new example (a value, a classification, an order, a prediction), never ones that restate a heading. Make distractors real misconceptions. Use a mix of kinds.
 
 ## Drafts
 

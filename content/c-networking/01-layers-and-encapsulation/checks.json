@@ -1,0 +1,109 @@
+{
+  "pretest": {
+    "kind": "choice",
+    "prompt": "A program calls `send` twice on a TCP connection, 10 bytes each time. What can the receiver's `recv` calls see?",
+    "choices": ["Always two reads of exactly 10 bytes", "Possibly one read of 20 bytes, or any other split", "Only the first message, since TCP drops the second", "Two reads, but possibly in swapped order"],
+    "answer": 1,
+    "explain": "TCP is a byte stream with no message boundaries, so the 20 bytes can be split across reads however the network and kernel decide. Order is preserved."
+  },
+  "checks": [
+    [
+      {
+        "kind": "categorise",
+        "prompt": "Which layer does each item belong to?",
+        "buckets": ["Link", "Internet", "Transport", "Application"],
+        "items": [
+          { "text": "Source and destination IPv4 address", "bucket": 1 },
+          { "text": "Wi-Fi frame delivery between neighbours", "bucket": 0 },
+          { "text": "Port number", "bucket": 2 },
+          { "text": "An HTTP request line", "bucket": 3 },
+          { "text": "Routing a packet across several networks", "bucket": 1 },
+          { "text": "TCP sequence number", "bucket": 2 }
+        ],
+        "explain": "Addresses and routing are IP (internet layer). Ports and sequence numbers belong to TCP/UDP (transport). HTTP is application data, and delivering frames on one local network is the link layer."
+      },
+      {
+        "kind": "choice",
+        "prompt": "A server has one IP address and runs both a web server and an SSH server. What lets an arriving packet reach the right one?",
+        "choices": ["Each program has its own IP address", "The destination port", "The link-layer header", "The packet's length"],
+        "answer": 1,
+        "explain": "Both programs share the machine's address. The transport layer uses the destination port to pick the program."
+      }
+    ],
+    [
+      {
+        "kind": "order",
+        "prompt": "A program sends data. Put the headers in the order they are added, first to last.",
+        "items": ["Application data is produced", "Transport layer adds a TCP header", "Internet layer adds an IP header", "Link layer adds an Ethernet header"],
+        "explain": "Each layer wraps what it received from above, so the outermost header, the link layer's, is added last."
+      },
+      {
+        "kind": "numeric",
+        "prompt": "A UDP datagram carries a 100-byte payload. How many bytes is the UDP datagram (header plus payload)?",
+        "answer": 108,
+        "unit": "bytes",
+        "explain": "The UDP header is always 8 bytes, so 8 + 100 = 108. The UDP length field would hold 108."
+      },
+      {
+        "kind": "numeric",
+        "prompt": "A TCP segment with no options carries 50 bytes of data inside an IPv4 packet with no options. What is the total IP packet size?",
+        "answer": 90,
+        "unit": "bytes",
+        "explain": "20 bytes of IPv4 header + 20 bytes of TCP header + 50 bytes of data = 90 bytes."
+      }
+    ],
+    [
+      {
+        "kind": "categorise",
+        "prompt": "Which protocol does each property describe?",
+        "buckets": ["TCP", "UDP"],
+        "items": [
+          { "text": "Lost data is retransmitted automatically", "bucket": 0 },
+          { "text": "One send produces exactly one received message", "bucket": 1 },
+          { "text": "Requires a connection before data flows", "bucket": 0 },
+          { "text": "Data may arrive out of order without any warning", "bucket": 1 },
+          { "text": "Presents an ordered stream of bytes", "bucket": 0 },
+          { "text": "8-byte header", "bucket": 1 }
+        ],
+        "explain": "TCP offers reliability, ordering and connections, but no message boundaries. UDP keeps datagram boundaries and has a tiny fixed header, but gives no delivery guarantees."
+      },
+      {
+        "kind": "choice",
+        "prompt": "Select all that are true of TCP.",
+        "choices": ["Two `send` calls always produce two `recv` results", "Bytes are delivered in the order they were sent", "Bytes lost in transit are resent", "Each `send` is a separate datagram"],
+        "answer": [1, 2],
+        "explain": "TCP guarantees order and retransmits losses, but it is a stream: message boundaries are not kept, so separate sends can merge or split."
+      }
+    ],
+    [
+      {
+        "kind": "order",
+        "prompt": "Put the TCP connection setup in order.",
+        "items": ["Client sends SYN", "Server replies SYN-ACK", "Client sends ACK", "Data can flow"],
+        "explain": "Each side must send and have acknowledged its starting sequence number. That takes the client's SYN, the server's combined SYN-ACK, and the client's final ACK."
+      },
+      {
+        "kind": "choice",
+        "prompt": "How many messages cross the network in the TCP handshake?",
+        "choices": ["2", "3", "4", "1"],
+        "answer": 1,
+        "explain": "Three: SYN, SYN-ACK, ACK. The server's acknowledgement and its own SYN share one message."
+      }
+    ],
+    [
+      {
+        "kind": "choice",
+        "prompt": "Port 8080 is `0x1F90`. A little-endian machine copies a `uint16_t` holding it straight into a header. Which bytes go on the wire, in order?",
+        "choices": ["`1F 90`", "`90 1F`", "`08 80`", "`80 08`"],
+        "answer": 1,
+        "explain": "Little-endian memory holds the low byte first, so `90 1F` is sent. Network byte order requires `1F 90`, so the receiver would read port 0x901F, which is 36895."
+      },
+      {
+        "kind": "typed",
+        "prompt": "What is the Internet's standard byte order for multi-byte header fields called? (two words)",
+        "accepted": ["network byte order", "big-endian", "big endian"],
+        "explain": "Network byte order is big-endian: the most significant byte is sent first."
+      }
+    ]
+  ]
+}

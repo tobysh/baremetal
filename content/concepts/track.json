@@ -1,7 +1,7 @@
 {
   "title": "Key Ideas",
   "summary": "Plain-language introductions to the ideas the other courses build on: programs, memory, the operating system, networks, encryption and malware.",
-  "description": "Short lessons that explain what things are before you have to use them. Each one has a small C exercise where you only change a few lines. Read them in order, or jump to the one you need from the glossary.",
+  "description": "Short lessons that explain what things are before you have to use them. Most have a small C exercise where you only change a few lines; theory lessons have questions instead of code. Read them in order, or jump to the one you need from the glossary.",
   "level": "Beginner",
   "language": "c",
   "path": "start",

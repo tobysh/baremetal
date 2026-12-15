@@ -147,6 +147,49 @@ async function recordAttemptLocked(o: AttemptInput): Promise<AttemptOutcome> {
   return { firstPass: true, xpAwarded: award, totalXp: award ? updated.xp ?? award : null, ...(flag ? { paced: true } : {}), unaided };
 }
 
+/** Days until the first review of a theory lesson passed with a confident error: sooner than the usual first interval, so the corrected idea is retrieved again while the correction is fresh. */
+export const SURE_WRONG_FIRST_REVIEW_DAYS = 1;
+
+export type TheoryCheckInput = { userId: string; exerciseId: string; trackSlug: string; difficulty: Difficulty; index: number; total: number; correct: boolean; sureWrong: boolean };
+export type TheoryCheckOutcome = AttemptOutcome & { solved: number[]; passed: boolean };
+
+/**
+ * Records one answered check of a theory lesson. A right answer adds its index to `theorySolved` atomically ($addToSet,
+ * under the same per-user lock as recordAttempt), so the set can only grow through answers checked on the server. When
+ * every check in 0..total-1 is solved the lesson passes through recordAttempt's normal first-pass path: XP once, the
+ * pacing rules and the first review. A confident error moves that first review closer.
+ */
+export async function recordTheoryCheck(o: TheoryCheckInput): Promise<TheoryCheckOutcome> {
+  return withLearningWriteLock(await getDb(), new ObjectId(o.userId), async () => {
+    const c = await col();
+    const userId = new ObjectId(o.userId);
+    const filter = { userId, exerciseId: o.exerciseId };
+    const now = new Date();
+    const doc = await c.findOneAndUpdate(
+      filter,
+      {
+        ...(o.correct ? { $addToSet: { theorySolved: o.index } } : {}),
+        ...(o.sureWrong ? { $inc: { theorySureWrong: 1 } } : {}),
+        $set: { updatedAt: now, trackSlug: o.trackSlug },
+        $setOnInsert: { code: "", status: "started", attempts: 0, startedAt: now, startKnown: false },
+      },
+      { upsert: true, returnDocument: "after", projection: { theorySolved: 1, theorySureWrong: 1, status: 1 } },
+    );
+    const solved = [...new Set((doc?.theorySolved ?? []).filter((i) => Number.isInteger(i) && i >= 0 && i < o.total))].sort((a, b) => a - b);
+    const complete = solved.length === o.total;
+    if (!o.correct || !complete || doc?.status === "passed") {
+      // A wrong answer is an attempt and establishes the start time, like a failed test run.
+      if (!o.correct) await c.updateOne(filter, { $inc: { attempts: 1 }, $set: { startKnown: true } });
+      return { firstPass: false, xpAwarded: 0, totalXp: null, solved, passed: doc?.status === "passed" };
+    }
+    const outcome = await recordAttemptLocked({ userId: o.userId, exerciseId: o.exerciseId, trackSlug: o.trackSlug, code: "", passed: true, difficulty: o.difficulty });
+    if (outcome.firstPass && (doc?.theorySureWrong ?? 0) > 0) {
+      await (await getDb()).collection<ReviewDoc>("reviews").updateOne({ userId, exerciseId: o.exerciseId, count: 0, lastAt: { $gte: now } }, { $set: { dueAt: dueAfter(now, SURE_WRONG_FIRST_REVIEW_DAYS) } });
+    }
+    return { ...outcome, solved, passed: true };
+  });
+}
+
 export type PendingXpReport = { finished: number; reverted: number; unresolved: number };
 
 /**

@@ -1,0 +1,139 @@
+{
+  "pretest": {
+    "kind": "numeric",
+    "prompt": "`rax` holds `0xFFFFFFFFFFFFFFFF`, then `mov eax, 1` runs. What is `rax` now, in decimal?",
+    "answer": 1,
+    "explain": "A write to a 32-bit register zeroes the upper 32 bits, so rax becomes exactly 1."
+  },
+  "checks": [
+    [
+      {
+        "kind": "match",
+        "prompt": "Match each register name to its width in bits.",
+        "pairs": [
+          {
+            "left": "rcx",
+            "right": "64"
+          },
+          {
+            "left": "edx",
+            "right": "32"
+          },
+          {
+            "left": "si",
+            "right": "16"
+          },
+          {
+            "left": "r9b",
+            "right": "8"
+          }
+        ],
+        "explain": "The r prefix means 64 bits, e (or a d suffix on r8 to r15) means 32, a bare two-letter name (or w suffix) means 16, and l or b suffixes mean 8."
+      },
+      {
+        "kind": "numeric",
+        "prompt": "`rax` is `0x100FF`. The instruction `add al, 1` runs. What is `rax` afterwards, in decimal?",
+        "answer": 65536,
+        "explain": "`al` is 0xFF, and 0xFF + 1 wraps to 0 within 8 bits. The carry does not spill into the other bits, so `rax` becomes 0x10000, which is 65536."
+      },
+      {
+        "kind": "numeric",
+        "prompt": "`rax` holds `0x1122334455667788`. After `mov eax, 9`, what is `rax` in decimal?",
+        "answer": 9,
+        "explain": "Writing `eax` zero-extends into `rax`, discarding the old upper half, so the result is 9."
+      }
+    ],
+    [
+      {
+        "kind": "choice",
+        "prompt": "In Intel syntax, what does `sub rdx, rcx` do?",
+        "choices": [
+          "rcx = rcx - rdx",
+          "rdx = rdx - rcx",
+          "Compares rdx and rcx without changing either",
+          "Swaps rdx and rcx"
+        ],
+        "answer": 1,
+        "explain": "The destination is the first operand, so rdx receives rdx minus rcx."
+      },
+      {
+        "kind": "choice",
+        "prompt": "`rdi` holds the address of an array of `long`. Which instruction loads the *first element* into `rax`?",
+        "choices": [
+          "`mov rax, rdi`",
+          "`mov rax, [rdi]`",
+          "`mov [rdi], rax`",
+          "`mov rax, rdi + 8`"
+        ],
+        "answer": 1,
+        "explain": "Brackets mean follow the pointer. `mov rax, rdi` would copy the address itself, and `mov [rdi], rax` stores in the opposite direction."
+      },
+      {
+        "kind": "order",
+        "prompt": "Put these instructions in an order that makes `rax` equal `a + b + 1`, given a in `rdi` and b in `rsi`.",
+        "items": [
+          "mov rax, rdi",
+          "add rax, rsi",
+          "add rax, 1",
+          "ret"
+        ],
+        "explain": "Copy the first value into rax, add the second, add 1, then return. rax holds the result when `ret` runs."
+      }
+    ],
+    [
+      {
+        "kind": "choice",
+        "prompt": "`cmp rax, rbx` runs. What does it do?",
+        "choices": [
+          "Stores rax - rbx in rax",
+          "Sets flags from rax - rbx and discards the result",
+          "Copies rbx into rax",
+          "Sets rax to 1 if they are equal"
+        ],
+        "answer": 1,
+        "explain": "`cmp` subtracts only to update the flags. The zero flag is set when the two values are equal, and a later conditional jump can test it."
+      }
+    ],
+    [
+      {
+        "kind": "match",
+        "prompt": "For a C function `f(a, b, c, d)` with integer arguments, match each item to where System V puts it.",
+        "pairs": [
+          {
+            "left": "a",
+            "right": "rdi"
+          },
+          {
+            "left": "b",
+            "right": "rsi"
+          },
+          {
+            "left": "c",
+            "right": "rdx"
+          },
+          {
+            "left": "d",
+            "right": "rcx"
+          },
+          {
+            "left": "return value",
+            "right": "rax"
+          }
+        ],
+        "explain": "The first six integer arguments use rdi, rsi, rdx, rcx, r8, r9 in that order. The result comes back in rax."
+      },
+      {
+        "kind": "choice",
+        "prompt": "A function `long second(long a, long b)` should return `b`. Which body is correct?",
+        "choices": [
+          "`mov rax, rdi` then `ret`",
+          "`mov rax, rsi` then `ret`",
+          "`mov rdi, rax` then `ret`",
+          "`mov rsi, rax` then `ret`"
+        ],
+        "answer": 1,
+        "explain": "`b` is the second argument, so it arrives in rsi, and copying it into rax (destination first) returns it. The last two options write in the wrong direction."
+      }
+    ]
+  ]
+}

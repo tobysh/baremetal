@@ -1,0 +1,103 @@
+{
+  "pretest": {
+    "kind": "choice",
+    "prompt": "While a program runs, how does the CPU know which instruction to carry out next?",
+    "choices": [
+      "It reads your source code line by line",
+      "It keeps the address of the next instruction in a special register",
+      "The operating system tells it before every instruction",
+      "It picks the instruction that is quickest to run"
+    ],
+    "answer": 1,
+    "explain": "The instruction pointer register holds the address of the next instruction. That is the core idea of this lesson."
+  },
+  "checks": [
+    [
+      {
+        "kind": "categorise",
+        "prompt": "Sort each description into registers or memory (RAM).",
+        "buckets": ["Registers", "Memory (RAM)"],
+        "items": [
+          { "text": "Billions of bytes in total", "bucket": 1 },
+          { "text": "Built into the CPU itself", "bucket": 0 },
+          { "text": "Only a few dozen slots", "bucket": 0 },
+          { "text": "Holds the program's instructions and most of its data", "bucket": 1 },
+          { "text": "Fastest storage the CPU can use", "bucket": 0 },
+          { "text": "A separate chip outside the CPU", "bucket": 1 }
+        ],
+        "explain": "Registers are few, tiny and fast because they sit inside the CPU. Memory is large and holds the program, but it is outside the CPU and slower."
+      }
+    ],
+    [
+      {
+        "kind": "order",
+        "prompt": "Put these steps of one trip round the CPU's cycle in order.",
+        "items": [
+          "Read the next instruction from memory",
+          "Work out what the instruction means",
+          "Carry out the operation and store the result",
+          "Move on to the next instruction and repeat"
+        ],
+        "explain": "The CPU fetches an instruction, decodes it, executes it, then goes round again."
+      },
+      {
+        "kind": "choice",
+        "prompt": "Which statement about your C code and the CPU is correct?",
+        "choices": [
+          "The CPU executes the C source text directly",
+          "A compiler translates the C into machine code, and the CPU executes that",
+          "The CPU translates C to machine code while fetching each line",
+          "Machine code is only used for assembly programs"
+        ],
+        "answer": 1,
+        "explain": "The CPU only decodes machine code. Compiling turns source code into it ahead of time."
+      }
+    ],
+    [
+      {
+        "kind": "choice",
+        "prompt": "A loop reaches its last line and needs to run again. What does the CPU do to go back to the top?",
+        "choices": [
+          "It restarts the whole program",
+          "A jump sets the instruction pointer to the address of the loop's first instruction",
+          "It copies the loop body to the end again",
+          "It waits for the clock to reset"
+        ],
+        "answer": 1,
+        "explain": "Looping is just a jump backwards: the instruction pointer is set to an earlier address, so the earlier instructions are fetched again."
+      },
+      {
+        "kind": "match",
+        "prompt": "Match each programming idea to what it becomes at CPU level.",
+        "pairs": [
+          { "left": "An `if` whose condition is false", "right": "A jump forward over the body" },
+          { "left": "A `while` loop repeating", "right": "A jump back to an earlier instruction" },
+          { "left": "Calling a function", "right": "A jump to the function's first instruction" },
+          { "left": "Running ordinary statements in order", "right": "The instruction pointer moving to the next address" }
+        ],
+        "explain": "Everything except straight-line code is a change to the instruction pointer. Without jumps the CPU would only ever run instructions in the order they sit in memory."
+      }
+    ],
+    [
+      {
+        "kind": "numeric",
+        "prompt": "A CPU clock runs at 2 GHz, meaning 2 billion ticks per second. How many ticks pass in 3 seconds, in billions?",
+        "answer": 6,
+        "unit": "billion ticks",
+        "explain": "2 billion ticks per second times 3 seconds is 6 billion ticks."
+      },
+      {
+        "kind": "choice",
+        "prompt": "Why is reading a value from RAM much slower than reading one from a register?",
+        "choices": [
+          "RAM stores numbers in a slower number system",
+          "RAM is a separate chip, so the request has to travel there and back",
+          "Registers are bigger than RAM",
+          "The instruction pointer has to be reset first"
+        ],
+        "answer": 1,
+        "explain": "Registers are inside the CPU, while RAM is outside it and takes many ticks to answer. A cache keeps nearby copies of recently used data to cut that wait."
+      }
+    ]
+  ]
+}

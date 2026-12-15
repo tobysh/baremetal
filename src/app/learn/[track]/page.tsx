@@ -142,7 +142,7 @@ async function TrackContent({ params, searchParams }: { params: PageProps<"/lear
   );
 }
 
-const TYPE_ICON: Record<LessonType, string> = { lesson: "</>", review: "↻", challenge: "★", parsons: "☰", blanks: "▭", predict: "▶", bug: "⚑", choice: "◉", typed: "⌨", match: "⇄" };
+const TYPE_ICON: Record<LessonType, string> = { lesson: "</>", theory: "¶", categorise: "▦", order: "↕", numeric: "#", review: "↻", challenge: "★", parsons: "☰", blanks: "▭", predict: "▶", bug: "⚑", choice: "◉", typed: "⌨", match: "⇄" };
 
 async function TypeFilterFromParams({ trackSlug, searchParams }: { trackSlug: string; searchParams: PageProps<"/learn/[track]">["searchParams"] }) {
   return <TypeFilter trackSlug={trackSlug} type={parseTypeFilter((await searchParams).type)} />;
