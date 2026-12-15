@@ -155,9 +155,9 @@ const MAX_THEORY_CHECKS = 20;
  */
 function loadTheoryLesson(dir: string, dirName: string, language: Track["language"], meta: Record<string, string>, body: string): Lesson {
   const head = lessonHead(dir, meta);
-  for (const f of ["task.md", "hints.md", "practice.json", "quiz.json", "challenge.md"]) {
-    if (existsSync(path.join(dir, f))) throw new Error(`${dirName}: a theory lesson has no ${f} (its checks live in checks.json)`);
-  }
+  // Literal paths, so the bundler's file tracing stays narrow.
+  const stray = [existsSync(path.join(dir, "task.md")) && "task.md", existsSync(path.join(dir, "hints.md")) && "hints.md", existsSync(path.join(dir, "practice.json")) && "practice.json", existsSync(path.join(dir, "quiz.json")) && "quiz.json", existsSync(path.join(dir, "challenge.md")) && "challenge.md"].filter(Boolean);
+  if (stray.length) throw new Error(`${dirName}: a theory lesson has no ${stray.join(", ")} (its checks live in checks.json)`);
   let raw: unknown;
   try { raw = JSON.parse(read(path.join(dir, "checks.json"))); }
   catch (e) { throw new Error(`${dirName}/checks.json is missing or not valid JSON: ${(e as Error).message}`); }
