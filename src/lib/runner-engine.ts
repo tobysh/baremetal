@@ -237,9 +237,26 @@ const DENIED_SYSCALLS = [
   312, 438, // kcmp, pidfd_getfd
   172, 173, 154, // iopl, ioperm, modify_ldt
   305, 447, // clock_adjtime, memfd_secret
+  // Reviewed against the x86-64 table up to REVIEWED_MAX_SYSCALL: no toolchain or exercise needs these.
+  472, // fchroot (chroot through a file descriptor)
+  467, 457, 458, 470, // open_tree_attr, statmount, listmount, listns (mount and namespace inspection)
+  443, 300, // quotactl_fd, fanotify_init
+  303, // name_to_handle_at (the other half of open_by_handle_at)
+  451, // cachestat (page-cache residency of read-only host files: a side channel)
+  134, 136, 139, 153, // uselib, ustat, sysfs, vhangup (obsolete)
 ];
 
-/** A classic-BPF seccomp program: x86-64 only, the syscalls above return EPERM, everything else is allowed. */
+/**
+ * Highest syscall number reviewed for the list above (x86-64, Linux 7.3: fchroot). Anything numbered higher is
+ * refused with ENOSYS, the answer libc already expects from an older kernel, so a kernel upgrade cannot open new
+ * syscalls to learner code until someone reviews them and raises this number.
+ */
+const REVIEWED_MAX_SYSCALL = 472;
+
+/**
+ * A classic-BPF seccomp program: x86-64 only, x32 and the syscalls above return EPERM, numbers above
+ * REVIEWED_MAX_SYSCALL return ENOSYS, everything else is allowed.
+ */
 function seccompFilter(): Buffer {
   const n = DENIED_SYSCALLS.length;
   const ins: [number, number, number, number][] = [
@@ -247,9 +264,11 @@ function seccompFilter(): Buffer {
     [0x15, 1, 0, 0xc000003e], // jeq x86_64 -> skip kill
     [0x06, 0, 0, 0x80000000], // ret KILL_PROCESS
     [0x20, 0, 0, 0], // ld syscall nr
-    [0x35, n + 1, 0, 0x40000000], // jge x32 range -> deny
-    ...DENIED_SYSCALLS.map((nr, i): [number, number, number, number] => [0x15, n - i, 0, nr]), // jeq nr -> deny
+    [0x35, n + 3, 0, 0x40000000], // jge x32 range -> EPERM
+    [0x25, n + 1, 0, REVIEWED_MAX_SYSCALL], // jgt reviewed table -> ENOSYS
+    ...DENIED_SYSCALLS.map((nr, i): [number, number, number, number] => [0x15, n + 1 - i, 0, nr]), // jeq nr -> EPERM
     [0x06, 0, 0, 0x7fff0000], // ret ALLOW
+    [0x06, 0, 0, 0x00050026], // ret ERRNO(ENOSYS)
     [0x06, 0, 0, 0x00050001], // ret ERRNO(EPERM)
   ];
   const buf = Buffer.alloc(ins.length * 8);
@@ -583,6 +602,9 @@ async function bootKernel(dir: string): Promise<KernelRun> {
   const qemu = [
     "qemu-system-x86_64", "-machine", "pc,accel=tcg", "-cpu", "qemu64", "-m", "64",
     "-nodefaults", "-vga", "std", "-display", "none", "-no-reboot", "-monitor", "none", "-net", "none",
+    // QEMU's own seccomp filter, inside the sandbox's: a guest that escaped into the emulator still cannot
+    // exec, fork new programs, raise privileges or change resource limits.
+    "-sandbox", "on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny",
     "-kernel", "kernel.elf", "-serial", "file:/tmp/serial.log", "-debugcon", "stdio",
     "-device", "isa-debug-exit,iobase=0xf4,iosize=0x04",
   ];
@@ -823,7 +845,10 @@ async function guardSharedSource(language: "c" | "kernel", code: string, starter
   const reject = (error: string, compileOutput = "", compiled = true): SourceGuard => ({ ok: false, result: { compiled, compileOutput, results: [], allPassed: false, output: "", error } });
   const file = language === "kernel" ? "kernel.c" : "main.c";
   const rename = language === "kernel" ? "-Dkmain=__bm_student_kmain" : "-Dmain=__bm_student_main";
-  const flags = language === "kernel" ? `${KERNEL_CFLAGS} ${rename}` : `-std=c17 ${rename}`;
+  // Exactly the real build's flags: any flag that differs changes the predefined macros (on a gcc built
+  // without a default stack protector, only -fstack-protector-strong defines __SSP_STRONG__), and a macro
+  // defined under such a condition would be invisible here, escape the #undef list and rewrite the harness.
+  const flags = language === "kernel" ? `${KERNEL_CFLAGS} ${rename}` : `${C_FLAGS.join(" ")} ${rename}`;
   const baseHeaders = language === "kernel" ? ["stdint.h", "stddef.h"] : ["stdio.h", "string.h", "stdlib.h", "stdint.h", "stddef.h"];
   const headers = [...new Set([...baseHeaders, ...[...code.matchAll(ANGLE_INCLUDE)].map((m) => m[1])])];
   const base = [...(code.match(FEATURE_MACRO) ?? []), ...headers.map((h) => `#include <${h}>`)].join("\n") + "\n";
@@ -928,7 +953,9 @@ const TAMPER_PATTERNS: RegExp[] = [
   /\.incbin|\.init_array|\.preinit_array|\.fini_array|link_section|__attribute__\s*\(\(\s*(?:constructor|destructor)/,
   /\/proc\/(?:self|\d)/,
   // Ways to pull the hidden tests into the learner's own build (docs/security.md L2).
-  /\/\/go:embed|\binclude_(?:str|bytes)!|\binclude!\s*[(\[{]|^\s*\.(?:include|incbin)\b|#\s*include\s*"|#\s*include_next\b/m,
+  // `^[^\S\n]*` rather than `^\s*`: with /m, \s* would rescan every following blank line from each line start
+  // (quadratic: 64 KB of newlines took 3 s on the event loop). A match across lines also matches from the last one.
+  /\/\/go:embed|\binclude_(?:str|bytes)!|\binclude!\s*[(\[{]|^[^\S\n]*\.(?:include|incbin)\b|#\s*include\s*"|#\s*include_next\b/m,
 ];
 
 // Per-language additions. Spelling variants matter: `include_str !(...)`, macros that forward the

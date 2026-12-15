@@ -1,3 +1,8 @@
+/** True when a MongoDB connection string authenticates: a user in the URI, or an explicit authMechanism (X.509, AWS, OIDC). */
+export function mongoUriAuthenticates(uri: string): boolean {
+  return /^mongodb(\+srv)?:\/\/[^/@?:]+(:[^/@?]*)?@/.test(uri.trim()) || /[?&]authMechanism=/i.test(uri);
+}
+
 /** Settings that have unsafe or placeholder fallbacks and so must be explicit in production. */
 export function productionConfigProblems(env: NodeJS.ProcessEnv): string[] {
   const problems: string[] = [];
@@ -6,6 +11,10 @@ export function productionConfigProblems(env: NodeJS.ProcessEnv): string[] {
     if (!env[name]?.trim()) problems.push(`${name} is not set`);
   }
   if (!env.MONGODB_URI?.trim()) problems.push("MONGODB_URI is not set (the localhost fallback is for development only)");
+  else if (!mongoUriAuthenticates(env.MONGODB_URI) && env.MONGODB_ALLOW_UNAUTHENTICATED !== "1") {
+    problems.push("MONGODB_URI has no credentials: run mongod with --auth and put the app user in the URI (docs/deployment-hardening.md, \"MongoDB authentication\"). Without auth, any local process can read and change every account");
+  }
+  if (env.BM_INSECURE_COOKIES === "1") problems.push("BM_INSECURE_COOKIES=1 drops Secure and the __Host- prefix from session cookies; it is for Safari on http://localhost only");
   if ((env.AUTH_SECRET ?? "").length < 32) problems.push("AUTH_SECRET must be at least 32 characters");
   return problems;
 }
@@ -22,6 +31,9 @@ export async function register() {
     const missing = productionConfigProblems(process.env);
     if (missing.length) {
       throw new Error(`Production configuration is incomplete:\n - ${missing.join("\n - ")}\nSee docs/deployment-hardening.md.`);
+    }
+    if (process.env.MONGODB_ALLOW_UNAUTHENTICATED === "1" && !mongoUriAuthenticates(process.env.MONGODB_URI ?? "")) {
+      console.warn("[db] MONGODB_ALLOW_UNAUTHENTICATED=1: connecting without credentials. Use this only for isolated test databases.");
     }
     if (process.env.SHELL_BROKER_SOCKET && process.env.SHELL_HOST_VERIFIED !== "1") {
       console.warn("[shell] production access disabled: complete host validation before setting SHELL_HOST_VERIFIED=1 (docs/shell-deployment.md).");

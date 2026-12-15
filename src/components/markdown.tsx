@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cacheLife } from "next/cache";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { remarkGlossary } from "@/lib/glossary-links";
@@ -25,18 +26,31 @@ function CodeBlock({ node, children }: { node?: HastNode; children: ReactNode })
   );
 }
 
-// Server component: markdown is rendered to HTML on the server, so neither the
-// parser nor the content ships to the browser as JavaScript.
 /** The id a `##` heading gets, so pages can link to sections. */
 export const headingId = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const plain = (node: ReactNode): string => typeof node === "string" || typeof node === "number" ? String(node) : Array.isArray(node) ? node.map(plain).join("") : "";
 
+// Server component: markdown is rendered to HTML on the server, so neither the
+// parser nor the content ships to the browser as JavaScript.
 /**
  * `glossaryTrack` is the lesson's track slug; when given, technical terms link to the glossary in a new tab, so the
  * reader keeps their place and their code. `glossaryTerm` is set on a glossary page instead: every other term links,
  * in the same tab.
  */
-export function Markdown({ children, className = "", glossaryTrack, glossaryTerm }: { children: string; className?: string; glossaryTrack?: string; glossaryTerm?: string }) {
+type MarkdownProps = { children: string; className?: string; glossaryTrack?: string; glossaryTerm?: string };
+
+/**
+ * Cached: the output depends only on the props (glossary options included) and the files read at build time, so each
+ * distinct text is parsed once per server process instead of on every request that renders it.
+ */
+export async function Markdown(props: MarkdownProps) {
+  "use cache";
+  cacheLife("max");
+  return <MarkdownView {...props} />;
+}
+
+/** The uncached renderer, exported for the executable-markup fixtures (scripts/security/markdown.mts). */
+export function MarkdownView({ children, className = "", glossaryTrack, glossaryTerm }: MarkdownProps) {
   const glossary = glossaryTrack ? { track: glossaryTrack } : glossaryTerm ? { exclude: glossaryTerm } : null;
   return (
     <div className={`prose ${className}`}>

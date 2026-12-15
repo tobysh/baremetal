@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Markdown } from "../../src/components/markdown";
+import { MarkdownView as Markdown } from "../../src/components/markdown";
 import { MiniMarkdown } from "../../src/components/workspace/mini-markdown";
 const attack = '<img src=x onerror="alert(1)">\n\n[click](javascript:alert%281%29)\n\n<script>alert(1)</script>\n\n**safe**';
 for (const Component of [Markdown, MiniMarkdown]) {

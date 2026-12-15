@@ -94,6 +94,8 @@ db.createUser({ user: "baremetal", pwd: passwordPrompt(), roles: [{ role: "readW
 Start `mongod` with `--auth --bind_ip 127.0.0.1` (or a Unix socket), then set
 `MONGODB_URI=mongodb://baremetal:<password>@127.0.0.1:27017/baremetal?authSource=baremetal` in the root-owned environment file.
 
+Production refuses to start when `MONGODB_URI` carries no user and no `authMechanism` (`productionConfigProblems` in `src/instrumentation.ts`). `MONGODB_ALLOW_UNAUTHENTICATED=1` overrides that for throwaway test databases and logs a warning at boot; never set it on a real deployment.
+
 ### Required tutor budget index
 
 Database initialization requires the unique `tutor_spend.key` index. Tutor

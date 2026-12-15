@@ -60,7 +60,7 @@ Then whatever your change touches:
 | Runner, sandbox, harness scanning | `npm run test:runner`, `node --import tsx scripts/security/integrity/fixtures-forgery.mts`, `node --import tsx scripts/security/runner-cancellation.mts`, `npm run test:sandbox` |
 | Pure helpers (`redirects`, `totp`, `crypto`, `rate-limit`, `tutor-normalize`) | `npm run test:unit` |
 | Anything stored (collections, cookies, localStorage keys) or `content/legal/` | `npm run check:legal`; update `content/legal/` and bump `SITE.legal.lastUpdated` |
-| Auth, API routes, rate limits | `npm run build && npx next start -p 3100` then `npm run test:e2e -- http://localhost:3100` |
+| Auth, API routes, rate limits | `npm run build && npx next start -p 3100` then `npm run test:e2e -- http://localhost:3100` (with the unauthenticated dev mongod, start the server with `MONGODB_ALLOW_UNAUTHENTICATED=1` and a scratch `MONGODB_DB`) |
 | Production-only behaviour (HSTS, same-origin check, boot config, instrumentation) | `MONGODB_DB=bm_prod_local scripts/dev/prod-local.sh [--no-build] [--keep]`: builds with a placeholder https site URL, starts a runner and `next start -p 3500` with every production-required variable, runs `test:e2e` and `scripts/security/api-hardening.mts`, then kills what it started. Needs `npm run db`; do not run it while `npm run dev` uses the checkout (shared `.next`) |
 | Tutor | `scripts/tutor/*.mts` (stream guard, cost, reservations) |
 | Workspace/UI behaviour | `npm run test:browser` (Playwright; `npx playwright install chromium`) |

@@ -8,6 +8,7 @@ All configuration is through environment variables. In development put them in `
 |---|---|---|
 | `MONGODB_URI` | `mongodb://127.0.0.1:27017` | Connection string (`src/lib/db.ts`) |
 | `MONGODB_DB` | `baremetal` | Database name |
+| `MONGODB_ALLOW_UNAUTHENTICATED` | unset | Production refuses to start when `MONGODB_URI` has no user or `authMechanism`; `1` allows it and logs a warning. Only for isolated test databases (`scripts/dev/prod-local.sh` and `npm run test:regressions` set it) |
 | `AUTH_SECRET` | none | 32+ characters. Keys the HMACs and the encrypted email queue. Required; `openssl rand -base64 48`. Not stored in the database, so back it up separately |
 
 ## Production-required
@@ -18,7 +19,8 @@ All configuration is through environment variables. In development put them in `
 |---|---|
 | `NEXT_PUBLIC_SITE_URL` | Real `https://` origin. Inlined at build time, so set it for `npm run build` too. Used for canonical URLs, the sitemap, og:image and the same-origin check |
 | `TRUSTED_PROXY_HOPS` | How many proxy hops to trust in `X-Forwarded-For` (usually `1`). See "Proxy contract" in the deployment guide |
-| `BM_INSECURE_COOKIES` | Set to `1` only for plain-HTTP local development in a browser that rejects Secure cookies on localhost (Safari): drops `Secure` and the `__Host-` prefix. Never set it in production |
+| `BM_INSECURE_COOKIES` | Set to `1` only for plain-HTTP local development in a browser that rejects Secure cookies on localhost (Safari): drops `Secure` and the `__Host-` prefix. Production refuses to start with it. Never set it in production |
+| `DEV_ORIGINS` | `192.168.5.150` | Development only: comma-separated LAN hostnames (no port) the dev server answers besides loopback, for phone testing with `npm run dev:lan`. Also passed to `allowedDevOrigins`. Other `Host` names get 421 on pages and 403 on API writes (DNS rebinding, `src/lib/dev-hosts.ts`) |
 | `RUNNER_SOCKET` | Absolute Unix socket path (≤ 100 bytes) of the runner service. Production never executes learner code in the web process |
 | `SMTP_URL`, `EMAIL_FROM` | Outgoing mail for verification, recovery and admin-sent links. `SMTP_URL` is `smtp://user:pass@host:587` (STARTTLS) or `smtps://user:pass@host:465`, with special characters in the password percent-encoded. `EMAIL_FROM` is `"Baremetal <no-reply@your-domain>"` on a domain the provider has verified (set SPF, DKIM, DMARC). Unset in development, mail is printed to the server console; production refuses to boot without both. The admin overview shows whether SMTP is configured and how deep the retry queue is |
 | `LEGAL_ENTITY_NAME`, `LEGAL_ADDRESS`, `LEGAL_CONTACT_EMAIL` | Shown in the footer and legal pages. Optional: `LEGAL_JURISDICTION` (default "England and Wales") |
