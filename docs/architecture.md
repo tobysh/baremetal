@@ -151,7 +151,8 @@ Every collection that holds personal data is covered by account export (`/api/ac
 
 This repo uses Cache Components, partial prerendering and Turbopack, and **Next 16 differs from what most tooling and training data assume**: read the relevant guide in `node_modules/next/dist/docs/` before changing framework-level behaviour (see `AGENTS.md`).
 
-- Anything that reads cookies, the database or dynamic params goes inside `<Suspense>` with a skeleton fallback. Pages that read MongoDB during render must `await connection()` from `next/server` first, otherwise the driver's `new Date()` breaks prerendering.
+- Anything that reads cookies, the database or dynamic params goes inside `<Suspense>` with a skeleton fallback.
+- A dynamic request re-renders the page's whole server tree, prerendered parts included, to build the RSC payload. `Markdown` (`src/components/markdown.tsx`) is therefore a `"use cache"` component with `cacheLife("max")`: lesson bodies, tasks and legal pages are parsed once per server process. Caching many small subtrees (for example each `/learn` catalogue row) measured slower than rendering them, so only expensive, large subtrees are cached. Pages that read MongoDB during render must `await connection()` from `next/server` first, otherwise the driver's `new Date()` breaks prerendering.
 - After adding routes, run `npx next typegen` so `PageProps<"/route">` types resolve.
 - Heavy client code (editor, password checker, command palette, terminal) is lazy-loaded.
 - Every page sets its own `title`, `description` and `alternates.canonical`, and renders exactly one `<h1>`.

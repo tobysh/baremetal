@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cacheLife } from "next/cache";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { remarkGlossary } from "@/lib/glossary-links";
@@ -28,7 +29,19 @@ function CodeBlock({ node, children }: { node?: HastNode; children: ReactNode })
 // Server component: markdown is rendered to HTML on the server, so neither the
 // parser nor the content ships to the browser as JavaScript.
 /** `glossaryTrack` is the lesson's track slug; when given, technical terms link to the glossary. */
-export function Markdown({ children, className = "", glossaryTrack }: { children: string; className?: string; glossaryTrack?: string }) {
+type MarkdownProps = { children: string; className?: string; glossaryTrack?: string };
+
+/**
+ * Cached: the output depends only on the props and the files read at build time, so each distinct
+ * text is parsed once per server process instead of on every request that renders it.
+ */
+export async function Markdown(props: MarkdownProps) {
+  "use cache";
+  cacheLife("max");
+  return <MarkdownView {...props} />;
+}
+
+function MarkdownView({ children, className = "", glossaryTrack }: MarkdownProps) {
   return (
     <div className={`prose ${className}`}>
       <ReactMarkdown
