@@ -34,8 +34,26 @@ function taskLead(task: string) {
 }
 
 /**
+ * The output a stdout lesson asks for, when its task states it as a fenced block right after a sentence ending in a
+ * colon ("make the program print exactly these three lines:"). Shown next to the learner's output; null otherwise.
+ */
+export function expectedOutputOf(task: string): string | null {
+  const blocks = blocksOf(task);
+  for (let i = 0; i + 1 < blocks.length; i++) {
+    const intro = blocks[i].trimEnd();
+    const next = blocks[i + 1];
+    if (!next.startsWith("```") || !intro.endsWith(":") || !/\b(print|output|show|display)/i.test(intro)) continue;
+    const body = next.split("\n").slice(1);
+    if (body.at(-1)?.trimStart().startsWith("```")) body.pop();
+    return body.join("\n");
+  }
+  return null;
+}
+
+/**
  * The task's opening, pinned above the editor, with the full text one click away, so the learner sees what to write
- * (including a short expected output) without leaving the code. `actions` sit at the end of the header row.
+ * (including a short expected output) without leaving the code. It grows to fit instead of scrolling; only a very
+ * long full task scrolls. `actions` sit at the end of the header row.
  */
 export function TaskStrip({ task, actions }: { task: string; actions?: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -46,13 +64,13 @@ export function TaskStrip({ task, actions }: { task: string; actions?: ReactNode
       <div className="flex items-start gap-3">
         <span className="shrink-0 py-2 font-semibold leading-5">Task</span>
         {/* A scroll container needs to be reachable by keyboard when it overflows. */}
-        <div id={id} tabIndex={0} className={`min-w-0 flex-1 overflow-y-auto py-1.5 ${open ? "max-h-60" : "max-h-32"}`}>
+        <div id={id} tabIndex={open ? 0 : -1} className={`min-w-0 flex-1 py-1.5 ${open ? "max-h-[45dvh] overflow-y-auto" : ""}`}>
           <MiniMarkdown text={open ? task : lead} />
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {more && (
-            <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="min-h-9 whitespace-nowrap rounded-md px-2 text-xs text-accent underline underline-offset-2 hover:bg-surface-2">
-              {open ? "Show less" : "View task"}
+            <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="min-h-9 whitespace-nowrap rounded-md px-2 text-xs text-accent hover:bg-surface-2">
+              {open ? "Show less" : "Full task"}
             </button>
           )}
           {actions}

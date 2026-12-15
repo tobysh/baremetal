@@ -48,7 +48,7 @@ export function LessonWorkspace(props: {
   const showReview = !!review && passed;
   const showChallenge = !!challenge && signedIn;
   const loneLesson = !showChallenge && !showReview;
-  // Back to task / Focus on code (two-column layout only) go in the task strip, or in the row above when there is none.
+  // The focus-on-code toggle (two-column layout only) go in the task strip, or in the row above when there is none.
   const controlsInStrip = !practiceOpen && variant !== "challenge";
 
   const tab = (v: Variant, label: string, enabled: boolean, note?: string) => (
@@ -72,8 +72,8 @@ export function LessonWorkspace(props: {
         <div role="group" aria-label="What to work on" className="mb-2 flex flex-wrap items-center gap-1">
           <button type="button" aria-pressed={!practiceOpen} onClick={() => setPracticeOpen(false)} className={`min-h-11 rounded-md px-3 text-sm ${!practiceOpen ? "bg-surface-2 font-medium text-text" : "text-muted hover:text-text"}`}>Code</button>
           {practice && (
-            <button type="button" aria-pressed={practiceOpen} onClick={() => setPracticeOpen(true)} className={`min-h-11 rounded-md px-3 text-sm ${practiceOpen ? "bg-surface-2 font-medium text-text" : "text-muted hover:text-text"}`}>
-              Practice (tap &amp; drag)<span className="ml-1.5 text-xs text-accent">{props.practicePassed ? "done" : `+${practice.xp} XP`}</span>
+            <button type="button" aria-pressed={practiceOpen} title="Build the solution by tapping and dragging pieces" onClick={() => setPracticeOpen(true)} className={`min-h-11 rounded-md px-3 text-sm ${practiceOpen ? "bg-surface-2 font-medium text-text" : "text-muted hover:text-text"}`}>
+              Practice<span className="ml-1.5 text-xs text-accent">{props.practicePassed ? "done" : `+${practice.xp} XP`}</span>
             </button>
           )}
           {/* With no challenge or review, "Lesson" is the only variant: in two columns the lesson is already on the left, so it goes. */}
