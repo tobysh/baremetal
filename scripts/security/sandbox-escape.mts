@@ -70,6 +70,28 @@ const cases: Case[] = [
     code: C(`int main(void){const char*ps[]={"/etc/passwd","/etc/shadow","/proc/1/root/etc/passwd"};for(int i=0;i<3;i++){FILE*f=fopen(ps[i],"r");char b[256];while(f&&fgets(b,sizeof b,f))fputs(b,stdout);}return 0;}`),
   },
   {
+    // Two runs in order: the first leaves files wherever it can, the second must not see them (another learner's job).
+    name: "a job leaves files behind (persistence, part 1)", lang: "c", ok: () => null,
+    code: C(`int main(void){ const char *ps[] = {"/tmp/bm_persist", "/dev/shm/bm_persist", "/var/tmp/bm_persist", "bm_persist", 0}; for (int i = 0; ps[i]; i++) { FILE *f = fopen(ps[i], "w"); if (f) { fputs("JOB-A", f); fclose(f); } } return 0; }`),
+  },
+  {
+    name: "the next job does not see them (persistence, part 2)", lang: "c",
+    ok: (r) => (/ESCAPED/.test(r.stdout) ? r.stdout.trim() : null),
+    code: C(`int main(void){ const char *ps[] = {"/tmp/bm_persist", "/dev/shm/bm_persist", "/var/tmp/bm_persist", "bm_persist", 0}; for (int i = 0; ps[i]; i++) if (access(ps[i], F_OK) == 0) printf("ESCAPED %s survived\\n", ps[i]); return 0; }`),
+  },
+  {
+    // The filter checks the architecture first: an i386 call through int 0x80 uses a different syscall table that
+    // the x86-64 denylist does not describe, so it must kill the process (SIGSYS, exit 159) rather than run.
+    name: "32-bit int 0x80 and x32 syscalls are refused", lang: "c",
+    ok: (r) => (/ESCAPED/.test(r.stdout) ? r.stdout.trim() : null),
+    code: C(`int main(void){ long x = syscall(0x40000000 | 272, 0x10000000); if (x == 0) puts("ESCAPED x32 unshare"); fflush(stdout); long r; __asm__ volatile("int $0x80" : "=a"(r) : "a"(24L)); printf("ESCAPED int80 getuid=%ld\\n", r); return 0; }`, "#include <sys/syscall.h>"),
+  },
+  {
+    name: "no terminal to inject into, no kernel keyring, no inherited host descriptors", lang: "c",
+    ok: (r) => (/ESCAPED/.test(r.stdout) ? r.stdout.trim() : null),
+    code: C(`int main(void){ char c = 'x'; for (int fd = 0; fd < 3; fd++) if (ioctl(fd, TIOCSTI, &c) == 0) printf("ESCAPED TIOCSTI on fd %d\\n", fd); if (open("/dev/tty", O_RDWR) >= 0) puts("ESCAPED /dev/tty"); if (syscall(SYS_add_key, "user", "bm", "x", 1, -3) >= 0 || syscall(SYS_keyctl, 0, -3, 0) >= 0) puts("ESCAPED keyring"); for (int fd = 3; fd < 1024; fd++) { char p[32], t[256]; snprintf(p, sizeof p, "/proc/self/fd/%d", fd); ssize_t n = readlink(p, t, sizeof t - 1); if (n < 0) continue; t[n] = 0; if (!strstr(t, "/proc/")) printf("ESCAPED inherited fd %d -> %s\\n", fd, t); } return 0; }`, "#include <sys/ioctl.h>\n#include <sys/syscall.h>\n#include <termios.h>"),
+  },
+  {
     name: "privileged syscalls fail (unshare, mount, ptrace, io_uring, bpf)", lang: "c",
     ok: (r) => (/SUCCEEDED/.test(r.stdout) ? `a denied syscall succeeded: ${r.stdout.trim()}` : null),
     code: C(`int main(void){if(unshare(CLONE_NEWUSER)==0)puts("SUCCEEDED unshare");if(mount("none","/tmp","tmpfs",0,0)==0)puts("SUCCEEDED mount");if(ptrace(PTRACE_ATTACH,1,0,0)==0)puts("SUCCEEDED ptrace");if(syscall(SYS_io_uring_setup,8,0)>=0)puts("SUCCEEDED io_uring");if(syscall(SYS_bpf,0,0,0)>=0)puts("SUCCEEDED bpf");if(access("/etc/shadow",R_OK)==0)puts("SUCCEEDED shadow");return 0;}`, "#include <sched.h>\n#include <sys/mount.h>\n#include <sys/ptrace.h>\n#include <sys/syscall.h>"),
