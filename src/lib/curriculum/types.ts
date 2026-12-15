@@ -20,8 +20,8 @@ export type Exercise = {
   starter: string;
   /** Reference solution. Server-only: used by the curriculum check and never sent to the browser. */
   solution: string;
-  /** "stdout": compare program output. "harness": hidden tests call the learner's functions. */
-  mode: "stdout" | "harness";
+  /** "stdout": compare program output. "harness": hidden tests call the learner's functions. "theory": no code at all; the lesson is passed by answering its checks (see Lesson.theory), and the runner refuses it. */
+  mode: "stdout" | "harness" | "theory";
   /** Bumped (from 1) when a lesson's starter changes shape so that code saved against the old one no longer fits. From `revision:` in the frontmatter. */
   revision?: number;
   cases?: StdoutCase[];
@@ -39,8 +39,8 @@ export type Lesson = {
   summary: string;
   minutes: number;
   difficulty: Difficulty;
-  /** "review" lessons consolidate earlier ones: no new concepts, familiar ideas combined in a new setting. */
-  kind: "lesson" | "review";
+  /** "review" lessons consolidate earlier ones: no new concepts, familiar ideas combined in a new setting. "theory" lessons have no code: reading in short sections, each followed by checks (`theory`). */
+  kind: "lesson" | "review" | "theory";
   /** Lowercase kebab-case topic tags, from `tags:` in the frontmatter (comma-separated). */
   tags: string[];
   /** Optional authored objectives, prior knowledge and concept mappings; not learner mastery. */
@@ -54,7 +54,16 @@ export type Lesson = {
   practice?: Practice;
   /** Optional extra recall questions from quiz.json (an array, same shapes as practice.json). They give XP to nobody and appear only on review cards, where one is picked each time the lesson is due. Server-only. */
   quiz?: Practice[];
+  /** Theory lessons only (kind "theory"): the body split at `<!-- check -->` markers, and the checks after each section. Server-only: send `toPublicTheory(...)` to the browser. */
+  theory?: Theory;
 };
+
+/**
+ * A theory lesson: `sections[i]` is followed by `checks[i]` (1-3 questions), and `sections` has one more entry than
+ * `checks`, the closing text after the last marker (may be empty). `pretest` is an optional question asked before the
+ * reading, which never counts toward passing.
+ */
+export type Theory = { sections: string[]; pretest?: Practice; checks: Practice[][] };
 
 export type Track = {
   slug: string;

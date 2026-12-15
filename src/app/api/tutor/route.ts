@@ -33,7 +33,7 @@ export async function POST(req: Request) {
   if (!body || !message || typeof body.exerciseId !== "string") return jsonError(400, "Invalid request.");
   if (message.length > 4000) return jsonError(413, "That message is a bit long — try asking about one thing at a time.");
   const found = findExercise(body.exerciseId);
-  if (!found) return jsonError(404, "Unknown exercise.");
+  if (!found || found.exercise.mode === "theory") return jsonError(404, "Unknown exercise.");
   // Same rule as /api/run. A challenge's starter can be the finished lesson, and the guard treats starter text as
   // already given, so before the pass a challenge thread would not protect the lesson's own solution.
   if (found.isChallenge && (await getProgress(user.id, found.lesson.exercise.id))?.status !== "passed") return jsonError(403, "Pass the lesson first; its challenge unlocks afterwards.");

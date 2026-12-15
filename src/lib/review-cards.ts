@@ -8,8 +8,8 @@ import { cardRating, logReviewEvent, reviewEvent, reviewWithRecoveredEvent, upda
 import { DAY, dueAfter, startOfLocalDay } from "./review-math";
 
 
-/** A lesson's recall questions: its practice exercise first, then anything in quiz.json. Empty when the lesson has neither. */
-export const reviewDeck = (lesson: Pick<Lesson, "practice" | "quiz">) => [...(lesson.practice ? [lesson.practice] : []), ...(lesson.quiz ?? [])];
+/** A lesson's recall questions: its practice exercise first, then anything in quiz.json, then a theory lesson's checks. Empty when the lesson has none. */
+export const reviewDeck = (lesson: Pick<Lesson, "practice" | "quiz" | "theory">) => [...(lesson.practice ? [lesson.practice] : []), ...(lesson.quiz ?? []), ...(lesson.theory?.checks.flat() ?? [])];
 
 /** Which question a due lesson shows now. It changes every time the lesson comes round again, so a repeat is not the same card. */
 /** A different question from the same deck, for the retry after a miss. Null when the deck has only one question. */

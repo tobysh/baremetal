@@ -1,0 +1,138 @@
+{
+  "pretest": {
+    "kind": "choice",
+    "prompt": "Two threads each run `counter++` once on a shared `int` that starts at 0, with no lock. Which final values are possible?",
+    "choices": [
+      "Only 2",
+      "Only 1",
+      "1 or 2",
+      "0, 1 or 2"
+    ],
+    "answer": 2,
+    "explain": "If the two increments do not overlap the result is 2. If both load 0 before either stores, both store 1 and one increment is lost. Neither thread can store 0, because each stores its loaded value plus one."
+  },
+  "checks": [
+    [
+      {
+        "kind": "numeric",
+        "prompt": "Thread A runs steps A1, A2, A3 and thread B runs steps B1, B2 in order within each thread. How many different interleavings are there?",
+        "answer": 10,
+        "explain": "Choose which 2 of the 5 time slots belong to B: C(5,2) = 10. The rest go to A in order."
+      }
+    ],
+    [
+      {
+        "kind": "order",
+        "prompt": "Put these steps in the one order in which an increment is lost. The counter starts at 0 and threads A and B each add 1.",
+        "items": [
+          "A loads counter (reads 0)",
+          "B loads, adds and stores (counter becomes 1)",
+          "A adds 1 and stores 1, overwriting B's result"
+        ],
+        "explain": "A read 0 before B updated the counter, so A's store of 0 + 1 overwrites B's result and one increment is lost."
+      },
+      {
+        "kind": "numeric",
+        "prompt": "Two threads each run `counter++` twice, starting from 0, and each increment is a separate load, add and store. How many different final values of `counter` are possible?",
+        "answer": 3,
+        "explain": "The final value can be 2, 3 or 4: 4 when nothing overlaps, and lower when a store overwrites another thread's update. (Brute force over every interleaving confirms these three.)"
+      }
+    ],
+    [
+      {
+        "kind": "choice",
+        "prompt": "A colleague says: \"`flag = 1;` is a single line of C, so no other thread can see it half-done.\" What is the best response?",
+        "choices": [
+          "Correct, single lines are always atomic",
+          "A line of C is not a guarantee of atomicity, and unsynchronised access from two threads is still a data race",
+          "Correct as long as `flag` is `volatile`",
+          "It is atomic only on 32-bit systems"
+        ],
+        "answer": 1,
+        "explain": "C gives no atomicity guarantee for plain variables. Even if the hardware happens to write the value in one go, unsynchronised conflicting access is a data race and undefined behaviour."
+      },
+      {
+        "kind": "categorise",
+        "prompt": "Which code belongs inside a critical section protecting a shared `total`, and which should stay outside to keep the section short?",
+        "buckets": [
+          "Inside the lock",
+          "Outside the lock"
+        ],
+        "items": [
+          {
+            "text": "`total += value;`",
+            "bucket": 0
+          },
+          {
+            "text": "Reading a line of input from a file",
+            "bucket": 1
+          },
+          {
+            "text": "Reading `total` to compare it with a limit",
+            "bucket": 0
+          },
+          {
+            "text": "Computing `value` from private local data",
+            "bucket": 1
+          },
+          {
+            "text": "Printing a fixed progress message",
+            "bucket": 1
+          }
+        ],
+        "explain": "Anything that touches the shared variable must be protected. Slow or private work should be done outside, so other threads are not kept waiting."
+      }
+    ],
+    [
+      {
+        "kind": "match",
+        "prompt": "Match each Coffman condition to its meaning.",
+        "pairs": [
+          {
+            "left": "Mutual exclusion",
+            "right": "A lock can be held by only one thread at a time"
+          },
+          {
+            "left": "Hold and wait",
+            "right": "A thread keeps one lock while waiting for another"
+          },
+          {
+            "left": "No pre-emption",
+            "right": "A lock cannot be forcibly taken from its holder"
+          },
+          {
+            "left": "Circular wait",
+            "right": "Threads form a ring, each waiting for the next"
+          }
+        ],
+        "explain": "All four must hold together for deadlock. Removing any one of them makes deadlock impossible."
+      },
+      {
+        "kind": "choice",
+        "prompt": "A thread uses `trylock` on its second mutex and, if that fails, releases the first and retries later. Because the thread never blocks while holding a lock, which Coffman condition is prevented?",
+        "choices": [
+          "Mutual exclusion",
+          "Hold and wait",
+          "Circular wait",
+          "Nothing, it still deadlocks"
+        ],
+        "answer": 1,
+        "explain": "The thread releases the first lock voluntarily when the second is unavailable, so it never blocks while holding a lock and hold and wait is broken. (Retrying can still livelock, but it cannot deadlock.)"
+      }
+    ],
+    [
+      {
+        "kind": "choice",
+        "prompt": "Locks `m1`, `m2` and `m3` have ranks 1, 2 and 3. Which thread breaks the lock-ordering rule?",
+        "choices": [
+          "Locks m1, then m3",
+          "Locks m2, then m3",
+          "Locks m3, then m1",
+          "Locks m1, then m2, then m3"
+        ],
+        "answer": 2,
+        "explain": "Taking m1 while holding m3 goes against the rank order, so it can combine with a thread that locks m1 then m3 to form a circular wait."
+      }
+    ]
+  ]
+}

@@ -19,7 +19,7 @@ type Status =
   | { s: "error"; message: string }
   | { s: "correct"; explain: string | null; outcome: Outcome | null };
 
-const KIND_LABEL: Record<PublicPractice["kind"], string> = { parsons: "Arrange the lines", blanks: "Fill the blanks", predict: "Predict the output", bug: "Find the bug", choice: "Multiple choice", typed: "Type the answer", match: "Match the pairs" };
+const KIND_LABEL: Record<PublicPractice["kind"], string> = { parsons: "Arrange the lines", blanks: "Fill the blanks", predict: "Predict the output", bug: "Find the bug", choice: "Multiple choice", typed: "Type the answer", match: "Match the pairs", categorise: "Sort into groups", order: "Put in order", numeric: "Type the number" };
 
 /**
  * Shell for every practice kind: the prompt, the XP note, the Check button, feedback and the reward. The

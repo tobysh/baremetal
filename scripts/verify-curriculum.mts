@@ -6,7 +6,8 @@
 //   npm run verify:content -- --shard=other    (every non-Go track)
 // CI shards the Go tracks because each Go compile can be slow without a warm build cache.
 import { getTracks } from "../src/lib/curriculum/index";
-import { assembleParsons, canonicalSubmission, checkPractice, fillBlanks, toPublicPractice } from "../src/lib/curriculum/practice";
+import { assembleParsons, canonicalSubmission, checkPractice, fillBlanks, toPublicPractice, type Practice } from "../src/lib/curriculum/practice";
+import type { Difficulty } from "../src/lib/gamification";
 import { practiceIdOf } from "../src/lib/gamification";
 import { referenceTranscript, testExercise } from "../src/lib/runner";
 import { toPublicExercise } from "../src/lib/curriculum/types";
@@ -62,6 +63,18 @@ function selectShard(all: ReturnType<typeof getTracks>, spec: string) {
   return all.filter((t) => mine.includes(t.slug));
 }
 
+/** Problems with one theory question: its canonical answer must pass, and the public view must not leak the answer. */
+function questionProblems(name: string, q: Practice, exerciseId: string, difficulty: Difficulty): string[] {
+  const out: string[] = [];
+  const ok = checkPractice(q, canonicalSubmission(q));
+  if (!ok.valid || !ok.exact) out.push(`${name}: the canonical answer is not accepted by the checker`);
+  const pub = toPublicPractice(q, exerciseId, difficulty, `${exerciseId}#${name}`);
+  if (/"(answers?|accepted|pairs|bugLine|explain|distractors|bucket|tolerance)":/.test(JSON.stringify(pub))) out.push(`${name}: the public view exposes an answer field`);
+  if (q.kind === "categorise" && q.items.every((x, i) => i === 0 || x.bucket >= q.items[i - 1].bucket)) out.push(`${name}: the items are listed group by group, which gives the answer away; mix them`);
+  if (q.kind === "order" && pub.kind === "order" && pub.items.every((x, i) => x === q.items[i])) out.push(`${name}: the shuffled order equals the answer`);
+  return out;
+}
+
 const tracks = shard ? selectShard(getTracks(), shard) : getTracks(only);
 if ((only || shard) && tracks.length === 0) throw new Error(`Unknown track or empty shard: ${only ?? shard}`);
 for (const track of tracks) {
@@ -73,6 +86,19 @@ for (const track of tracks) {
     if (ids.has(ex.id)) problems.push(`duplicate exercise id ${ex.id}`);
     ids.add(ex.id);
     if (lesson.summary.length > 160) problems.push(`summary is ${lesson.summary.length} chars (max 160 for meta descriptions)`);
+    if (lesson.theory) {
+      // Theory lessons have no code: check that every question's canonical answer is accepted, that the public view
+      // carries no answers, and the authoring rules the loader cannot see (docs/content-authoring.md, "Theory lessons").
+      const qs = [...(lesson.theory.pretest ? [["pretest", lesson.theory.pretest] as const] : []), ...lesson.theory.checks.flat().map((q, i) => [`check ${i + 1}`, q] as const)];
+      for (const [name, q] of qs) problems.push(...questionProblems(name, q, ex.id, lesson.difficulty));
+      if (lesson.difficulty === "hard" || lesson.difficulty === "impossible") problems.push("a theory lesson should be easy or medium");
+      lesson.theory.sections.slice(0, -1).forEach((s, i) => { const words = s.split(/\s+/).length; if (words > 450) problems.push(`section ${i + 1} is ${words} words; keep sections short (at most about 450) so the checks come often`); });
+      const status = problems.length ? "FAIL" : "ok  ";
+      console.log(`  ${status} ${lesson.slug} (theory, ${qs.length} questions checked)`);
+      for (const p of problems) console.log(`       ${p.replaceAll("\n", "\n       ")}`);
+      if (problems.length) failed++;
+      continue;
+    }
     if (ex.hints.length < 2) problems.push("needs at least 2 hints");
 
     const sol = await testExercise(ex, ex.solution);

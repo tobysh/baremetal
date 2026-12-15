@@ -11,5 +11,5 @@ if (args.includes("--json")) {
 } else {
   console.log("id\ttrack\tlanguage\tkind\ttrust\tsameProcessVerdict");
   for (const row of rows) console.log([row.id, row.track, row.language, row.kind, row.trust, row.sameProcessVerdict].join("\t"));
-  console.error(`Published programming assessments: ${rows.length}; driver: ${rows.filter((r) => r.trust === "driver").length}; stdout: ${rows.filter((r) => r.trust === "stdout").length}; same-process harness: ${rows.filter((r) => r.sameProcessVerdict).length}.`);
+  console.error(`Published programming assessments: ${rows.filter((r) => r.trust !== "theory").length}; theory lessons: ${rows.filter((r) => r.trust === "theory").length}; driver: ${rows.filter((r) => r.trust === "driver").length}; stdout: ${rows.filter((r) => r.trust === "stdout").length}; same-process harness: ${rows.filter((r) => r.sameProcessVerdict).length}.`);
 }

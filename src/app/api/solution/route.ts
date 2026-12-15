@@ -18,7 +18,7 @@ export async function POST(req: Request) {
   const body = await readJson<{ exerciseId?: unknown }>(req, 1024);
   if (!body || typeof body.exerciseId !== "string") return jsonError(400, "Invalid request.");
   const found = findExercise(body.exerciseId);
-  if (!found || found.isChallenge || found.exercise.mode === "stdout" && !found.exercise.solution) return jsonError(404, "Unknown exercise.");
+  if (!found || found.isChallenge || found.exercise.mode === "theory" || found.exercise.mode === "stdout" && !found.exercise.solution) return jsonError(404, "Unknown exercise.");
 
   const progress = await (await getDb()).collection<ProgressDoc>("progress").findOne(
     { userId: new ObjectId(user.id), exerciseId: found.exercise.id },

@@ -19,3 +19,8 @@ test("harness is not high trust", () => {
   assert.equal(isHighTrust("driver"), true);
   assert.equal(isHighTrust("stdout"), true);
 });
+
+test("theory lessons are server-checked answers, not high trust", () => {
+  assert.equal(gradingTrust({ language: "c", mode: "theory" }), "theory");
+  assert.equal(isHighTrust("theory"), false);
+});

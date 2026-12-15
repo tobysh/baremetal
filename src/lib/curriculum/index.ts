@@ -44,6 +44,7 @@ function loadLesson(trackDir: string, dirName: string, language: Track["language
   // Explicit drafts may be incomplete. Published lessons still fail closed on
   // missing files, so an accidental content regression cannot disappear silently.
   if (meta.draft === "true") return null;
+  if (meta.kind === "theory") return loadTheoryLesson(dir, dirName, language, meta, body);
   const learningFile = path.join(dir, "learning.json");
   let learning: Lesson["learning"];
   if (existsSync(learningFile)) {
@@ -133,6 +134,68 @@ function loadLesson(trackDir: string, dirName: string, language: Track["language
   };
 }
 
+/** Lesson fields shared by every kind, validated the same way. */
+function lessonHead(dir: string, meta: Record<string, string>) {
+  if (!meta.title || !meta.summary || !meta.id) throw new Error(`Lesson ${dir} is missing title, summary or id`);
+  if (!isDifficulty(meta.difficulty)) throw new Error(`Lesson ${dir} needs difficulty: easy | medium | hard | impossible`);
+  const tags = (meta.tags ?? "").split(",").map((t) => t.trim()).filter(Boolean);
+  for (const t of tags) if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(t)) throw new Error(`Lesson ${dir}: tag "${t}" must be lowercase kebab-case`);
+  return { title: meta.title, summary: meta.summary, minutes: Number(meta.minutes ?? 15), difficulty: meta.difficulty, tags };
+}
+
+/** Kinds a theory check may use: the ones that need no code run and no hidden tests. */
+export const THEORY_KINDS = ["choice", "typed", "match", "predict", "categorise", "order", "numeric"] as const;
+const THEORY_MARKER = /^<!-- check -->[ \t]*\r?$/m;
+const MAX_THEORY_CHECKS = 20;
+
+/**
+ * A theory lesson: lesson.md (kind: theory) split into sections at `<!-- check -->` lines, and checks.json
+ * `{ pretest?, checks: [[question, ...], ...] }` with one group of 1-3 questions per marker. No task, starter,
+ * solution or hints. Its exercise (mode "theory") exists only to carry the id that keys progress, XP and reviews.
+ */
+function loadTheoryLesson(dir: string, dirName: string, language: Track["language"], meta: Record<string, string>, body: string): Lesson {
+  const head = lessonHead(dir, meta);
+  const learningFile = path.join(dir, "learning.json");
+  let learning: Lesson["learning"];
+  if (existsSync(learningFile)) {
+    try { learning = parseLearningMetadata(JSON.parse(read(learningFile)), `${dirName}/learning.json`); }
+    catch (error) { throw error instanceof SyntaxError ? new Error(`${dirName}/learning.json is not valid JSON: ${error.message}`) : error; }
+  }
+  // Literal paths, so the bundler's file tracing stays narrow.
+  const stray = [existsSync(path.join(dir, "task.md")) && "task.md", existsSync(path.join(dir, "hints.md")) && "hints.md", existsSync(path.join(dir, "practice.json")) && "practice.json", existsSync(path.join(dir, "quiz.json")) && "quiz.json", existsSync(path.join(dir, "challenge.md")) && "challenge.md"].filter(Boolean);
+  if (stray.length) throw new Error(`${dirName}: a theory lesson has no ${stray.join(", ")} (its checks live in checks.json)`);
+  let raw: unknown;
+  try { raw = JSON.parse(read(path.join(dir, "checks.json"))); }
+  catch (e) { throw new Error(`${dirName}/checks.json is missing or not valid JSON: ${(e as Error).message}`); }
+  const r = raw as { pretest?: unknown; checks?: unknown } | null;
+  if (!r || typeof r !== "object" || Array.isArray(r)) throw new Error(`${dirName}/checks.json must be an object with "checks"`);
+  const question = (q: unknown, where: string) => {
+    const p = parsePractice(q, where);
+    if (!(THEORY_KINDS as readonly string[]).includes(p.kind)) throw new Error(`${where}: a theory check must be one of ${THEORY_KINDS.join(", ")}`);
+    if (!p.explain) throw new Error(`${where}: every theory check needs explain (feedback that says why)`);
+    return p;
+  };
+  if (!Array.isArray(r.checks) || r.checks.length < 1) throw new Error(`${dirName}/checks.json: checks must be a non-empty array of groups`);
+  const checks = r.checks.map((g: unknown, i: number) => {
+    if (!Array.isArray(g) || g.length < 1 || g.length > 3) throw new Error(`${dirName}/checks.json: checks[${i}] must be an array of 1-3 questions`);
+    return g.map((q, j) => question(q, `${dirName}/checks.json[${i}][${j}]`));
+  });
+  if (checks.flat().length > MAX_THEORY_CHECKS) throw new Error(`${dirName}/checks.json: at most ${MAX_THEORY_CHECKS} questions in all`);
+  const pretest = r.pretest === undefined ? undefined : question(r.pretest, `${dirName}/checks.json pretest`);
+  const sections = body.trim().split(THEORY_MARKER).map((s) => s.trim());
+  if (sections.length - 1 !== checks.length) throw new Error(`${dirName}: lesson.md has ${sections.length - 1} <!-- check --> markers but checks.json has ${checks.length} groups`);
+  sections.slice(0, -1).forEach((s, i) => { if (!s) throw new Error(`${dirName}: section ${i + 1} before a <!-- check --> marker is empty`); });
+  return {
+    slug: dirName.replace(/^\d+-/, ""),
+    ...head,
+    kind: "theory",
+    ...(learning ? { learning } : {}),
+    body: body.trim(),
+    exercise: { id: meta.id, language, task: "", starter: "", solution: "", mode: "theory", hints: [] },
+    theory: { sections, ...(pretest ? { pretest } : {}), checks },
+  };
+}
+
 function loadTracks(only?: string): Track[] {
   if (!existsSync(CONTENT_DIR)) return [];
   const present = readdirSync(CONTENT_DIR).filter((d) => (!only || d === only) && existsSync(path.join(CONTENT_DIR, d, "track.json")));
@@ -212,6 +275,8 @@ export function findPractice(practiceId: string) {
 
 export { PRACTICE_KINDS, assembleParsons, canonicalSubmission, checkPractice, revealAnswer, fillBlanks, parsePractice, toPublicPractice } from "./practice";
 export type { Practice, PracticeCheck, PracticeKind, PracticeSubmission, PublicPractice } from "./practice";
+export { THEORY_CONFIDENCE, flatChecks, isTheoryConfidence, theoryCheckId, toPublicTheory } from "./theory";
+export type { PublicTheory, TheoryConfidence } from "./theory";
 export { TYPE_FILTERS, TYPE_LABEL, isLessonType, lessonTypes, parseTypeFilter, trackTypeCounts, typeCounts } from "./lesson-types";
 export type { LessonType, TypeCounts } from "./lesson-types";
 export const lessonPath = (trackSlug: string, lessonSlug: string) => `/learn/${trackSlug}/${lessonSlug}`;

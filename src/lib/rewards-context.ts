@@ -19,7 +19,7 @@ export function buildContext(tracks: Track[], progress: ProgressDoc[], reviews: 
     else passed.set(p.exerciseId, { passedAt: p.passedAt ?? new Date(0), attemptsAtPass: p.attemptsAtPass ?? p.attempts, unaided: !!p.unaided });
   }
   return {
-    tracks: tracks.map((t) => ({ slug: t.slug, language: t.language, lessons: t.lessons.map((l) => ({ id: l.exercise.id, difficulty: l.difficulty, challenge: !!l.challenge })) })),
+    tracks: tracks.map((t) => ({ slug: t.slug, language: t.language, lessons: t.lessons.map((l) => ({ id: l.exercise.id, difficulty: l.difficulty, challenge: !!l.challenge, ...(l.kind === "theory" ? { theory: true } : {}) })) })),
     passed,
     challenges,
     xp: user.xp ?? 0,

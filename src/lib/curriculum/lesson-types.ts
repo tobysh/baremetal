@@ -2,11 +2,12 @@
 import type { PracticeKind } from "./practice";
 import type { Lesson, Track } from "./types";
 
-export const TYPE_FILTERS = ["lesson", "review", "challenge", "parsons", "blanks", "predict", "bug", "choice", "typed", "match"] as const;
+export const TYPE_FILTERS = ["lesson", "theory", "review", "challenge", "parsons", "blanks", "predict", "bug", "choice", "typed", "match", "categorise", "order", "numeric"] as const;
 export type LessonType = (typeof TYPE_FILTERS)[number];
 
 export const TYPE_LABEL: Record<LessonType, string> = {
   lesson: "Code lesson",
+  theory: "Theory",
   review: "Review",
   challenge: "Challenge",
   parsons: "Arrange lines",
@@ -16,6 +17,9 @@ export const TYPE_LABEL: Record<LessonType, string> = {
   choice: "Multiple choice",
   typed: "Type the answer",
   match: "Match pairs",
+  categorise: "Sort into groups",
+  order: "Put in order",
+  numeric: "Type a number",
 };
 
 export const isLessonType = (v: unknown): v is LessonType => typeof v === "string" && (TYPE_FILTERS as readonly string[]).includes(v);
@@ -23,9 +27,9 @@ export const isLessonType = (v: unknown): v is LessonType => typeof v === "strin
 /** Validates a raw `?type=` search param (a single value); anything else means no filter. */
 export const parseTypeFilter = (v: string | string[] | undefined): LessonType | null => (typeof v === "string" && isLessonType(v) ? v : null);
 
-/** A lesson's types: `review` for review lessons, otherwise `lesson`; plus `challenge` and its practice kind when present. */
+/** A lesson's types: `review` or `theory` for those kinds, otherwise `lesson`; plus `challenge` and its practice kind when present. */
 export function lessonTypes(lesson: Pick<Lesson, "kind" | "challenge" | "practice">): LessonType[] {
-  const out: LessonType[] = [lesson.kind === "review" ? "review" : "lesson"];
+  const out: LessonType[] = [lesson.kind === "review" ? "review" : lesson.kind === "theory" ? "theory" : "lesson"];
   if (lesson.challenge) out.push("challenge");
   if (lesson.practice) out.push(lesson.practice.kind satisfies PracticeKind);
   return out;

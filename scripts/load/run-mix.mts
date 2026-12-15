@@ -29,7 +29,7 @@ const byLanguage = new Map<string, { id: string; solution: string }[]>();
 for (const track of getTracks()) {
   for (const lesson of track.lessons) {
     const ex = lesson.exercise;
-    if (!(ex.language in mix)) continue;
+    if (!(ex.language in mix) || ex.mode === "theory") continue;
     if (!byLanguage.has(ex.language)) byLanguage.set(ex.language, []);
     byLanguage.get(ex.language)!.push({ id: ex.id, solution: ex.solution });
   }

@@ -1,0 +1,136 @@
+{
+  "pretest": {
+    "kind": "choice",
+    "prompt": "A function declares `int total = 5;` and returns `&total`. What is true after the call returns?",
+    "choices": [
+      "The caller can use the pointer safely because the address is still valid",
+      "The pointer is dangling, so using it is undefined behaviour",
+      "The compiler automatically moves `total` to the heap",
+      "The pointer is NULL"
+    ],
+    "answer": 1,
+    "explain": "A local lives in the function's stack frame, which is released on return. The address is still a number, but the object is gone, so dereferencing it is undefined behaviour."
+  },
+  "checks": [
+    [
+      {
+        "kind": "order",
+        "prompt": "`main` calls `f`, and `f` calls `g`. Put these events in the order they happen to the stack.",
+        "items": [
+          "main's frame is pushed",
+          "f's frame is pushed",
+          "g's frame is pushed",
+          "g's frame is popped",
+          "f's frame is popped"
+        ],
+        "explain": "Frames are pushed as calls go deeper and popped in the reverse order as each function returns. The most recent call always ends first."
+      },
+      {
+        "kind": "choice",
+        "prompt": "Why are local variables called automatic?",
+        "choices": [
+          "They are initialised to zero automatically",
+          "Their storage is created on entry and released on exit without any code from you",
+          "The compiler checks their bounds automatically",
+          "They are shared automatically between threads"
+        ],
+        "answer": 1,
+        "explain": "Automatic refers to lifetime management. Locals are not zeroed, bounds are not checked, and nothing is shared by default."
+      }
+    ],
+    [
+      {
+        "kind": "predict",
+        "prompt": "What happens when this code runs?",
+        "code": "#include <stdio.h>\n#include <stdlib.h>\n\nint main(void) {\n    int *p = malloc(sizeof *p);\n    *p = 7;\n    free(p);\n    printf(\"%d\\n\", *p);\n}",
+        "choices": [
+          "It always prints 7, because `free` does not erase memory",
+          "It always prints 0, because `free` zeroes the block",
+          "It has undefined behaviour, so any result is allowed",
+          "`free` reports an error as soon as `*p` is read"
+        ],
+        "answer": 2,
+        "explain": "After `free(p)` the block's lifetime has ended, so `*p` is a use after free and the behaviour is undefined. It might print 7 by luck, which is exactly why this bug is hard to spot. `free` does not zero the block or check later reads."
+      },
+      {
+        "kind": "choice",
+        "prompt": "Which fix makes a function that returns a pointer to a number it computed safe?",
+        "choices": [
+          "Declare the local with `register`",
+          "Return the pointer cast to `long`",
+          "Allocate the number with `malloc` and let the caller `free` it",
+          "Make the pointer `const`"
+        ],
+        "answer": 2,
+        "explain": "Heap memory outlives the call. The caller must then free it. Casting, `register` or `const` does not change the lifetime of a local. Declaring the local `static` would also work, at the cost of one shared copy."
+      }
+    ],
+    [
+      {
+        "kind": "match",
+        "prompt": "Match each bug to its description.",
+        "pairs": [
+          { "left": "Leak", "right": "A loop calls `malloc` each time and never frees" },
+          { "left": "Use after free", "right": "A program prints a value through a pointer after calling `free` on it" },
+          { "left": "Double free", "right": "Two cleanup paths both call `free` on the same pointer" }
+        ],
+        "explain": "All three are lifetime mistakes on heap memory: a block that never ends, a block used after it ended, and a block ended twice."
+      },
+      {
+        "kind": "predict",
+        "prompt": "What is wrong with this code?",
+        "code": "char *p = malloc(16);\np = malloc(32);\nfree(p);",
+        "choices": [
+          "Double free",
+          "Use after free",
+          "The first block is leaked",
+          "Nothing, `malloc` reuses the first block"
+        ],
+        "answer": 2,
+        "explain": "Assigning to `p` overwrites the only pointer to the 16-byte block, so it can never be freed. Only the 32-byte block is released."
+      }
+    ],
+    [
+      {
+        "kind": "categorise",
+        "prompt": "Where does each object live?",
+        "buckets": ["Stack", "Heap", "Static storage"],
+        "items": [
+          { "text": "`int count;` declared inside a function", "bucket": 0 },
+          { "text": "The block returned by `malloc(100)`", "bucket": 1 },
+          { "text": "A global `int table[256];`", "bucket": 2 },
+          { "text": "A function parameter", "bucket": 0 },
+          { "text": "`static int hits;` inside a function", "bucket": 2 },
+          { "text": "The memory behind `realloc`'s result", "bucket": 1 }
+        ],
+        "explain": "Parameters and ordinary locals are automatic (stack). `malloc` and `realloc` give heap blocks. Globals and `static` locals last for the whole program."
+      }
+    ],
+    [
+      {
+        "kind": "choice",
+        "prompt": "A function reads `n` numbers from the user, where `n` is only known at run time, and returns them to its caller. Where should the numbers live?",
+        "choices": [
+          "A local array on the stack, because it is fastest",
+          "On the heap, with the caller responsible for `free`",
+          "In a `static` array of 10 elements",
+          "In the caller's registers"
+        ],
+        "answer": 1,
+        "explain": "The size is unknown until run time and the data must outlive the function, so the heap is the right place. A local would die on return, and a fixed static array would break for larger n."
+      },
+      {
+        "kind": "choice",
+        "prompt": "Select all reasons to prefer a local (stack) variable over a heap block.",
+        "choices": [
+          "It cleans itself up when the function returns",
+          "Its address can safely be returned to the caller",
+          "It cannot be leaked",
+          "It can be sized at run time without limit"
+        ],
+        "answer": [0, 2],
+        "explain": "Automatic cleanup is the stack's advantage, and with no `free` to forget a local cannot be leaked. Returning its address is the dangling-pointer bug, and the stack is small, so large or run-time-sized data belongs on the heap."
+      }
+    ]
+  ]
+}

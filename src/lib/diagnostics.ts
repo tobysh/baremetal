@@ -10,7 +10,7 @@ type Finding = Omit<Explanation, "nextStep">;
 type TestCase = { name: string; passed: boolean; message?: string };
 export type FailureInput = {
   language: Language;
-  mode: "stdout" | "harness";
+  mode: "stdout" | "harness" | "theory";
   code: string;
   starter: string;
   compileFailed: boolean;
