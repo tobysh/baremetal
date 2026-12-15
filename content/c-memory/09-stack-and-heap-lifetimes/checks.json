@@ -41,16 +41,16 @@
     [
       {
         "kind": "predict",
-        "prompt": "Which statement about this code is correct?",
-        "code": "int *make(void) {\n    int x = 7;\n    return &x;\n}\n\nint main(void) {\n    int *p = make();\n    printf(\"%d\\n\", *p);\n}",
+        "prompt": "What happens when this code runs?",
+        "code": "#include <stdio.h>\n#include <stdlib.h>\n\nint main(void) {\n    int *p = malloc(sizeof *p);\n    *p = 7;\n    free(p);\n    printf(\"%d\\n\", *p);\n}",
         "choices": [
-          "It always prints 7",
-          "It always prints 0",
+          "It always prints 7, because `free` does not erase memory",
+          "It always prints 0, because `free` zeroes the block",
           "It has undefined behaviour, so any result is allowed",
-          "It fails to compile"
+          "`free` reports an error as soon as `*p` is read"
         ],
         "answer": 2,
-        "explain": "It compiles (most compilers only warn), but `*p` reads an object whose lifetime ended. It might print 7 by luck, which is exactly why this bug is hard to spot."
+        "explain": "After `free(p)` the block's lifetime has ended, so `*p` is a use after free and the behaviour is undefined. It might print 7 by luck, which is exactly why this bug is hard to spot. `free` does not zero the block or check later reads."
       },
       {
         "kind": "choice",
@@ -59,10 +59,10 @@
           "Declare the local with `register`",
           "Return the pointer cast to `long`",
           "Allocate the number with `malloc` and let the caller `free` it",
-          "Return the address twice"
+          "Make the pointer `const`"
         ],
         "answer": 2,
-        "explain": "Heap memory outlives the call. The caller must then free it. Casting or `register` does not change the lifetime of a local."
+        "explain": "Heap memory outlives the call. The caller must then free it. Casting, `register` or `const` does not change the lifetime of a local. Declaring the local `static` would also work, at the cost of one shared copy."
       }
     ],
     [
@@ -70,9 +70,9 @@
         "kind": "match",
         "prompt": "Match each bug to its description.",
         "pairs": [
-          { "left": "Leak", "right": "The last pointer to a block is lost without `free`" },
-          { "left": "Use after free", "right": "A block is read or written after it was released" },
-          { "left": "Double free", "right": "`free` is called twice on the same block" }
+          { "left": "Leak", "right": "A loop calls `malloc` each time and never frees" },
+          { "left": "Use after free", "right": "A program prints a value through a pointer after calling `free` on it" },
+          { "left": "Double free", "right": "Two cleanup paths both call `free` on the same pointer" }
         ],
         "explain": "All three are lifetime mistakes on heap memory: a block that never ends, a block used after it ended, and a block ended twice."
       },
@@ -124,12 +124,12 @@
         "prompt": "Select all reasons to prefer a local (stack) variable over a heap block.",
         "choices": [
           "It cleans itself up when the function returns",
-          "It can be returned safely by address",
-          "There is no `free` to forget",
-          "Its lifetime can be extended by calling `free` later"
+          "Its address can safely be returned to the caller",
+          "It cannot be leaked",
+          "It can be sized at run time without limit"
         ],
         "answer": [0, 2],
-        "explain": "Automatic cleanup and no `free` are the stack's advantages. Returning its address is the dangling-pointer bug, and `free` only applies to heap blocks."
+        "explain": "Automatic cleanup is the stack's advantage, and with no `free` to forget a local cannot be leaked. Returning its address is the dangling-pointer bug, and the stack is small, so large or run-time-sized data belongs on the heap."
       }
     ]
   ]

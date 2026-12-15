@@ -23,20 +23,19 @@
     [
       {
         "kind": "order",
-        "prompt": "Put these steps in an order in which one increment is lost. The counter starts at 0 and threads A and B each add 1.",
+        "prompt": "Put these steps in the one order in which an increment is lost. The counter starts at 0 and threads A and B each add 1.",
         "items": [
           "A loads counter (reads 0)",
-          "B loads counter (reads 0)",
-          "A stores 1",
-          "B stores 1"
+          "B loads, adds and stores (counter becomes 1)",
+          "A adds 1 and stores 1, overwriting B's result"
         ],
-        "explain": "Both threads read 0 before either writes. Each then stores 0 + 1, so the final value is 1 instead of 2."
+        "explain": "A read 0 before B updated the counter, so A's store of 0 + 1 overwrites B's result and one increment is lost."
       },
       {
         "kind": "numeric",
-        "prompt": "`counter` starts at 0. Two threads each execute `counter++` three times with no lock, and each `counter++` is load, add, store. Assume every individual load and store is itself indivisible. What is the **smallest** final value possible?",
-        "answer": 2,
-        "explain": "The largest is 6, but 2 is reachable: A loads 0; B runs two full increments (counter 2); A stores 1; B loads 1; A runs its other two increments (counter 3); B stores 2. Final 2. A final value of 1 is impossible with three increments each, which is the classic result for this puzzle (it needs at least two increments per thread to reach 2, and never goes below 2)."
+        "prompt": "Two threads each run `counter++` twice, starting from 0, and each increment is a separate load, add and store. How many different final values of `counter` are possible?",
+        "answer": 3,
+        "explain": "The final value can be 2, 3 or 4: 4 when nothing overlaps, and lower when a store overwrites another thread's update. (Brute force over every interleaving confirms these three.)"
       }
     ],
     [
@@ -46,7 +45,7 @@
         "choices": [
           "Correct, single lines are always atomic",
           "A line of C is not a guarantee of atomicity, and unsynchronised access from two threads is still a data race",
-          "It is only atomic if `flag` is a `long`",
+          "Correct as long as `flag` is `volatile`",
           "It is atomic only on 32-bit systems"
         ],
         "answer": 1,
@@ -77,7 +76,7 @@
             "bucket": 1
           },
           {
-            "text": "Printing a progress message",
+            "text": "Printing a fixed progress message",
             "bucket": 1
           }
         ],
@@ -110,7 +109,7 @@
       },
       {
         "kind": "choice",
-        "prompt": "A thread uses `trylock` on its second mutex and, if that fails, releases the first and retries later. Which condition does this break?",
+        "prompt": "A thread uses `trylock` on its second mutex and, if that fails, releases the first and retries later. Because the thread never blocks while holding a lock, which Coffman condition is prevented?",
         "choices": [
           "Mutual exclusion",
           "Hold and wait",
@@ -118,7 +117,7 @@
           "Nothing, it still deadlocks"
         ],
         "answer": 1,
-        "explain": "The thread no longer holds a lock while waiting indefinitely for another, so hold and wait is broken. (Retrying can still livelock, but it cannot deadlock.)"
+        "explain": "The thread releases the first lock voluntarily when the second is unavailable, so it never blocks while holding a lock and hold and wait is broken. (Retrying can still livelock, but it cannot deadlock.)"
       }
     ],
     [

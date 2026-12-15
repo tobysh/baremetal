@@ -37,7 +37,7 @@ Internet:           [ IP hdr | TCP hdr | data ]
 Link:    [ Eth hdr | IP hdr | TCP hdr | data ]   (plus a trailer)
 ```
 
-The receiver does the reverse, stripping one header per layer on the way up. Each header holds only what *its* layer needs: the IP header has the source and destination addresses, the TCP header has the ports and sequence numbers.
+The receiver does the reverse, stripping one header per layer on the way up. Each header holds only what *its* layer needs: the IP header has the source and destination addresses, the TCP and UDP headers have the ports (TCP also has sequence numbers).
 
 Header sizes matter when you parse them in C. A minimum IPv4 header is **20 bytes** (more if options are present), a TCP header is at least **20 bytes**, and a UDP header is always **8 bytes**: source port, destination port, length and checksum, 2 bytes each.
 

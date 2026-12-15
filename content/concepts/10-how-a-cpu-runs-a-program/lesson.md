@@ -15,7 +15,7 @@ The **CPU** (central processing unit) is the part of the computer that carries o
 
 To work on a number, the CPU keeps it in a **register**. Registers are a small set of storage slots built into the CPU itself, each holding one number (on a modern 64-bit CPU, 8 bytes). There are only a few dozen you can use directly.
 
-**Memory** (RAM) is the large store outside the CPU that holds the program's instructions and data. It holds billions of bytes, but the CPU cannot add two numbers that are sitting in memory without first copying them into registers.
+**Memory** (RAM) is the large store outside the CPU that holds the program's instructions and data. It holds billions of bytes, but a value in memory has to be brought into the CPU before it can be used, and at most one operand of an instruction can be in memory, so work normally happens in registers.
 
 Think of registers as the few items on your desk, and memory as the shelves across the room.
 
@@ -51,7 +51,7 @@ A **conditional** jump only jumps if an earlier comparison had a certain result.
 
 ## Speed: clock and memory
 
-A CPU has a **clock** that ticks at a steady rate and paces its work. A 3 GHz clock ticks 3 billion times a second. Simple instructions take a handful of ticks or fewer, and modern CPUs can even finish more than one per tick. So a higher clock speed usually means faster, but it is not the whole story.
+A CPU has a **clock** that ticks at a steady rate and paces its work. **GHz** means billions of ticks per second, so a 3 GHz clock ticks 3 billion times a second. Simple instructions take a handful of ticks or fewer, so ticks per second divided by ticks per instruction gives instructions per second, and modern CPUs can even finish more than one per tick. So a higher clock speed usually means faster, but it is not the whole story.
 
 Registers are as fast as the CPU itself. Memory is far slower: a trip to RAM can cost on the order of hundreds of ticks, because it is a separate chip some distance away. To hide this, the CPU has a **cache**, a small amount of fast memory built into the chip that keeps copies of recently used data. If the data is in the cache the access is quick, otherwise the CPU waits for RAM.
 

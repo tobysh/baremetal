@@ -1,9 +1,10 @@
 {
   "pretest": {
-    "kind": "numeric",
-    "prompt": "`rax` holds `0xFFFFFFFFFFFFFFFF`, then `mov eax, 1` runs. What is `rax` now, in decimal?",
-    "answer": 1,
-    "explain": "A write to a 32-bit register zeroes the upper 32 bits, so rax becomes exactly 1."
+    "kind": "choice",
+    "prompt": "`rax` holds `0xFFFFFFFFFFFFFFFF`, then `mov eax, 1` runs. What is `rax` now?",
+    "choices": ["0x0000000000000001", "0xFFFFFFFF00000001", "0xFFFFFFFFFFFFFFFE", "0x00000000FFFFFFFF"],
+    "answer": 0,
+    "explain": "A write to a 32-bit register zero-extends into the full register, so the upper 32 bits become 0 and rax is exactly 1."
   },
   "checks": [
     [
@@ -37,10 +38,11 @@
         "explain": "`al` is 0xFF, and 0xFF + 1 wraps to 0 within 8 bits. The carry does not spill into the other bits, so `rax` becomes 0x10000, which is 65536."
       },
       {
-        "kind": "numeric",
-        "prompt": "`rax` holds `0x1122334455667788`. After `mov eax, 9`, what is `rax` in decimal?",
-        "answer": 9,
-        "explain": "Writing `eax` zero-extends into `rax`, discarding the old upper half, so the result is 9."
+        "kind": "choice",
+        "prompt": "`rax` holds `0x1122334455667788`. After `mov ax, 9`, what is `rax`?",
+        "choices": ["0x0000000000000009", "0x1122334455660009", "0x1122334400000009", "0x0000000055660009"],
+        "answer": 1,
+        "explain": "Writing a 16-bit register leaves the other 48 bits unchanged, so only the low 16 bits (0x7788) become 0x0009."
       }
     ],
     [
@@ -70,14 +72,14 @@
       },
       {
         "kind": "order",
-        "prompt": "Put these instructions in an order that makes `rax` equal `a + b + 1`, given a in `rdi` and b in `rsi`.",
+        "prompt": "Put these instructions in an order that makes `rax` equal `(a + b) * 2`, given a in `rdi` and b in `rsi`.",
         "items": [
           "mov rax, rdi",
           "add rax, rsi",
-          "add rax, 1",
+          "add rax, rax",
           "ret"
         ],
-        "explain": "Copy the first value into rax, add the second, add 1, then return. rax holds the result when `ret` runs."
+        "explain": "Copy a into rax, add b, then double the sum by adding rax to itself, and return last. Doubling before adding b would give 2a + b."
       }
     ],
     [

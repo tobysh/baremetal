@@ -24,10 +24,10 @@
       },
       {
         "kind": "choice",
-        "prompt": "A server has one IP address and runs both a web server and an SSH server. What lets an arriving packet reach the right one?",
-        "choices": ["Each program has its own IP address", "The destination port", "The link-layer header", "The packet's length"],
-        "answer": 1,
-        "explain": "Both programs share the machine's address. The transport layer uses the destination port to pick the program."
+        "prompt": "Two programs on one server listen on ports 80 and 22. A packet arrives with destination port 22. Which program receives it?",
+        "choices": ["The program listening on port 22", "The program listening on port 80", "Both programs", "Whichever program started first"],
+        "answer": 0,
+        "explain": "Both programs share the machine's IP address. The transport layer uses the destination port to pick the program, so only the one listening on port 22 gets it."
       }
     ],
     [
@@ -84,10 +84,10 @@
       },
       {
         "kind": "choice",
-        "prompt": "How many messages cross the network in the TCP handshake?",
-        "choices": ["2", "3", "4", "1"],
-        "answer": 1,
-        "explain": "Three: SYN, SYN-ACK, ACK. The server's acknowledgement and its own SYN share one message."
+        "prompt": "A client sends one UDP datagram to a server. How many handshake messages come before it?",
+        "choices": ["0", "1", "2", "3"],
+        "answer": 0,
+        "explain": "UDP has no connection, so there is no handshake: the datagram is simply sent. Only TCP sets up shared state first."
       }
     ],
     [
@@ -100,8 +100,8 @@
       },
       {
         "kind": "typed",
-        "prompt": "What is the Internet's standard byte order for multi-byte header fields called? (two words)",
-        "accepted": ["network byte order", "big-endian", "big endian"],
+        "prompt": "What is the Internet's standard byte order for multi-byte header fields called?",
+        "accepted": ["network byte order", "big-endian", "big endian", "network order", "big-endian byte order"],
         "explain": "Network byte order is big-endian: the most significant byte is sent first."
       }
     ]

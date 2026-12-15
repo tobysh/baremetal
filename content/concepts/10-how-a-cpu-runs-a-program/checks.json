@@ -47,7 +47,7 @@
           "The CPU executes the C source text directly",
           "A compiler translates the C into machine code, and the CPU executes that",
           "The CPU translates C to machine code while fetching each line",
-          "Machine code is only used for assembly programs"
+          "The CPU runs C directly, but only after the program is saved to disk"
         ],
         "answer": 1,
         "explain": "The CPU only decodes machine code. Compiling turns source code into it ahead of time."
@@ -61,7 +61,7 @@
           "It restarts the whole program",
           "A jump sets the instruction pointer to the address of the loop's first instruction",
           "It copies the loop body to the end again",
-          "It waits for the clock to reset"
+          "It decodes the loop condition again from the source file"
         ],
         "answer": 1,
         "explain": "Looping is just a jump backwards: the instruction pointer is set to an earlier address, so the earlier instructions are fetched again."
@@ -81,10 +81,10 @@
     [
       {
         "kind": "numeric",
-        "prompt": "A CPU clock runs at 2 GHz, meaning 2 billion ticks per second. How many ticks pass in 3 seconds, in billions?",
-        "answer": 6,
-        "unit": "billion ticks",
-        "explain": "2 billion ticks per second times 3 seconds is 6 billion ticks."
+        "prompt": "A 2 GHz CPU finishes one simple instruction every 4 ticks. How many millions of instructions does it finish per second?",
+        "answer": 500,
+        "unit": "million per second",
+        "explain": "2 billion ticks per second divided by 4 ticks per instruction is 500 million instructions per second."
       },
       {
         "kind": "choice",

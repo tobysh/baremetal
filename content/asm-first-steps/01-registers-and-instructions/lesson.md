@@ -29,7 +29,7 @@ There is an asymmetry worth memorising. Writing a **32-bit** register **zero-ext
 rax = 0xFFFFFFFFFFFFFFFF
 mov eax, 5     ->  rax = 0x0000000000000005
 ```
-but with `mov ax, 5` on the same starting value, `rax` would be `0xFFFFFFFFFFFF0005`.
+but with `mov ax, 5` on the same starting value, `rax` would be `0xFFFFFFFFFFFF0005`. An 8-bit add wraps inside the low 8 bits; the carry goes to the carry flag, not into the next byte.
 
 <!-- check -->
 

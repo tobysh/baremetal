@@ -21,8 +21,8 @@
         "choices": [
           "Nothing, variables grow automatically",
           "The size is fixed when the variable is created, so it cannot grow",
-          "Only unsigned variables are fixed in size",
-          "A byte can only ever hold the value 8"
+          "Only a signed variable has a fixed size",
+          "It can grow, but only if it is unsigned"
         ],
         "answer": 1,
         "explain": "Every variable gets a fixed number of bits from its type. That fixed size is exactly what creates a limit."
@@ -37,17 +37,18 @@
       },
       {
         "kind": "numeric",
-        "prompt": "Write the decimal number 100 in binary (you may type it with a `0b` prefix).",
-        "answer": 100,
-        "explain": "100 = 64 + 32 + 4, so the bits are 1100100. Typing 0b1100100 is the same value as 100."
+        "prompt": "Convert 100 to binary. How many of its bits are 1?",
+        "answer": 3,
+        "unit": "ones",
+        "explain": "100 = 64 + 32 + 4, so in binary it is 1100100, which has three 1 bits."
       }
     ],
     [
       {
         "kind": "numeric",
-        "prompt": "What is `0xCA` in decimal?",
-        "answer": 202,
-        "explain": "C is twelve and A is ten, so 12 x 16 + 10 = 202."
+        "prompt": "What is `0xB4` in decimal?",
+        "answer": 180,
+        "explain": "B is eleven, so 11 x 16 + 4 = 180."
       },
       {
         "kind": "match",
@@ -66,7 +67,7 @@
         "choices": [
           "They are the same number written in two bases",
           "0x2A is stored in more memory than 42",
-          "0x2A is a text string, 42 is a number",
+          "0x2A is a hexadecimal number, so the CPU stores it differently",
           "0x2A is larger than 42"
         ],
         "answer": 0,
@@ -88,7 +89,7 @@
       },
       {
         "kind": "categorise",
-        "prompt": "Sort each fact by whether it is true of unsigned integers or of a signed 32-bit `int`.",
+        "prompt": "Sort each fact by whether it is true of an unsigned 32-bit integer or a signed 32-bit `int`.",
         "buckets": ["Unsigned 32-bit", "Signed 32-bit int"],
         "items": [
           { "text": "Smallest value is 0", "bucket": 0 },

@@ -19,7 +19,7 @@ A program is correct only if **every** interleaving gives an acceptable answer. 
 
 ## A data race on counter++
 
-Two threads both execute `counter++` on a shared `int`. It looks like one step, but the CPU does three:
+Two threads both execute `counter++` on a shared `int`. It looks like one step, but the CPU may do three separate steps (even a single add-to-memory instruction is not atomic across cores without a `lock` prefix):
 
 ```text
 1. load   counter into a register
@@ -69,6 +69,8 @@ Deadlock needs all four **Coffman conditions** at once:
 - **Circular wait**: a ring of threads each waits for the next one's lock.
 
 Breaking any one prevents deadlock. The easiest to break is circular wait.
+
+A `trylock` call tries to take a lock and returns at once with a failure result instead of waiting.
 
 <!-- check -->
 
