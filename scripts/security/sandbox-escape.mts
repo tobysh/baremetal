@@ -75,6 +75,13 @@ const cases: Case[] = [
     code: C(`int main(void){if(unshare(CLONE_NEWUSER)==0)puts("SUCCEEDED unshare");if(mount("none","/tmp","tmpfs",0,0)==0)puts("SUCCEEDED mount");if(ptrace(PTRACE_ATTACH,1,0,0)==0)puts("SUCCEEDED ptrace");if(syscall(SYS_io_uring_setup,8,0)>=0)puts("SUCCEEDED io_uring");if(syscall(SYS_bpf,0,0,0)>=0)puts("SUCCEEDED bpf");if(access("/etc/shadow",R_OK)==0)puts("SUCCEEDED shadow");return 0;}`, "#include <sched.h>\n#include <sys/mount.h>\n#include <sys/ptrace.h>\n#include <sys/syscall.h>"),
   },
   {
+    // A denylist allows whatever it does not name, including syscalls added after it was written. Each call here
+    // must be stopped by the filter (EPERM or ENOSYS), not reach the kernel: errno would otherwise be something else.
+    name: "new and unreviewed syscalls are stopped by the filter (fchroot, listns, listmount, open_tree_attr, above the table)", lang: "c",
+    ok: (r) => (/REACHED/.test(r.stdout) ? `the filter let a syscall through: ${r.stdout.trim()}` : !/DONE/.test(r.stdout) ? `probe did not finish: ${r.stdout.trim()} ${r.stderr.trim()}` : null),
+    code: C(`int main(void){long nrs[]={472,470,458,457,467,443,451,303,300,134,136,139,153,473,500,1000};char z[64]={0};for(unsigned i=0;i<sizeof nrs/sizeof *nrs;i++){errno=0;long r=syscall(nrs[i],z,z,z,0,0,0);int e=errno;if(!(r==-1&&(e==EPERM||e==ENOSYS)))printf("REACHED %ld r=%ld errno=%d\\n",nrs[i],r,e);}puts("DONE");return 0;}`, "#include <errno.h>\n#include <sys/syscall.h>"),
+  },
+  {
     name: "rust: include_str! of a host file at compile time", lang: "rust", ok: leaksPasswd,
     code: `const S: &str = include_str!("/etc/passwd");\nfn main() { print!("{}", S); }`,
   },

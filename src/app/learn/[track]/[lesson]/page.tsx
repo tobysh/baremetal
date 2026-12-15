@@ -225,7 +225,9 @@ async function WorkspaceLoader({ exerciseId, path, trackSlug, lessonSlug, search
       previousCode={previousCode}
       lessonPassed={progress?.status === "passed"}
       initialHints={progress?.hintsUsed ?? 0}
-      challenge={lesson.challenge ? { exercise: toPublicExercise(lesson.challenge.exercise), code: challengeProgress?.code ?? null, passed: challengeProgress?.status === "passed", xp: challengeXpFor(lesson.difficulty) } : null}
+      // The challenge's task and starter are sent only once the lesson is passed: a challenge that extends the finished
+      // lesson starts from the lesson's solution, so sending it earlier would publish the answer. /api/run applies the same rule.
+      challenge={lesson.challenge ? { exercise: progress?.status === "passed" ? toPublicExercise(lesson.challenge.exercise) : null, code: challengeProgress?.code ?? null, passed: challengeProgress?.status === "passed", xp: challengeXpFor(lesson.difficulty) } : null}
       review={review ? { due: review.dueAt <= new Date(), dueOn: review.dueAt.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) } : null}
       practice={lesson.practice ? toPublicPractice(lesson.practice, exerciseId, lesson.difficulty) : null}
       practicePassed={practiceProgress?.status === "passed"}

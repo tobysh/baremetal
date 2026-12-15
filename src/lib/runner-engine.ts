@@ -237,9 +237,26 @@ const DENIED_SYSCALLS = [
   312, 438, // kcmp, pidfd_getfd
   172, 173, 154, // iopl, ioperm, modify_ldt
   305, 447, // clock_adjtime, memfd_secret
+  // Reviewed against the x86-64 table up to REVIEWED_MAX_SYSCALL: no toolchain or exercise needs these.
+  472, // fchroot (chroot through a file descriptor)
+  467, 457, 458, 470, // open_tree_attr, statmount, listmount, listns (mount and namespace inspection)
+  443, 300, // quotactl_fd, fanotify_init
+  303, // name_to_handle_at (the other half of open_by_handle_at)
+  451, // cachestat (page-cache residency of read-only host files: a side channel)
+  134, 136, 139, 153, // uselib, ustat, sysfs, vhangup (obsolete)
 ];
 
-/** A classic-BPF seccomp program: x86-64 only, the syscalls above return EPERM, everything else is allowed. */
+/**
+ * Highest syscall number reviewed for the list above (x86-64, Linux 7.3: fchroot). Anything numbered higher is
+ * refused with ENOSYS, the answer libc already expects from an older kernel, so a kernel upgrade cannot open new
+ * syscalls to learner code until someone reviews them and raises this number.
+ */
+const REVIEWED_MAX_SYSCALL = 472;
+
+/**
+ * A classic-BPF seccomp program: x86-64 only, x32 and the syscalls above return EPERM, numbers above
+ * REVIEWED_MAX_SYSCALL return ENOSYS, everything else is allowed.
+ */
 function seccompFilter(): Buffer {
   const n = DENIED_SYSCALLS.length;
   const ins: [number, number, number, number][] = [
@@ -247,9 +264,11 @@ function seccompFilter(): Buffer {
     [0x15, 1, 0, 0xc000003e], // jeq x86_64 -> skip kill
     [0x06, 0, 0, 0x80000000], // ret KILL_PROCESS
     [0x20, 0, 0, 0], // ld syscall nr
-    [0x35, n + 1, 0, 0x40000000], // jge x32 range -> deny
-    ...DENIED_SYSCALLS.map((nr, i): [number, number, number, number] => [0x15, n - i, 0, nr]), // jeq nr -> deny
+    [0x35, n + 3, 0, 0x40000000], // jge x32 range -> EPERM
+    [0x25, n + 1, 0, REVIEWED_MAX_SYSCALL], // jgt reviewed table -> ENOSYS
+    ...DENIED_SYSCALLS.map((nr, i): [number, number, number, number] => [0x15, n + 1 - i, 0, nr]), // jeq nr -> EPERM
     [0x06, 0, 0, 0x7fff0000], // ret ALLOW
+    [0x06, 0, 0, 0x00050026], // ret ERRNO(ENOSYS)
     [0x06, 0, 0, 0x00050001], // ret ERRNO(EPERM)
   ];
   const buf = Buffer.alloc(ins.length * 8);
