@@ -252,7 +252,8 @@ try {
       const t0 = Date.now();
       const big = await fetch(BASE + path, { method: "POST", headers: { Origin: ORIGIN, Connection: "close", "Content-Type": "application/json", "X-Forwarded-For": u.ip, Cookie: "bm_consent=" + encodeURIComponent(JSON.stringify({ v: 1, analytics: true, at: new Date().toISOString() })) }, body: chunked(5 * 1024 * 1024), duplex: "half" } as RequestInit).catch(() => null);
       check(`5 MB chunked body to ${path} is refused promptly`, !big || big.status === ok, `${big?.status} in ${Date.now() - t0} ms`);
-      await big?.arrayBuffer();
+      // The server may cut the connection while the reply is still being read; the status check above already passed.
+      await big?.arrayBuffer().catch(() => {});
     }
     // 4097 bytes of multi-byte characters is under 4096 UTF-16 units but over 4096 bytes.
     const multi = JSON.stringify({ type: "pageview", path: "é".repeat(2049) });
@@ -277,7 +278,7 @@ try {
     const pb = new Browser(ip(20));
     await pb.submit("/login", { email, password: PASSWORD });
     check("cross-site practice POST is blocked (403)", (await post(pb, { exerciseId: PRACTICE_ID, submission: practiceJson.lines }, { Origin: "https://evil.example" })).status === 403);
-    check("unknown practice id is 404", (await post(pb, { exerciseId: "first-steps/hello-world#practice", submission: [] })).status === 404);
+    check("unknown practice id is 404", (await post(pb, { exerciseId: "first-steps/no-such-lesson#practice", submission: [] })).status === 404);
     check("malformed submission is 400", (await post(pb, { exerciseId: PRACTICE_ID, submission: ["not a line of this exercise"] })).status === 400);
     const owner = (await users.findOne({ email }))!;
     const progress = db.collection("progress"), events = db.collection("xp_events");
