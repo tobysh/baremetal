@@ -1,4 +1,5 @@
 import "server-only";
+import { devHostAllowed } from "./dev-hosts";
 import { NextResponse } from "next/server";
 import { SITE } from "./site";
 import { sameSiteOrigin } from "./origin";
@@ -17,7 +18,8 @@ export function sameOrigin(req: Request): boolean {
     // are client-controlled unless every proxy overwrites them. Development
     // keeps the Host comparison so LAN and phone testing works.
     if (process.env.NODE_ENV === "production") return sameSiteOrigin(origin, SITE.url);
-    return o.host === req.headers.get("host") || origin === SITE.url;
+    const host = req.headers.get("host");
+    return devHostAllowed(host) && (o.host === host || origin === SITE.url);
   } catch {
     return false;
   }

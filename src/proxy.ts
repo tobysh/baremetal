@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { contentSecurityPolicy } from "@/lib/csp";
 import { loadShellScriptHashes } from "@/lib/csp-shells";
 import { SESSION_COOKIE } from "@/lib/session-cookie";
+import { devHostAllowed } from "@/lib/dev-hosts";
 
 const isDev = process.env.NODE_ENV === "development";
 const PROTECTED = /^\/(dashboard|settings|admin)(\/|$)/;
@@ -29,6 +30,10 @@ async function pagePolicy(): Promise<{ policy: string; nonce?: string }> {
 }
 
 export async function proxy(req: NextRequest) {
+  // Development: refuse Host names the dev server was not started for (DNS rebinding; src/lib/dev-hosts.ts).
+  if (isDev && !devHostAllowed(req.headers.get("host"))) {
+    return new NextResponse("Unknown host for the development server. Add it to DEV_ORIGINS if this is your LAN address.", { status: 421, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  }
   // Optimistic check only: sends signed-out visitors straight to the login page
   // instead of rendering a protected page shell first. The real checks (valid
   // session, admin role, 2FA) run on the server in requireUser/requireAdmin,
