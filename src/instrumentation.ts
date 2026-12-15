@@ -14,6 +14,7 @@ export function productionConfigProblems(env: NodeJS.ProcessEnv): string[] {
   else if (!mongoUriAuthenticates(env.MONGODB_URI) && env.MONGODB_ALLOW_UNAUTHENTICATED !== "1") {
     problems.push("MONGODB_URI has no credentials: run mongod with --auth and put the app user in the URI (docs/deployment-hardening.md, \"MongoDB authentication\"). Without auth, any local process can read and change every account");
   }
+  if (env.BM_INSECURE_COOKIES === "1") problems.push("BM_INSECURE_COOKIES=1 drops Secure and the __Host- prefix from session cookies; it is for Safari on http://localhost only");
   if ((env.AUTH_SECRET ?? "").length < 32) problems.push("AUTH_SECRET must be at least 32 characters");
   return problems;
 }

@@ -21,6 +21,7 @@ test("productionConfigProblems is empty for a complete config and lists each mis
   assert.ok(productionConfigProblems({ ...goodProd, AUTH_SECRET: "short" } as NodeJS.ProcessEnv).some((p) => p.includes("AUTH_SECRET")));
   assert.ok(productionConfigProblems({ ...goodProd, NEXT_PUBLIC_SITE_URL: "http://example.test" } as NodeJS.ProcessEnv).some((p) => p.includes("https")));
   assert.ok(productionConfigProblems({ ...goodProd, SMTP_URL: " " } as NodeJS.ProcessEnv).some((p) => p.includes("SMTP_URL")));
+  assert.ok(productionConfigProblems({ ...goodProd, BM_INSECURE_COOKIES: "1" } as NodeJS.ProcessEnv).some((p) => p.includes("BM_INSECURE_COOKIES")));
 });
 
 test("production refuses a MongoDB URI without credentials unless explicitly allowed", () => {
