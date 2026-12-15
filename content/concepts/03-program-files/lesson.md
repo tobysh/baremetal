@@ -68,7 +68,7 @@ When you run a program, the operating system's **loader** does roughly this:
 
 1. Read the header and check the magic number.
 2. Check that the sizes and offsets are sane.
-3. Map the file's loadable pieces into memory. In ELF these are *segments*, listed in the program headers. Each segment covers sections that share permissions (for example code and read-only data, or `.data` and `.bss`) and gets the permissions it asks for.
+3. Map the file's loadable pieces into memory. In ELF these are *segments*, listed in the program headers. Each segment groups sections that need the same permissions (for example `.data` and `.bss` share one read-write segment) and gets the permissions it asks for.
 4. Create a stack and set the instruction pointer to the entry point (a dynamically linked program first runs the dynamic linker).
 
 Only then does the first instruction run. Nothing in the file runs by itself: the file is only data until the loader does this.
